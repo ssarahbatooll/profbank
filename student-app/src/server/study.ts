@@ -18,6 +18,7 @@ type PbUser = {
   session_generation: number
   demo_medai_used?: number
   demo_onboarded?: boolean
+  profile_complete?: boolean
 }
 
 async function call(
@@ -134,6 +135,18 @@ export async function runStudy(
   }
 
   if (!guest && b.op === 'load') {
+    if (user.profile_complete === false) {
+      return {
+        profileComplete: false,
+        username: user.username,
+        role: user.role,
+        plan: 'demo',
+        rev: user.rev,
+        progress: p,
+        bank: [],
+        catalog: [],
+      }
+    }
     const { loadRelationalTests, mergeRelationalTests } = await import('./progress-relational')
     const relational = await loadRelationalTests(user.id).catch(() => [])
     if (relational.length) p = mergeRelationalTests(p, relational)
@@ -241,7 +254,6 @@ export async function runStudy(
     bank = poolItems.filter((q) => guestIds.has(q.id)) as typeof sample
     if (!bank.length) bank = [...sample].slice(0, 3)
   } else if (paid) {
-    bank = [...sample]
     for (let i = 0; i < 20000; i += 500) {
       const rows = (await db(
         'items?active=eq.true&order=id&limit=500&offset=' + i,
@@ -249,6 +261,7 @@ export async function runStudy(
       bank.push(...rows)
       if (rows.length < 500) break
     }
+    if (!bank.length) bank = [...sample]
   } else {
     bank = poolItems as typeof sample
     if (!bank.length) bank = [...sample]
@@ -477,6 +490,7 @@ export async function runStudy(
     entitlements: entOut,
     catalogMeta,
     demoOnboarded: user.demo_onboarded ?? false,
+    profileComplete: user.profile_complete !== false,
     medaiMonthlyRemaining: usage ? Math.max(0, 100 - usage.length) : undefined,
     bank: shown.filter(
       (q) =>

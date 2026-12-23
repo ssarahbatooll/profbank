@@ -7,6 +7,7 @@ import {
   passwordGrant,
 } from '@/server/supabase-admin-fetch'
 import { createServiceClient } from '@/server/supabase'
+import { appOrigin } from '@/server/supabase-server'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 
@@ -33,6 +34,7 @@ export async function POST(req: Request) {
     }
 
     const sb = createServiceClient()
+    const origin = appOrigin(req)
     const { data, error } = await sb.auth.signUp({
       email: b.email.toLowerCase(),
       password: b.password,
@@ -43,6 +45,7 @@ export async function POST(req: Request) {
           college: b.college,
           exam: b.exam,
         },
+        emailRedirectTo: `${origin}/verify-account?status=verified`,
       },
     })
     if (error || !data.user) {
@@ -57,7 +60,8 @@ export async function POST(req: Request) {
     if ('error' in session) {
       return NextResponse.json({
         ok: true,
-        message: 'Account created. You can sign in with your Student ID.',
+        message: 'Account created. Verify your Profbank account using the email we sent, then sign in.',
+        redirectTo: '/verify-account?status=email_sent',
       })
     }
 

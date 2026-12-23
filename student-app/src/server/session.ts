@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { cookies } from 'next/headers'
+import type { NextResponse } from 'next/server'
 import { getEnv } from './env'
 
 const COOKIE = 'pb_session'
@@ -30,19 +31,35 @@ export function verifySessionToken(token: string, secret: string): SessionPayloa
   return payload
 }
 
+function sessionCookieOptions(secret: string, uid: string, sessionId: string) {
+  const exp = Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 30
+  const value = sign({ uid, sid: sessionId, exp }, secret)
+  return {
+    name: COOKIE,
+    value,
+    options: {
+      httpOnly: true,
+      sameSite: 'lax' as const,
+      secure: process.env.NODE_ENV === 'production',
+      path: '/',
+      maxAge: 60 * 60 * 24 * 30,
+    },
+  }
+}
+
+export function applySessionCookie(response: NextResponse, uid: string, sessionId: string) {
+  const secret = getEnv().SESSION_SECRET
+  if (!secret) throw new Error('SESSION_SECRET is not configured')
+  const { name, value, options } = sessionCookieOptions(secret, uid, sessionId)
+  response.cookies.set(name, value, options)
+}
+
 export async function setSessionCookie(uid: string, sessionId: string) {
   const secret = getEnv().SESSION_SECRET
   if (!secret) throw new Error('SESSION_SECRET is not configured')
-  const exp = Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 30
-  const value = sign({ uid, sid: sessionId, exp }, secret)
+  const { name, value, options } = sessionCookieOptions(secret, uid, sessionId)
   const jar = await cookies()
-  jar.set(COOKIE, value, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
-    path: '/',
-    maxAge: 60 * 60 * 24 * 30,
-  })
+  jar.set(name, value, options)
 }
 
 export async function clearSessionCookie() {

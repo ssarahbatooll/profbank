@@ -1,5 +1,6 @@
 'use client'
 
+import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton'
 import { useState } from 'react'
 
 export function LoginForm() {
@@ -54,6 +55,10 @@ export function LoginForm() {
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
+      <p className="pb-helper" style={{ textAlign: 'center', margin: '12px 0' }}>
+        or
+      </p>
+      <GoogleSignInButton />
       {error && (
         <p className="pb-alert" role="alert">
           {error}

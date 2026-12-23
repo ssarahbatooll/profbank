@@ -18,6 +18,7 @@
     "test:e2e": "playwright test",
     "test:e2e:isolated": "PB_E2E_ISOLATED=1 playwright test",
     "create-superadmin": "npx tsx scripts/create-superadmin.ts",
+    "sync-bank-from-source": "npx tsx scripts/sync-bank-from-source.ts",
     "suggest-demo-pool": "node scripts/suggest-demo-pool.mjs"
   },
   "dependencies": {

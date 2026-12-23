@@ -22,7 +22,14 @@ type Data = {
   rev: number; progress: Progress; bank: Question[]; catalog: CatalogItem[]; demoAttempted?: number;
   entitlements?: EffectiveEntitlements; catalogMeta?: { subject: string; publishedCount: number }[]; medaiMonthlyRemaining?: number;
 }
-type Result = Partial<Data> & { error?: string; reply?: string; medaiRemaining?: number; offers?: Offer[]; posts?: ForumPost[] }
+type Result = Partial<Data> & {
+  error?: string
+  reply?: string
+  medaiRemaining?: number
+  offers?: Offer[]
+  posts?: ForumPost[]
+  profileComplete?: boolean
+}
 const views = ['Dashboard', 'Create test', 'Performance', 'Planner', 'Previous tests', 'Bookmarks', 'Flashcards', 'Notebook', 'Achievements', 'Discussion', 'Plans', 'Account']
 const guestViews = ['Dashboard', 'Create test', 'Performance', 'Previous tests', 'Plans']
 const MedAIDialog = dynamic(() => import('./MedAIDialog').then((mod) => mod.MedAIDialog), { ssr: false })
@@ -76,6 +83,10 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
         if (response.status === 401 || /sign in again|signed out/i.test(payload.error ?? '')) setNeedsSignIn(true)
       }
       throw new Error(payload.error || 'Profbank could not complete this request. Try again.')
+    }
+    if (payload.profileComplete === false) {
+      window.location.replace('/complete-profile')
+      return payload
     }
     if (payload.progress) {
       const next = { ...current, ...payload } as Data

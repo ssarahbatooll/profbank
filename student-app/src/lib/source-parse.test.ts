@@ -1,4 +1,9 @@
-import { choicesFromOptions, answerIndexFromKey, sourceToItemFields } from './source-parse'
+import {
+  choicesFromOptions,
+  answerIndexFromKey,
+  sourceToItemFields,
+  studySubjectFromSource,
+} from './source-parse'
 import { describe, expect, it } from 'vitest'
 
 describe('source-parse', () => {
@@ -8,10 +13,16 @@ describe('source-parse', () => {
     expect(answerIndexFromKey('b', 3)).toBe(1)
   })
 
+  it('maps book to study subject', () => {
+    expect(studySubjectFromSource({ book: 'Medicine-II', subject: 'Medicine' })).toBe('Medicine II')
+    expect(studySubjectFromSource({ book: 'Gynecology', subject: 'Gynecology' })).toBe('Gynaecology')
+  })
+
   it('builds item fields', () => {
     const f = sourceToItemFields({
       source_id: 'MED1-0001',
-      subject: 'Medicine I',
+      book: 'Medicine-I',
+      subject: 'Medicine',
       topic: 'Cardio',
       stem: 'A patient presents with elevated heart rate.',
       options_json: '{"a":"A","b":"B","c":"C"}',
@@ -20,6 +31,7 @@ describe('source-parse', () => {
       reference: 'Book p.1',
     })
     expect(f.id).toBe('MED1-0001')
+    expect(f.subject).toBe('Medicine I')
     expect(f.answer).toBe(0)
     expect(f.choices.length).toBe(3)
   })

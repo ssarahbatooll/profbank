@@ -1,6 +1,30 @@
 /** Parse master/source MCQ fields into pb_items shape. */
 
-export function parseOptionsJson(raw: string | null | undefined): Record<string, string> {
+const BOOK_TO_SUBJECT: Record<string, string> = {
+  'Medicine-I': 'Medicine I',
+  'Medicine-II': 'Medicine II',
+  Obstetrics: 'Obstetrics',
+  Gynecology: 'Gynaecology',
+  Pediatrics: 'Paediatrics',
+  'Surgery-I': 'Surgery I',
+  'Surgery-II': 'Surgery II',
+}
+
+export function studySubjectFromSource(source: {
+  book?: string | null
+  subject?: string | null
+}): string {
+  const book = (source.book ?? '').trim()
+  if (book && BOOK_TO_SUBJECT[book]) return BOOK_TO_SUBJECT[book]
+  const subj = (source.subject ?? '').trim()
+  if (subj === 'Gynecology') return 'Gynaecology'
+  if (subj === 'Pediatrics') return 'Paediatrics'
+  if (subj === 'Medicine') return 'Medicine I'
+  if (subj === 'Surgery') return 'Surgery I'
+  return subj || 'Unknown'
+}
+
+export function parseOptionsJson(raw: string | null | undefined): Record<string, string> | unknown[] {
   if (!raw?.trim()) return {}
   try {
     return JSON.parse(raw) as Record<string, string>
@@ -9,15 +33,40 @@ export function parseOptionsJson(raw: string | null | undefined): Record<string,
   }
 }
 
+function splitNumberedChoiceBlob(text: string): string[] {
+  const parts = text
+    .split(/\s+\d+[\.\)]\s+/)
+    .map((p) => p.trim())
+    .filter((p) => p.length > 2)
+  return parts.length >= 3 ? parts.slice(0, 5) : []
+}
+
 export function choicesFromOptions(options: Record<string, string>): string[] {
   const letters = ['a', 'b', 'c', 'd', 'e']
   const out: string[] = []
   for (const letter of letters) {
     const v = options[letter] ?? options[letter.toUpperCase()]
     if (v != null && String(v).trim()) out.push(String(v).trim())
-    else if (out.length) break
   }
+  if (out.length >= 3) return out.slice(0, 5)
+  const values = Object.values(options)
+    .map((v) => String(v).trim())
+    .filter(Boolean)
+  if (values.length === 1) {
+    const split = splitNumberedChoiceBlob(values[0])
+    if (split.length >= 3) return split
+  }
+  if (values.length >= 3) return values.slice(0, 5)
   return out
+}
+
+export function choicesFromOptionsJson(raw: string | null | undefined): string[] {
+  const parsed = parseOptionsJson(raw)
+  if (Array.isArray(parsed)) {
+    const list = parsed.map((v) => String(v).trim()).filter(Boolean)
+    return list.length >= 3 ? list.slice(0, 5) : []
+  }
+  return choicesFromOptions(parsed as Record<string, string>)
 }
 
 export function answerIndexFromKey(possibleKey: string | null | undefined, choiceCount: number): number {
@@ -30,6 +79,7 @@ export function answerIndexFromKey(possibleKey: string | null | undefined, choic
 export function sourceToItemFields(source: {
   source_id?: string
   id?: string
+  book?: string | null
   subject?: string | null
   topic?: string | null
   stem?: string | null
@@ -38,15 +88,14 @@ export function sourceToItemFields(source: {
   explanation?: string | null
   reference?: string | null
 }) {
-  const options = parseOptionsJson(source.options_json)
-  const choices = choicesFromOptions(options)
+  const choices = choicesFromOptionsJson(source.options_json)
   if (choices.length < 3) {
     throw new Error('Source record has fewer than three options')
   }
   const answer = answerIndexFromKey(source.possible_key, choices.length)
   return {
     id: source.source_id ?? source.id ?? '',
-    subject: (source.subject ?? 'Unknown').trim(),
+    subject: studySubjectFromSource(source),
     topic: (source.topic ?? 'General').trim(),
     stem: (source.stem ?? '').trim(),
     choices,

@@ -57,10 +57,14 @@ function fallbackPool(): PoolItem[] {
 export async function publishedCountsBySubject(): Promise<Map<string, number>> {
   const map = new Map<string, number>()
   try {
-    const rows = await adminRest<{ subject: string }[]>(
-      'pb_items?active=eq.true&select=subject&limit=10000',
-    )
-    for (const r of rows) map.set(r.subject, (map.get(r.subject) ?? 0) + 1)
+    for (let offset = 0; offset < 20000; offset += 1000) {
+      const rows = await adminRest<{ subject: string }[]>(
+        `pb_items?active=eq.true&select=subject&order=id&limit=1000&offset=${offset}`,
+      )
+      if (!rows.length) break
+      for (const r of rows) map.set(r.subject, (map.get(r.subject) ?? 0) + 1)
+      if (rows.length < 1000) break
+    }
   } catch {
     /* empty */
   }

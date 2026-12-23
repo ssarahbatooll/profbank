@@ -1,5 +1,6 @@
 'use client'
 
+import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton'
 import { ProfbankLogo } from '@/components/brand/ProfbankLogo'
 import Link from 'next/link'
 import { useState } from 'react'
@@ -55,6 +56,10 @@ export default function RegisterPage() {
       window.location.href = (d.redirectTo as string) || '/onboarding'
       return
     }
+    if (d.redirectTo) {
+      window.location.href = String(d.redirectTo)
+      return
+    }
     setOk(d.message ?? 'Account created. You can sign in.')
     } catch { setError('Your connection was interrupted. Check your connection and try again.') }
     finally { setBusy(false) }
@@ -85,6 +90,8 @@ export default function RegisterPage() {
               {busy ? 'Creating account…' : 'Create my account'}
             </button>
           </form>
+          <p className="pb-helper" style={{ textAlign: 'center', margin: '12px 0' }}>or</p>
+          <GoogleSignInButton label="Sign up with Google" />
           {error && (
             <p className="pb-alert" role="alert">
               {error}

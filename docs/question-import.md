@@ -28,4 +28,15 @@ Idempotent on `source_id` primary key — conflicts fail per-row; re-run only af
 3. `psql "$DATABASE_URL" -f db/import.sql`
 4. Activate approved IDs only (`active=true`).
 
+### Study bank (from `pb_source_records`)
+
+After the archive import (`import_source_csv.py`), publish into `pb_items` for `/api/study`:
+
+```bash
+cd student-app
+npm run sync-bank-from-source
+```
+
+Idempotent upsert; synthetic `demo-*` seed rows are set `active=false` (demo pool still references them). Rows with fewer than three parsed options are skipped — check skip count in script output.
+
 Never serve CSV or `pb_source_records` to clients.

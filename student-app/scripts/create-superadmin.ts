@@ -18,7 +18,14 @@ function loadEnvLocal() {
     if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
       val = val.slice(1, -1)
     }
-    if (process.env[key] === undefined) process.env[key] = val
+    const forceFromFile = new Set([
+      'SUPERADMIN_EMAIL',
+      'SUPERADMIN_INITIAL_PASSWORD',
+      'SUPERADMIN_USERNAME',
+      'SUPABASE_URL',
+      'SUPABASE_SERVICE_ROLE_KEY',
+    ])
+    if (forceFromFile.has(key) || process.env[key] === undefined) process.env[key] = val
   }
 }
 
