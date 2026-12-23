@@ -15,13 +15,18 @@ Tables are **not** created until you run the SQL bundle.
 **Option B — CLI migration runner**
 
 1. In Supabase → **Settings → Database**, copy the **Connection string** (URI).
-2. Add to `student-app/.env.local`:
+2. Add to `student-app/.env.local` (names are **all caps**):
 
-   `DATABASE_URL=postgresql://postgres.[ref]:[password]@...pooler.supabase.com:6543/postgres`
+   - `SUPABASE_TRANSACTION_POOLER` — URI from **Transaction** pooler (port 6543), often with `[YOUR-DATABASE-PASSWORD]` placeholder  
+   - `SUPABASE_DATABASE_PASSWORD` — database password (special characters are URL-encoded automatically)  
+   - Or a single `DATABASE_URL=postgresql://...` if you prefer  
+
+   `SUPABASE_URL` is the **HTTPS API** host (`https://….supabase.co`), not the Postgres connection.
 
 3. From repo root:
 
    ```bash
+   npm install
    npm run db:migrate
    ```
 

@@ -1,13 +1,17 @@
 {
   "name": "profbank-workspace",
   "private": true,
+  "devDependencies": {
+    "pg": "^8.16.3"
+  },
   "scripts": {
     "dev": "npm run dev --prefix web",
     "dev:app": "npm run dev --prefix student-app",
     "dev:app:stable": "npm run dev:stable --prefix student-app",
     "test": "npm test --prefix web && npm test --prefix student-app",
     "test:editorial": "node editorial/smoke.cjs",
-    "db:migrate": "node db/run-migrations.mjs",
+    "db:migrate": "node --env-file=student-app/.env.local db/run-migrations.mjs",
+    "db:ping": "node --env-file=student-app/.env.local -e \"import pg from 'pg'; import { resolveDatabaseUrl } from './db/resolve-database-url.mjs'; const c=new pg.Client({connectionString:resolveDatabaseUrl(),ssl:{rejectUnauthorized:false}}); await c.connect(); const r=await c.query('select current_database()'); console.log('ok', r.rows[0]); await c.end();\"",
     "db:validate-csv": "python3 db/scripts/validate_master_csv.py",
     "create-superadmin": "npm run create-superadmin --prefix student-app",
     "vercel-build": "npm run build:vercel --prefix student-app"
