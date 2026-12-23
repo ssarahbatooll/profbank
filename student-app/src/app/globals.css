@@ -1,0 +1,43 @@
+@import 'tailwindcss';
+@import '../styles/profbank-tokens.css';
+@import '../styles/typography.css';
+@import '../styles/components.css';
+
+@theme inline {
+  --color-pb-bg: var(--pb-background);
+  --color-pb-paper: var(--pb-surface);
+  --color-pb-ink: var(--pb-text);
+  --color-pb-muted: var(--pb-text-muted);
+  --color-pb-line: var(--pb-border);
+  --color-pb-accent: var(--pb-primary);
+  --font-sans: var(--pb-font-body);
+  --font-serif: var(--pb-font-heading);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--pb-background);
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--pb-background);
+  color: var(--pb-text);
+  font-family: var(--pb-font-body);
+  font-size: var(--pb-body-size);
+  font-weight: var(--pb-body-weight);
+  line-height: var(--pb-body-leading);
+}
+
+main {
+  background: var(--pb-background);
+}
+
+progress {
+  width: 100%;
+  accent-color: var(--pb-primary);
+}

@@ -1,0 +1,34 @@
+import { LoginForm } from '@/components/LoginForm'
+import { ProfbankLogo } from '@/components/brand/ProfbankLogo'
+import Link from 'next/link'
+import { getAdminContext } from '@/server/admin/context'
+import { redirect } from 'next/navigation'
+
+export default async function AdminLoginPage() {
+  const ctx = await getAdminContext()
+  if (ctx) redirect('/admin/dashboard')
+
+  return (
+    <main>
+      <div className="pb-auth-shell">
+        <div className="pb-auth-card">
+          <ProfbankLogo />
+          <p className="pb-eyebrow" style={{ marginTop: 20 }}>
+            Administration
+          </p>
+          <h1 className="pb-auth-title">Administrator sign in</h1>
+          <p className="pb-helper" style={{ marginBottom: 8 }}>
+            Use your Student ID and password. Staff accounts are redirected to the admin portal
+            after sign-in.
+          </p>
+          <LoginForm />
+          <p className="pb-helper" style={{ marginTop: 24, textAlign: 'center' }}>
+            <Link href="/" className="pb-link">
+              Student login
+            </Link>
+          </p>
+        </div>
+      </div>
+    </main>
+  )
+}

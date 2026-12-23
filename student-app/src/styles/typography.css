@@ -1,0 +1,45 @@
+h1,
+.pb-page-title {
+  font-family: var(--pb-font-heading);
+  font-size: var(--pb-heading-size);
+  font-weight: var(--pb-heading-weight);
+  line-height: var(--pb-heading-leading);
+  letter-spacing: var(--pb-heading-tracking);
+  color: var(--pb-text);
+  margin: 0;
+}
+
+h2,
+h3 {
+  font-family: var(--pb-font-heading);
+  color: var(--pb-text);
+  font-weight: var(--pb-heading-weight);
+  letter-spacing: -0.02em;
+}
+
+.pb-eyebrow {
+  font-family: var(--pb-font-body);
+  color: var(--pb-primary);
+  font-size: var(--pb-eyebrow-size);
+  font-weight: var(--pb-eyebrow-weight);
+  letter-spacing: var(--pb-eyebrow-tracking);
+  text-transform: uppercase;
+  margin: 0;
+}
+
+.pb-helper {
+  color: var(--pb-text-muted);
+  font-size: var(--pb-helper-size);
+  font-weight: 400;
+  line-height: var(--pb-body-leading);
+}
+
+.pb-auth-title {
+  font-family: var(--pb-font-heading);
+  font-size: var(--pb-auth-title-size);
+  font-weight: 700;
+  line-height: var(--pb-auth-title-leading);
+  letter-spacing: -1px;
+  color: var(--pb-text);
+  margin: 0 0 12px;
+}

@@ -1,0 +1,56 @@
+import { createHmac, timingSafeEqual } from 'node:crypto'
+import { cookies } from 'next/headers'
+import { getEnv } from './env'
+
+const COOKIE = 'pb_session'
+
+export type SessionPayload = { uid: string; gen: number; exp: number }
+
+function sign(payload: SessionPayload, secret: string) {
+  const body = Buffer.from(JSON.stringify(payload)).toString('base64url')
+  const sig = createHmac('sha256', secret).update(body).digest('base64url')
+  return `${body}.${sig}`
+}
+
+export function verifySessionToken(token: string, secret: string): SessionPayload | null {
+  const [body, sig] = token.split('.')
+  if (!body || !sig) return null
+  const expected = createHmac('sha256', secret).update(body).digest('base64url')
+  try {
+    if (!timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null
+  } catch {
+    return null
+  }
+  const payload = JSON.parse(Buffer.from(body, 'base64url').toString()) as SessionPayload
+  if (payload.exp < Date.now() / 1000) return null
+  return payload
+}
+
+export async function setSessionCookie(uid: string, gen: number) {
+  const secret = getEnv().SESSION_SECRET
+  if (!secret) throw new Error('SESSION_SECRET is not configured')
+  const exp = Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 30
+  const value = sign({ uid, gen, exp }, secret)
+  const jar = await cookies()
+  jar.set(COOKIE, value, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    path: '/',
+    maxAge: 60 * 60 * 24 * 30,
+  })
+}
+
+export async function clearSessionCookie() {
+  const jar = await cookies()
+  jar.delete(COOKIE)
+}
+
+export async function readSessionCookie(): Promise<SessionPayload | null> {
+  const secret = getEnv().SESSION_SECRET
+  if (!secret) return null
+  const jar = await cookies()
+  const raw = jar.get(COOKIE)?.value
+  if (!raw) return null
+  return verifySessionToken(raw, secret)
+}

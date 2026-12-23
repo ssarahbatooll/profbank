@@ -1,0 +1,27 @@
+import { getEnv, supabaseConfigured } from '@/server/env'
+import { resolveEmailForStudentId } from '@/server/supabase'
+import { NextResponse } from 'next/server'
+
+export async function POST(req: Request) {
+  if (!supabaseConfigured()) {
+    return NextResponse.json({ error: 'Not configured' }, { status: 503 })
+  }
+  const { studentId } = await req.json()
+  const email = await resolveEmailForStudentId(String(studentId ?? ''))
+  if (!email) {
+    return NextResponse.json({ ok: true })
+  }
+  const env = getEnv()
+  await fetch(`${env.SUPABASE_URL}/auth/v1/recover`, {
+    method: 'POST',
+    headers: {
+      apikey: env.SUPABASE_ANON_KEY!,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ email }),
+  })
+  return NextResponse.json({
+    ok: true,
+    message: 'If an account exists, password reset instructions have been sent.',
+  })
+}

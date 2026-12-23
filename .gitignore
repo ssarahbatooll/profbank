@@ -1,0 +1,14 @@
+editorial/private/
+private/
+*.env
+.env*
+!.env.example
+db/approved.csv
+*edits*.json
+*approvals*.json
+node_modules/
+student-app/.next/
+.next/
+.vercel/
+docs/reference-screenshots/
+student-app/.env.local

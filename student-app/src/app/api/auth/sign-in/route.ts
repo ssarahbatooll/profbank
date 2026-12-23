@@ -1,0 +1,101 @@
+import { AppError } from '@/lib/engine'
+import { getEnv, supabaseConfigured } from '@/server/env'
+import { clearSessionCookie, setSessionCookie } from '@/server/session'
+import { startUserSession } from '@/server/study'
+import { passwordGrant } from '@/server/supabase-admin-fetch'
+import { resolveEmailForStudentId } from '@/server/supabase'
+import { NextResponse } from 'next/server'
+
+export async function POST(req: Request) {
+  try {
+    if (!supabaseConfigured() || !getEnv().SESSION_SECRET) {
+      throw new AppError('Server auth is not fully configured.')
+    }
+    const type = req.headers.get('content-type') ?? ''
+    let studentId = ''
+    let password = ''
+    if (type.includes('application/json')) {
+      const json = await req.json()
+      studentId = String(json.studentId ?? json.email ?? '').trim()
+      password = String(json.password ?? '')
+    } else {
+      const form = await req.formData()
+      studentId = String(form.get('studentId') ?? '').trim()
+      password = String(form.get('password') ?? '')
+    }
+    if (!studentId || !password) throw new AppError('Enter Student ID and password.')
+
+    const email = await resolveEmailForStudentId(studentId)
+    if (!email) throw new AppError('Account not found. Check your Student ID.')
+
+    const auth = await passwordGrant(email, password)
+    if ('error' in auth) {
+      const err = String(auth.error)
+      if (err.includes('email_not_confirmed')) {
+        throw new AppError('Email not confirmed. Contact support or register again.')
+      }
+      throw new AppError('Sign in failed. Check your details.')
+    }
+
+    const gen = await startUserSession(auth.user.id)
+    await clearSessionCookie()
+    await setSessionCookie(auth.user.id, gen)
+
+    const env = getEnv()
+    let redirectTo = '/study'
+    let role = 'student'
+    let mustChangePassword = false
+    const profRes = await fetch(
+      `${env.SUPABASE_URL}/rest/v1/pb_users?id=eq.${auth.user.id}&select=role,must_change_password&limit=1`,
+      {
+        headers: {
+          apikey: env.SUPABASE_SERVICE_ROLE_KEY!,
+          Authorization: 'Bearer ' + env.SUPABASE_SERVICE_ROLE_KEY!,
+        },
+      },
+    )
+    if (profRes.ok) {
+      const rows = (await profRes.json()) as { role: string; must_change_password?: boolean }[]
+      if (rows[0]) {
+        role = rows[0].role
+        mustChangePassword = !!rows[0].must_change_password
+        if (role === 'admin' || role === 'superadmin') redirectTo = '/admin/dashboard'
+      }
+    }
+    await fetch(`${env.SUPABASE_URL}/rest/v1/pb_users?id=eq.${auth.user.id}`, {
+      method: 'PATCH',
+      headers: {
+        apikey: env.SUPABASE_SERVICE_ROLE_KEY!,
+        Authorization: 'Bearer ' + env.SUPABASE_SERVICE_ROLE_KEY!,
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal',
+      },
+      body: JSON.stringify({ last_login_at: new Date().toISOString() }),
+    }).catch(() => null)
+
+    const next = new URL(req.url).searchParams.get('next')
+    if (next && next.startsWith('/admin') && (role === 'admin' || role === 'superadmin')) {
+      redirectTo = next
+    }
+
+    const accept = req.headers.get('accept') ?? ''
+    if (accept.includes('text/html')) {
+      return NextResponse.redirect(new URL(redirectTo, req.url))
+    }
+    return NextResponse.json({
+      token: auth.access_token,
+      generation: gen,
+      role,
+      mustChangePassword,
+      redirectTo,
+    })
+  } catch (e) {
+    const message =
+      e instanceof AppError
+        ? e.message
+        : e instanceof Error
+          ? e.message
+          : 'Sign in unavailable'
+    return NextResponse.json({ error: message }, { status: 400 })
+  }
+}

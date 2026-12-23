@@ -1,0 +1,14 @@
+{
+  "name": "profbank-workspace",
+  "private": true,
+  "scripts": {
+    "dev": "npm run dev --prefix web",
+    "dev:app": "npm run dev --prefix student-app",
+    "dev:app:stable": "npm run dev:stable --prefix student-app",
+    "test": "npm test --prefix web && npm test --prefix student-app",
+    "test:editorial": "node editorial/smoke.cjs",
+    "db:migrate": "node db/run-migrations.mjs",
+    "db:validate-csv": "python3 db/scripts/validate_master_csv.py",
+    "create-superadmin": "npm run create-superadmin --prefix student-app"
+  }
+}

@@ -1,0 +1,74 @@
+import { sample } from '@/lib/engine'
+import { getSetting } from '../admin/queries'
+import { adminRest } from '../admin/rest'
+import type { DemoConfig } from '@/lib/demo-entitlements'
+
+export type PoolItem = {
+  id: string
+  subject: string
+  topic: string
+  stem: string
+  choices: string[]
+  answer: number
+  why: string
+  ref: string
+  demo: boolean
+}
+
+export async function getDemoConfig(): Promise<DemoConfig> {
+  const raw = await getSetting('demo')
+  return (raw ?? {}) as DemoConfig
+}
+
+export async function loadDemoPoolItems(): Promise<PoolItem[]> {
+  try {
+    const rows = await adminRest<
+      { question_id: string; guest_visible: boolean; active: boolean }[]
+    >('pb_demo_pool?active=eq.true&select=question_id,guest_visible,active&order=subject,slot')
+    if (!rows.length) return fallbackPool()
+    const ids = rows.map((r) => r.question_id)
+    const items = await adminRest<PoolItem[]>(
+      `pb_items?id=in.(${ids.join(',')})&select=*`,
+    )
+    const order = new Map(ids.map((id, i) => [id, i]))
+    return items.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))
+  } catch {
+    return fallbackPool()
+  }
+}
+
+export async function guestQuestionIds(): Promise<string[]> {
+  try {
+    const rows = await adminRest<{ question_id: string }[]>(
+      'pb_demo_pool?guest_visible=eq.true&active=eq.true&select=question_id&order=slot&limit=3',
+    )
+    if (rows.length >= 3) return rows.map((r) => r.question_id)
+  } catch {
+    /* use fallback */
+  }
+  const pool = await loadDemoPoolItems()
+  return pool.slice(0, 3).map((q) => q.id)
+}
+
+function fallbackPool(): PoolItem[] {
+  return sample.map((q) => ({ ...q, demo: true }))
+}
+
+export async function publishedCountsBySubject(): Promise<Map<string, number>> {
+  const map = new Map<string, number>()
+  try {
+    const rows = await adminRest<{ subject: string }[]>(
+      'pb_items?active=eq.true&select=subject&limit=10000',
+    )
+    for (const r of rows) map.set(r.subject, (map.get(r.subject) ?? 0) + 1)
+  } catch {
+    /* empty */
+  }
+  return map
+}
+
+export async function demoCountsBySubject(pool: PoolItem[]): Promise<Map<string, number>> {
+  const map = new Map<string, number>()
+  for (const q of pool) map.set(q.subject, (map.get(q.subject) ?? 0) + 1)
+  return map
+}

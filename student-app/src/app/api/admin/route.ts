@@ -1,0 +1,85 @@
+import { AppError } from '@/lib/engine'
+import {
+  extendSubscription,
+  setMedaiPaused,
+  setStudentBlocked,
+  verifyPaymentOrder,
+} from '@/server/admin/actions'
+import { getAdminContext } from '@/server/admin/context'
+import { getDashboardStats, listStudents, getStudent, listAudit } from '@/server/admin/queries'
+import { hasPermission } from '@/server/admin/permissions'
+import { NextResponse } from 'next/server'
+
+type Body = Record<string, unknown> & { op: string }
+
+export async function POST(req: Request) {
+  try {
+    const ctx = await getAdminContext()
+    if (!ctx) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const body = (await req.json()) as Body
+
+    switch (body.op) {
+      case 'dashboard':
+        if (!hasPermission(ctx.user.role, 'overview.dashboard')) throw new AppError('Forbidden')
+        return NextResponse.json(await getDashboardStats())
+
+      case 'students':
+        if (!hasPermission(ctx.user.role, 'students.read')) throw new AppError('Forbidden')
+        return NextResponse.json({
+          students: await listStudents({
+            q: String(body.q ?? ''),
+            college: body.college ? String(body.college) : undefined,
+            plan: body.plan ? String(body.plan) : undefined,
+            offset: Number(body.offset ?? 0),
+          }),
+        })
+
+      case 'student':
+        if (!hasPermission(ctx.user.role, 'students.read')) throw new AppError('Forbidden')
+        return NextResponse.json({ student: await getStudent(String(body.id)) })
+
+      case 'suspend':
+        await setStudentBlocked(ctx, String(body.studentId), true, String(body.reason ?? ''))
+        return NextResponse.json({ ok: true })
+
+      case 'reactivate':
+        await setStudentBlocked(ctx, String(body.studentId), false, String(body.reason ?? ''))
+        return NextResponse.json({ ok: true })
+
+      case 'extend':
+        await extendSubscription(
+          ctx,
+          String(body.studentId),
+          Number(body.days),
+          String(body.reason ?? ''),
+          body.complimentary === true,
+        )
+        return NextResponse.json({ ok: true })
+
+      case 'verify_payment':
+        await verifyPaymentOrder(
+          ctx,
+          String(body.orderId),
+          String(body.merchantTxnId),
+          Number(body.paidAmount),
+          String(body.reason ?? ''),
+        )
+        return NextResponse.json({ ok: true })
+
+      case 'medai_pause':
+        await setMedaiPaused(ctx, body.paused !== false, String(body.reason ?? 'Emergency pause'))
+        return NextResponse.json({ ok: true })
+
+      case 'audit':
+        if (!hasPermission(ctx.user.role, 'system.audit')) throw new AppError('Forbidden')
+        return NextResponse.json({ entries: await listAudit(Number(body.limit ?? 50)) })
+
+      default:
+        throw new AppError('Unknown operation')
+    }
+  } catch (e) {
+    const message = e instanceof AppError || e instanceof Error ? e.message : 'Failed'
+    const status = message === 'Unauthorized' || message === 'Forbidden' ? 403 : 400
+    return NextResponse.json({ error: message }, { status })
+  }
+}
