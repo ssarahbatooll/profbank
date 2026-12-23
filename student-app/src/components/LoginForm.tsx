@@ -30,7 +30,7 @@ export function LoginForm() {
     <>
       <form onSubmit={onSubmit}>
         <label className="pb-label" htmlFor="studentId">
-          Student ID
+          Student ID or email
         </label>
         <input
           id="studentId"

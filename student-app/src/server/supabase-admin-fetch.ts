@@ -31,9 +31,14 @@ export async function adminConfirmUser(userId: string) {
 
 export async function passwordGrant(email: string, password: string) {
   const env = getEnv()
+  const anon = env.SUPABASE_ANON_KEY
+  if (!anon) return { error: 'SUPABASE_ANON_KEY is not configured' }
   const r = await fetch(`${env.SUPABASE_URL}/auth/v1/token?grant_type=password`, {
     method: 'POST',
-    headers: adminHeaders(),
+    headers: {
+      apikey: anon,
+      'Content-Type': 'application/json',
+    },
     body: JSON.stringify({ email, password }),
   })
   const body = await r.json()

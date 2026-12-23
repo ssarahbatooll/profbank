@@ -18,8 +18,8 @@ export default async function AdminLoginPage() {
           </p>
           <h1 className="pb-auth-title">Administrator sign in</h1>
           <p className="pb-helper" style={{ marginBottom: 8 }}>
-            Use your Student ID and password. Staff accounts are redirected to the admin portal
-            after sign-in.
+            Sign in with your <strong>email</strong> or <strong>Student ID</strong> (username on
+            your profile) and password. Staff roles open the admin dashboard after sign-in.
           </p>
           <LoginForm />
           <p className="pb-helper" style={{ marginTop: 24, textAlign: 'center' }}>

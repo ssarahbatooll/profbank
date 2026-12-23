@@ -12,18 +12,34 @@ export function createServiceClient() {
 }
 
 export async function resolveEmailForStudentId(studentId: string): Promise<string | null> {
-  const id = studentId.trim().toLowerCase()
+  const raw = studentId.trim()
+  const id = raw.toLowerCase()
   if (id.includes('@')) return id
   const env = getEnv()
   const key = env.SUPABASE_SERVICE_ROLE_KEY!
-  const r = await fetch(
-    `${env.SUPABASE_URL}/rest/v1/pb_users?username=eq.${encodeURIComponent(id)}&select=id&limit=1`,
-    { headers: { apikey: key, Authorization: 'Bearer ' + key } },
+  const headers = { apikey: key, Authorization: 'Bearer ' + key }
+
+  const byUsername = await fetch(
+    `${env.SUPABASE_URL}/rest/v1/pb_users?username=eq.${encodeURIComponent(id)}&select=id,email&limit=1`,
+    { headers },
   )
-  if (!r.ok) return null
-  const rows = (await r.json()) as { id: string }[]
-  if (!rows[0]) return null
+  let userId: string | null = null
+  if (byUsername.ok) {
+    const rows = (await byUsername.json()) as { id: string }[]
+    userId = rows[0]?.id ?? null
+  }
+  if (!userId) {
+    const byEmail = await fetch(
+      `${env.SUPABASE_URL}/rest/v1/pb_users?email=eq.${encodeURIComponent(id)}&select=id&limit=1`,
+      { headers },
+    )
+    if (byEmail.ok) {
+      const rows = (await byEmail.json()) as { id: string }[]
+      userId = rows[0]?.id ?? null
+    }
+  }
+  if (!userId) return null
   const { adminGetUser } = await import('./supabase-admin-fetch')
-  const user = await adminGetUser(rows[0].id)
-  return user?.email ?? null
+  const user = await adminGetUser(userId)
+  return user?.email?.toLowerCase() ?? null
 }

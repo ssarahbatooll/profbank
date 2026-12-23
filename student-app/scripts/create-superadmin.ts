@@ -61,6 +61,17 @@ async function main() {
   }
 
   if (!authUser) {
+    const prof = await fetch(
+      `${url}/rest/v1/pb_users?role=eq.superadmin&select=id&limit=1`,
+      { headers },
+    )
+    if (prof.ok) {
+      const rows = (await prof.json()) as { id: string }[]
+      if (rows[0]) authUser = { id: rows[0].id }
+    }
+  }
+
+  if (!authUser) {
     const create = await fetch(`${url}/auth/v1/admin/users`, {
       method: 'POST',
       headers,
@@ -87,6 +98,23 @@ async function main() {
     console.log('Auth user already exists', authUser.id)
     if (!confirmPromote) {
       console.log('If promoting an existing account, set SUPERADMIN_PROMOTE_CONFIRM=yes')
+    }
+    const reset = process.env.SUPERADMIN_RESET_PASSWORD === 'yes'
+    const syncBody: Record<string, unknown> = { email, email_confirm: true }
+    if (reset) syncBody.password = password
+    const syncAuth = await fetch(`${url}/auth/v1/admin/users/${authUser.id}`, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify(syncBody),
+    })
+    if (!syncAuth.ok) {
+      console.error('Auth sync failed:', await syncAuth.text())
+      process.exit(1)
+    }
+    if (reset) {
+      console.log('Password reset to SUPERADMIN_INITIAL_PASSWORD (remove from env after login)')
+    } else {
+      console.log('Auth email synced to SUPERADMIN_EMAIL')
     }
   }
 

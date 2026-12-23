@@ -52,7 +52,14 @@ Authorization is enforced in `requireAdmin()`, `/api/admin`, and Supabase servic
 
 ## Environment
 
-Required for portal: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SESSION_SECRET`
+Required for portal: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SESSION_SECRET`
+
+### Administrator sign-in
+
+- URL: `/admin/login` (same API as student sign-in).
+- Use **email** or **Student ID** (`pb_users.username`), e.g. `rls97995` — not only `SUPERADMIN_EMAIL` if auth email was ever out of sync.
+- Provision: `SUPERADMIN_RESET_PASSWORD=yes npm run create-superadmin` syncs auth email to `SUPERADMIN_EMAIL` and resets password from `SUPERADMIN_INITIAL_PASSWORD`.
+- Sign-in uses **anon key** for password grant; profile email must match **Supabase Auth** email (resolver uses Auth, not stale `pb_users.email`).
 
 Optional: `OPENAI_API_KEY`, `STANDARD_*` / `MEDAI_*` payment URLs and renewal PKR values.
 

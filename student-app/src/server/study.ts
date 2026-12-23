@@ -318,6 +318,32 @@ export async function runStudy(
     return { reply, medaiRemaining: Math.max(0, ent.medaiLifetimeLimit - (user.demo_medai_used ?? 0)) }
   }
 
+  if (b.op === 'report') {
+    check(!guest, 'Sign in to report a question.')
+    const category = String(b.category ?? 'other')
+    const allowed = [
+      'incorrect_answer',
+      'incorrect_explanation',
+      'typo',
+      'missing_option',
+      'missing_image',
+      'outdated',
+      'ambiguous',
+      'technical',
+      'other',
+    ]
+    check(allowed.includes(category) && typeof b.id === 'string' && b.id.trim())
+    check(typeof b.comment === 'string' && b.comment.trim().length <= 2000)
+    await db('question_reports', {
+      student_id: user.id,
+      question_id: String(b.id).trim(),
+      category,
+      comment: String(b.comment).trim(),
+      status: 'new',
+    })
+    return { ok: true }
+  }
+
   if (b.op === 'medai_example') {
     const qid = String(b.id)
     if (guest) check(guestIds.has(qid))

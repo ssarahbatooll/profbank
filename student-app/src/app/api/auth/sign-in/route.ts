@@ -34,10 +34,22 @@ export async function POST(req: Request) {
       if (err.includes('email_not_confirmed')) {
         throw new AppError('Email not confirmed. Contact support or register again.')
       }
+      if (err.toLowerCase().includes('invalid login')) {
+        throw new AppError(
+          'Sign in failed. Use your email or Student ID (profile username) and the current password.',
+        )
+      }
       throw new AppError('Sign in failed. Check your details.')
     }
 
-    const sessionId = await startUserSession(auth.user.id, req.headers.get('user-agent'))
+    let sessionId: string
+    try {
+      sessionId = await startUserSession(auth.user.id, req.headers.get('user-agent'))
+    } catch {
+      throw new AppError(
+        'Account signed in but session could not start. Run database migration 008 (device sessions) on Supabase.',
+      )
+    }
     await clearSessionCookie()
     await setSessionCookie(auth.user.id, sessionId)
 
