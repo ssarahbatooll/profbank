@@ -1,43 +1,43 @@
 # Vercel deployment
 
-## One-time project settings (fixes `STATIC_BUILD_NO_OUT_DIR`)
+## Required project settings
 
-The legacy `web/` app used **Output Directory = `public`**. The production app is **Next.js** in `student-app/` — that override must be removed.
+`rootDirectory` is **not** valid in `vercel.json` — set it only in the Vercel dashboard.
 
-In the Vercel project → **Settings → General**:
+**Settings → General:**
 
 | Setting | Value |
 |---------|--------|
-| **Root Directory** | `student-app` (or leave `.` — repo `vercel.json` sets `rootDirectory`) |
+| **Root Directory** | **`student-app`** (required) |
 | **Framework Preset** | **Next.js** |
-| **Output Directory** | **Empty** — delete `public` if it is still set |
-| **Build Command** | Leave default, or use override `npm run build:vercel` |
-| **Install Command** | Leave default `npm install` |
+| **Output Directory** | **Empty** — remove legacy `public` |
 | **Node.js Version** | **22.x** |
 
-Redeploy after saving. The error  
-`No Output Directory named "public" found after the Build completed`  
-means Vercel is still treating the app as a static site, not Next.js.
+If **Output Directory** is `public`, deploy fails with  
+`STATIC_BUILD_NO_OUT_DIR` even when `next build` succeeds.
 
-## Repo configuration
+## Repo files
 
-- Root [`vercel.json`](../vercel.json) → `"rootDirectory": "student-app"`.
-- App [`student-app/vercel.json`](../student-app/vercel.json) → Next.js framework, `build:vercel`, security headers.
-- Root [`package.json`](../package.json) → `"vercel-build"` fallback for monorepo root.
+- [`student-app/vercel.json`](../student-app/vercel.json) — Next.js build + security headers (valid schema only).
+- No `vercel.json` at repository root (avoids schema errors and static-site mis-detection).
+- Root [`package.json`](../package.json) includes `vercel-build` only if you temporarily deploy from monorepo root (not recommended).
 
 ## Environment variables
 
-Set in Vercel only (never commit):
+Production / Preview in Vercel (never commit):
 
-- `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (server-only)
+- `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
 - `SESSION_SECRET`
-- Optional: `OPENAI_API_KEY`, `MEDAI_ENABLED=true`
+- Optional: `OPENAI_API_KEY`, `MEDAI_ENABLED`
 
-Do not use `NEXT_PUBLIC_` for secrets.
+Postgres pooler vars are for **local** `npm run db:migrate` only.
 
-## Security
+## Local verify (same as Vercel build)
 
-- `.vercelignore` excludes `private/`, `editorial/private/`, and local `.env*`.
-- Response security headers are in `student-app/vercel.json`.
+```bash
+cd student-app
+npm ci
+npm run build:vercel
+```
 
-Legacy `web/` should be a **separate** Vercel project if still needed. Use a non-production Supabase project for preview deployments.
+Legacy `web/` should be a separate Vercel project if needed.
