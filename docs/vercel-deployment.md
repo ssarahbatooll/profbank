@@ -1,28 +1,43 @@
 # Vercel deployment
 
-## Recommended (monorepo)
+## One-time project settings (fixes `STATIC_BUILD_NO_OUT_DIR`)
 
-1. Import `https://github.com/ssarahbatooll/profbank` in Vercel.
-2. Set **Root Directory** to **`student-app`** (uses `student-app/vercel.json`).
-3. Framework: **Next.js** (auto). Build runs `npm run build:vercel` (webpack production build, not Turbopack).
-4. **Node.js 22** (`engines` in `student-app/package.json`).
-5. **Environment variables** (Production + Preview) — set in the Vercel dashboard only, never in git:
-   - `SUPABASE_URL`
-   - `SUPABASE_ANON_KEY`
-   - `SUPABASE_SERVICE_ROLE_KEY` (server-only)
-   - `SESSION_SECRET`
-   - Optional: `OPENAI_API_KEY`, `MEDAI_ENABLED=true`
-6. **Do not** prefix secrets with `NEXT_PUBLIC_`. No service role or OpenAI key in the browser bundle.
+The legacy `web/` app used **Output Directory = `public`**. The production app is **Next.js** in `student-app/` — that override must be removed.
 
-## Alternative (repo root as project root)
+In the Vercel project → **Settings → General**:
 
-If Root Directory is left at `.`, the repo-root `vercel.json` installs and builds `student-app/` automatically.
+| Setting | Value |
+|---------|--------|
+| **Root Directory** | `student-app` (or leave `.` — repo `vercel.json` sets `rootDirectory`) |
+| **Framework Preset** | **Next.js** |
+| **Output Directory** | **Empty** — delete `public` if it is still set |
+| **Build Command** | Leave default, or use override `npm run build:vercel` |
+| **Install Command** | Leave default `npm install` |
+| **Node.js Version** | **22.x** |
+
+Redeploy after saving. The error  
+`No Output Directory named "public" found after the Build completed`  
+means Vercel is still treating the app as a static site, not Next.js.
+
+## Repo configuration
+
+- Root [`vercel.json`](../vercel.json) → `"rootDirectory": "student-app"`.
+- App [`student-app/vercel.json`](../student-app/vercel.json) → Next.js framework, `build:vercel`, security headers.
+- Root [`package.json`](../package.json) → `"vercel-build"` fallback for monorepo root.
+
+## Environment variables
+
+Set in Vercel only (never commit):
+
+- `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (server-only)
+- `SESSION_SECRET`
+- Optional: `OPENAI_API_KEY`, `MEDAI_ENABLED=true`
+
+Do not use `NEXT_PUBLIC_` for secrets.
 
 ## Security
 
-- `.vercelignore` excludes `private/`, `editorial/private/`, and local `.env*` from uploads.
-- Response security headers are defined in `vercel.json`.
+- `.vercelignore` excludes `private/`, `editorial/private/`, and local `.env*`.
+- Response security headers are in `student-app/vercel.json`.
 
-Legacy `web/` can remain a separate Vercel project until cutover.
-
-Preview deployments should use a **non-production** Supabase project by default.
+Legacy `web/` should be a **separate** Vercel project if still needed. Use a non-production Supabase project for preview deployments.

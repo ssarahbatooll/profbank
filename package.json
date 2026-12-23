@@ -9,6 +9,7 @@
     "test:editorial": "node editorial/smoke.cjs",
     "db:migrate": "node db/run-migrations.mjs",
     "db:validate-csv": "python3 db/scripts/validate_master_csv.py",
-    "create-superadmin": "npm run create-superadmin --prefix student-app"
+    "create-superadmin": "npm run create-superadmin --prefix student-app",
+    "vercel-build": "npm run build:vercel --prefix student-app"
   }
 }
