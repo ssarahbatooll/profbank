@@ -1,43 +1,48 @@
 # Vercel deployment
 
-## Required project settings
+## Black screen `404 NOT_FOUND` (build “succeeded” but site is empty)
 
-`rootDirectory` is **not** valid in `vercel.json` — set it only in the Vercel dashboard.
+If `https://your-app.vercel.app/` shows Vercel’s **black** “This page doesn’t exist” with `NOT_FOUND` (not the Profbank login page), **no Next.js deployment is attached**. The build log can still print Next routes while the deploy step uses the wrong output.
 
-**Settings → General:**
+**Fix in Vercel → Project → Settings → General:**
 
 | Setting | Value |
 |---------|--------|
-| **Root Directory** | **`student-app`** (required) |
+| **Root Directory** | **`student-app`** ← most important |
 | **Framework Preset** | **Next.js** |
-| **Output Directory** | **Empty** — remove legacy `public` |
-| **Node.js Version** | **22.x** |
+| **Output Directory** | **Empty** (delete `public`) |
+| **Build Command** | Override **off**, or `npm run build:vercel` |
+| **Install Command** | `npm install` |
+| **Node.js** | **22.x** |
 
-If **Output Directory** is `public`, deploy fails with  
-`STATIC_BUILD_NO_OUT_DIR` even when `next build` succeeds.
+Then **Deployments → … → Redeploy** (use **Clear build cache** once).
 
-## Repo files
+Confirm: open the deployment URL from the **Deployments** tab (not an old alias). Production should show green “Ready” with framework **Next.js**.
 
-- [`student-app/vercel.json`](../student-app/vercel.json) — Next.js build + security headers (valid schema only).
-- No `vercel.json` at repository root (avoids schema errors and static-site mis-detection).
-- Root [`package.json`](../package.json) includes `vercel-build` only if you temporarily deploy from monorepo root (not recommended).
+Only [`student-app/vercel.json`](../student-app/vercel.json) is used when Root Directory is `student-app`. There is **no** repo-root `vercel.json` (`rootDirectory` is not valid in that file).
 
 ## Environment variables
 
-Production / Preview in Vercel (never commit):
+Set in Vercel (never commit):
 
 - `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
-- `SESSION_SECRET`
-- Optional: `OPENAI_API_KEY`, `MEDAI_ENABLED`
+- `SESSION_SECRET` (required for sign-in cookies)
 
-Postgres pooler vars are for **local** `npm run db:migrate` only.
+Postgres vars (`SUPABASE_SESSION_POOLER`, `SUPABASE_DATABASE_PASSWORD`) are for **local** `npm run db:migrate` only.
 
-## Local verify (same as Vercel build)
+## Local build (same as CI)
 
 ```bash
-cd student-app
-npm ci
-npm run build:vercel
+cd student-app && npm ci && npm run build:vercel
 ```
 
-Legacy `web/` should be a separate Vercel project if needed.
+## Database migrations (local)
+
+Use **session pooler** (port **5432**) or transaction pooler (6543) in `student-app/.env.local`:
+
+- `SUPABASE_SESSION_POOLER` + `SUPABASE_DATABASE_PASSWORD` (quote password if it contains `#`)
+
+```bash
+npm run db:ping
+npm run db:migrate
+```

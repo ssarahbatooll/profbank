@@ -17,8 +17,9 @@ Tables are **not** created until you run the SQL bundle.
 1. In Supabase → **Settings → Database**, copy the **Connection string** (URI).
 2. Add to `student-app/.env.local` (names are **all caps**):
 
-   - `SUPABASE_TRANSACTION_POOLER` — URI from **Transaction** pooler (port 6543), often with `[YOUR-DATABASE-PASSWORD]` placeholder  
-   - `SUPABASE_DATABASE_PASSWORD` — database password (special characters are URL-encoded automatically)  
+   - `SUPABASE_SESSION_POOLER` — **Session** pooler (port **5432**, preferred for migrations)  
+   - `SUPABASE_TRANSACTION_POOLER` — transaction pooler (port 6543)  
+   - `SUPABASE_DATABASE_PASSWORD` — use **quotes** in `.env.local` if the password contains `#`  
    - Or a single `DATABASE_URL=postgresql://...` if you prefer  
 
    `SUPABASE_URL` is the **HTTPS API** host (`https://….supabase.co`), not the Postgres connection.

@@ -3,7 +3,6 @@
   "framework": "nextjs",
   "buildCommand": "npm run build:vercel",
   "installCommand": "npm install",
-  "regions": ["bom1"],
   "headers": [
     {
       "source": "/(.*)",
