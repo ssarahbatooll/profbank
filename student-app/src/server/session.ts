@@ -4,7 +4,7 @@ import { getEnv } from './env'
 
 const COOKIE = 'pb_session'
 
-export type SessionPayload = { uid: string; gen: number; exp: number }
+export type SessionPayload = { uid: string; sid: string; exp: number; gen?: number }
 
 function sign(payload: SessionPayload, secret: string) {
   const body = Buffer.from(JSON.stringify(payload)).toString('base64url')
@@ -23,14 +23,18 @@ export function verifySessionToken(token: string, secret: string): SessionPayloa
   }
   const payload = JSON.parse(Buffer.from(body, 'base64url').toString()) as SessionPayload
   if (payload.exp < Date.now() / 1000) return null
+  if (!payload.sid && payload.gen != null) {
+    return null
+  }
+  if (!payload.sid) return null
   return payload
 }
 
-export async function setSessionCookie(uid: string, gen: number) {
+export async function setSessionCookie(uid: string, sessionId: string) {
   const secret = getEnv().SESSION_SECRET
   if (!secret) throw new Error('SESSION_SECRET is not configured')
   const exp = Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 30
-  const value = sign({ uid, gen, exp }, secret)
+  const value = sign({ uid, sid: sessionId, exp }, secret)
   const jar = await cookies()
   jar.set(COOKIE, value, {
     httpOnly: true,

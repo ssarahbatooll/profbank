@@ -1,19 +1,26 @@
 # Decisions log
 
-## 2025-12-23 — Single active session (one device/browser)
+## 2025-12-23 — Single active session (one device/browser) — **SUPERSEDED**
 
-**Decision:** A student (or any role) may have only one valid signed-in session at a time. Signing in on a new browser or device invalidates the previous session immediately.
+**Was:** One device at a time via `session_generation` increment on every sign-in.
 
-**Rationale:** Product owner requirement; matches copy on the original login screen (“Signing in elsewhere signs you out here”).
+**Superseded 2025-12-23:** Product owner requires **multi-device** sign-in (phone + laptop) with shared progress.
 
-**Implementation plan:**
+**Current implementation** (`db/migrations/008_device_sessions.sql`):
 
-1. Store `session_generation` (monotonic integer) on each profile row.
-2. On successful sign-in, atomically increment `session_generation` server-side and issue the client a session fingerprint (HTTP-only cookie and/or signed claim checked on every API request).
-3. Middleware rejects API calls when the presented fingerprint does not match the current `session_generation` with a clear “Signed in on another device” message.
-4. Sign-out clears the cookie; no need to decrement generation.
+1. Table `pb_device_sessions` — one row per device/browser sign-in (`expires_at`, `revoked_at`, `user_agent`).
+2. HTTP-only `pb_session` cookie carries signed `{ uid, sid, exp }`.
+3. `/api/study` validates `sid` via `pb_validate_device_session`; progress sync uses `rev` optimistic locking (unchanged).
+4. Sign-out revokes current `sid` only; `POST /api/auth/sign-out-all` and admin suspend call `pb_revoke_all_device_sessions`.
+5. `session_generation` remains for audit / legacy; **no longer incremented on ordinary sign-in**.
 
-**Not using:** Multiple concurrent refresh tokens without validation; trusting client-only session flags.
+See `docs/authentication.md`.
+
+## 2025-12-23 — Colleges vs subscription plans
+
+**Decision:** DIMC and DMC are **colleges** (profile field). Paid products are **Profbank** (`standard`, PKR 1,000 intro) and **Profbank + MedAI** (`medai`, PKR 2,500 intro). Either college may buy either plan; both paid plans include all published MCQs.
+
+See `docs/product-colleges-and-plans.md`.
 
 ## 2025-12-23 — Visual source of truth
 

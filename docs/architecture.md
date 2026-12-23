@@ -24,7 +24,7 @@ flowchart LR
 ```
 
 - **No** service role or OpenAI key in the browser.
-- **Single session:** `pb_session` cookie + `session_generation` on `pb_users`.
+- **Multi-device sessions:** `pb_session` cookie (`uid` + device `sid`) + `pb_device_sessions`; progress conflicts via `rev`.
 - **RLS:** enabled; server uses service role until selective client policies exist.
 
 ## Study API

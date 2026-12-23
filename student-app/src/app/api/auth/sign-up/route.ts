@@ -63,7 +63,7 @@ export async function POST(req: Request) {
 
     const token = 'access_token' in session ? session.access_token : data.session!.access_token
     const userId = 'user' in session ? session.user.id : data.user.id
-    const gen = await startUserSession(userId)
+    const sessionId = await startUserSession(userId, req.headers.get('user-agent'))
 
     if (b.guestProgress && typeof b.guestProgress === 'object') {
       const { loadDemoPoolItems } = await import('@/server/demo/pool')
@@ -90,8 +90,8 @@ export async function POST(req: Request) {
       void logDemoEvent('registration_completed', { userId, meta: { mergedAttempts: merged.tests.length } })
     }
 
-    await setSessionCookie(userId, gen)
-    return NextResponse.json({ token, generation: gen, redirectTo: '/onboarding' })
+    await setSessionCookie(userId, sessionId)
+    return NextResponse.json({ token, sessionId, redirectTo: '/onboarding' })
   } catch (e) {
     if (e instanceof z.ZodError) {
       return NextResponse.json({ error: 'Check all registration fields.' }, { status: 400 })

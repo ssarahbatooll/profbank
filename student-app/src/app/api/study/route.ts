@@ -1,4 +1,5 @@
 import { AppError } from '@/lib/engine'
+import { touchDeviceSession } from '@/server/device-sessions'
 import { readSessionCookie } from '@/server/session'
 import { runStudy, type StudyBody } from '@/server/study'
 import { NextResponse } from 'next/server'
@@ -23,7 +24,7 @@ export async function POST(req: Request) {
         const user = await userRes.json()
         if (user.id !== session.uid) {
           return NextResponse.json(
-            { error: 'Signed in on another device. Please sign in again.' },
+            { error: 'Session mismatch. Sign in again.' },
             { status: 409 },
           )
         }
@@ -35,7 +36,8 @@ export async function POST(req: Request) {
         { status: 401 },
       )
     }
-    const result = await runStudy(body, token, session?.gen)
+    const result = await runStudy(body, token, session?.sid)
+    if (session?.sid) void touchDeviceSession(session.sid)
     return NextResponse.json(result, {
       headers: { 'Cache-Control': 'no-store' },
     })

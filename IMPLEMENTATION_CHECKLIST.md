@@ -14,9 +14,12 @@ Phases from master prompt. Checked = implemented and smoke-tested in dev unless 
 
 ## Phase 2 — Database & auth
 - [x] Migrations + Supabase live
-- [x] Register / sign-in / session generation
+- [x] Register / sign-in / device sessions (migration **008** — apply on Supabase)
+- [x] Multi-device sign-in + revoke APIs (`/api/auth/devices`, sign-out-all)
+- [x] Colleges vs plans documented (`docs/product-colleges-and-plans.md`)
 - [x] Forgot password API
 - [ ] Selective RLS policies (deferred)
+- [ ] Session refresh / device management UI in study settings
 
 ## Phase 3 — Question bank
 - [x] Validate script + import script

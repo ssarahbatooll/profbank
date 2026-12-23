@@ -1,15 +1,13 @@
-import { clearSessionCookie } from '@/server/session'
-import { createServiceClient } from '@/server/supabase'
+import { revokeDeviceSession } from '@/server/device-sessions'
+import { clearSessionCookie, readSessionCookie } from '@/server/session'
 import { NextResponse } from 'next/server'
 
 async function signOut() {
-  await clearSessionCookie()
-  try {
-    const sb = createServiceClient()
-    await sb.auth.signOut({ scope: 'global' })
-  } catch {
-    /* service client may not have user session */
+  const session = await readSessionCookie()
+  if (session?.sid) {
+    await revokeDeviceSession(session.uid, session.sid).catch(() => null)
   }
+  await clearSessionCookie()
 }
 
 export async function GET(req: Request) {

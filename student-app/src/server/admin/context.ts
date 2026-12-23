@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
+import { validateDeviceSession } from '../device-sessions'
 import { readSessionCookie } from '../session'
 import { supabaseConfigured } from '../env'
 import { hasPermission, isStaffRole, type Permission } from './permissions'
@@ -37,7 +38,8 @@ export async function getAdminContext(): Promise<AdminContext | null> {
   if (!session) return null
   const user = await loadUser(session.uid)
   if (!user || user.blocked || !isStaffRole(user.role)) return null
-  if (user.session_generation !== session.gen) return null
+  const valid = await validateDeviceSession(session.uid, session.sid)
+  if (!valid) return null
   return { user }
 }
 

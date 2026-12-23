@@ -1,25 +1,36 @@
-# Authentication (implementation plan)
+# Authentication
 
 ## Requirements
 
-- Email + password via Supabase Auth (Student ID login maps to username or alternate sign-in identifier — confirm with owner against pilot behavior)
+- Email + password via Supabase Auth; Student ID login resolves to account email
 - Registration: full name, username, email, password, confirm password, college (DIMC/DMC), exam date
 - No email confirmation in pilot phase (configurable later)
 - Password recovery and change password
-- **Single active session:** only one browser/device valid at a time (see `DECISIONS.md`)
+- **Multi-device:** phone and laptop may stay signed in; progress syncs via server `progress` + `rev` (relational cutover pending)
 
-## Single-session enforcement
+## Device session enforcement
 
-1. Column `session_generation bigint not null default 1` on profile table.
-2. On successful sign-in, server RPC atomically increments `session_generation`.
-3. Issue HTTP-only cookie `pb_session` containing signed `{ userId, generation }`.
-4. Route handlers reject requests when cookie generation ≠ database generation (`409 SESSION_SUPERSEDED`).
-5. Client shows: “You were signed in on another device. Please sign in again.”
+1. Table `pb_device_sessions` (`db/migrations/008_device_sessions.sql`).
+2. On sign-in, `pb_create_device_session` inserts a row; HTTP-only `pb_session` cookie carries signed `{ uid, sid, exp }`.
+3. `/api/study` and admin routes validate `pb_validate_device_session(uid, sid)`.
+4. Sign-out revokes current `sid`; `POST /api/auth/sign-out-all` revokes all devices for the user.
+5. Admin suspend calls `pb_revoke_all_device_sessions`.
+6. Legacy cookies without `sid` are rejected (users re-sign-in once after deploy).
 
-Supabase refresh tokens on other devices become invalid when those clients refresh; API layer still checks generation on every mutation.
+`session_generation` on `pb_users` is incremented only on revoke-all, not on ordinary sign-in.
+
+## APIs
+
+| Route | Purpose |
+|-------|---------|
+| `POST /api/auth/sign-in` | Password grant + device session + cookie |
+| `POST /api/auth/sign-out` | Revoke current device |
+| `POST /api/auth/sign-out-all` | Revoke all devices (optional password re-check) |
+| `GET /api/auth/devices` | List active device sessions |
+| `DELETE /api/auth/devices` | Revoke another device or all |
 
 ## Not in scope for client
 
 - Service role key
-- Role or plan fields from form posts
+- Role or plan fields from untrusted form posts
 - Payment amounts

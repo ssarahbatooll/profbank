@@ -85,6 +85,10 @@ export default function RegisterPage() {
               <option value="DIMC">DIMC</option>
               <option value="DMC">DMC</option>
             </select>
+            <p className="pb-helper" style={{ marginTop: 4, marginBottom: 12 }}>
+              College is for your profile only. After registering you can choose Profbank or Profbank +
+              MedAI on the pricing page — either college can buy either plan.
+            </p>
             <label className="pb-label">Expected exam date</label>
             <input name="exam" type="date" className="pb-input" required />
             <button type="submit" className="pb-button-primary pb-button-block">

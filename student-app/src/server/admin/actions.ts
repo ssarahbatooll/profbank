@@ -20,6 +20,10 @@ export async function setStudentBlocked(
     body: { blocked },
     prefer: 'return=minimal',
   })
+  if (blocked) {
+    const { revokeAllDeviceSessions } = await import('../device-sessions')
+    await revokeAllDeviceSessions(studentId).catch(() => null)
+  }
   await writeAudit(ctx, {
     action: blocked ? 'student.suspend' : 'student.reactivate',
     target_type: 'student',

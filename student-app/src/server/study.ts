@@ -1,5 +1,5 @@
 import { change, check, display, fresh, sample, type Progress } from '@/lib/engine'
-import { rpcStartSession } from './supabase-admin-fetch'
+import { createDeviceSession } from './device-sessions'
 import { getEnv, supabaseConfigured } from './env'
 
 type PbUser = {
@@ -62,7 +62,7 @@ export type StudyBody = Record<string, unknown> & {
 export async function runStudy(
   b: StudyBody,
   token?: string,
-  sessionGen?: number | null,
+  deviceSessionId?: string | null,
 ) {
   const guest = b.guest === true
   const env = getEnv()
@@ -113,8 +113,10 @@ export async function runStudy(
     ;[u] = (await db('users' + where + '&select=*')) as PbUser[]
     check(u && !(u as PbUser).blocked, 'Account unavailable')
     const row = u as PbUser
-    if (sessionGen != null && row.session_generation !== sessionGen) {
-      check(false, 'Signed in on another device. Please sign in again.')
+    if (deviceSessionId) {
+      const { validateDeviceSession } = await import('./device-sessions')
+      const ok = await validateDeviceSession(auth.id as string, deviceSessionId)
+      check(ok, 'This device was signed out. Sign in again.')
     }
   }
 
@@ -388,6 +390,6 @@ export async function runStudy(
   }
 }
 
-export async function startUserSession(userId: string) {
-  return rpcStartSession(userId)
+export async function startUserSession(userId: string, userAgent?: string | null) {
+  return createDeviceSession(userId, userAgent)
 }

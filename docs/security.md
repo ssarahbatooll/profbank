@@ -21,9 +21,9 @@ When some reads move to the Supabase client (e.g. realtime), add explicit polici
 
 Document each policy in `docs/permissions-matrix.md` before enabling.
 
-## Single session
+## Multi-device sessions
 
-`session_generation` increments on each sign-in (`pb_start_session`). HTTP-only `pb_session` cookie must match on `/api/study` mutations.
+Each sign-in creates a `pb_device_sessions` row. HTTP-only `pb_session` cookie must present a valid, non-revoked `sid` on `/api/study`. Admin suspend revokes all device sessions.
 
 ## Secrets
 

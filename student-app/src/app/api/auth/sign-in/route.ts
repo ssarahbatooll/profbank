@@ -37,9 +37,9 @@ export async function POST(req: Request) {
       throw new AppError('Sign in failed. Check your details.')
     }
 
-    const gen = await startUserSession(auth.user.id)
+    const sessionId = await startUserSession(auth.user.id, req.headers.get('user-agent'))
     await clearSessionCookie()
-    await setSessionCookie(auth.user.id, gen)
+    await setSessionCookie(auth.user.id, sessionId)
 
     const env = getEnv()
     let redirectTo = '/study'
@@ -84,7 +84,7 @@ export async function POST(req: Request) {
     }
     return NextResponse.json({
       token: auth.access_token,
-      generation: gen,
+      sessionId,
       role,
       mustChangePassword,
       redirectTo,

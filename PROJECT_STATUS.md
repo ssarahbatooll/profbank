@@ -1,39 +1,56 @@
 # Project status
 
-**Last updated:** 2025-12-23 — Phases 0–11 **delivered to pre-release** (see gaps below).
+**Last updated:** 2025-12-23 (post owner assessment alignment)
 
-## Summary
+## Owner assessment vs codebase (verified locally)
 
-| Phase | Status |
-|-------|--------|
-| 0 Discovery | Done except authenticated pilot |
-| 1 Foundation | Done (pilot styling partial) |
-| 2 Auth + DB | Done |
-| 3 Question bank | Tools done; import is operational, not run by default |
-| 4–8 Student + MedAI + forum + plans | **Functional in `student-app`** |
-| 9 Admin | In-app Admin view; no separate editor portal |
-| 10 QA | Vitest + Playwright smoke |
-| 11 Docs | Core set + `production-readiness.md` |
+| Area | Status | Notes |
+|------|--------|--------|
+| Next.js app + branding | **Implemented** | `student-app`, pilot tokens |
+| Authenticated visual parity | **Partial** | `visual-review/report.md` |
+| Student auth | **In progress** | Multi-device sessions in code; **migration 008** must run on Supabase |
+| Dashboard + MCQ engine | **Implemented** | `StudyApp`, `/api/study` |
+| Guest 3 MCQs | **Implemented** | Fixed guest IDs |
+| Registered demo 35 MCQs | **Placeholder** | `006_seed_demo_pool_35.sql` — replace with approved items |
+| 5 lifetime MedAI credits | **Implemented in code** | Needs live Supabase + OpenAI verification |
+| Admin / superadmin | **Partial** | Routes + RBAC; question editor read-only |
+| Question editor (Sarah) | **Outstanding** | Offline `editorial/`; in-app edit next |
+| Full 5,410 import | **Outstanding** | Scripts ready; not run in cloud |
+| AbhiPay | **Manual** | Adapter stub + admin pay |
+| Relational progress | **Schema only** | `003_relational_progress.sql`; engine still JSON |
+| Production deploy | **Outstanding** | Vercel config on `main`; owner deploy |
 
-## Run the app
+## Product configuration (corrected)
+
+- **Colleges:** DIMC, DMC — profile field only (`docs/product-colleges-and-plans.md`).
+- **Plans:** Profbank `standard` (PKR 1,000 intro), Profbank + MedAI `medai` (PKR 2,500 intro). Both include all published MCQs.
+
+## Auth model (corrected)
+
+- **Multi-device** device sessions (`008_device_sessions.sql`, `pb_session` + `sid`). No sign-in invalidation of other devices.
+- Progress conflicts still use `rev` optimistic locking (separate from auth).
+
+## Run / test (2025-12-23)
 
 ```bash
-npm run dev:app   # http://127.0.0.1:3001
+npm run dev:app
+npm test                    # web 3 + vitest 11 — PASS
+cd student-app && npm run build:vercel   # PASS
 ```
 
-## Tests (last run)
+**Requires Supabase:** Apply migration **008** before multi-device auth works against live DB.
 
-- `npm test` — web + vitest pass
-- `npm run build` — student-app production build
-- `npm run test:e2e` — with dev server
+**Not run here:** E2E with live Supabase, import reconciliation, load tests, pilot login visual audit.
 
-## Honest gaps (cannot mark “complete” without owner)
+## Next implementation priority (master prompt)
 
-1. Authenticated **visual parity** with ChatGPT pilot
-2. **5,410** source rows in Supabase (script ready)
-3. **Live AbhiPay** and renewal price configuration
-4. **Normalized progress** tables (schema only)
-5. **In-app** question editor for Sarah
-6. Production **deploy** authorization
+1. Run migrations **008** on Supabase; verify two-browser sign-in + shared progress  
+2. Source import + reconciliation report (no CSV mutation)  
+3. Replace demo pool with 35 approved MCQs (+ 3 guest from pool)  
+4. Relational progress cutover in `study.ts`  
+5. Database-backed question editor (publish/version/audit)  
+6. Demo entitlements E2E + MedAI reservation tests  
+7. Admin placeholders → live queries  
+8. Visual parity pass (needs pilot credentials)  
 
-Details: `docs/production-readiness.md`, `IMPLEMENTATION_CHECKLIST.md`, `KNOWN_ISSUES.md`.
+Details: `IMPLEMENTATION_CHECKLIST.md`, `KNOWN_ISSUES.md`, `docs/production-readiness.md`.
