@@ -21,6 +21,7 @@ const SECTIONS: { title: string; items: NavItem[] }[] = [
     title: 'Academics',
     items: [
       { href: '/admin/questions', label: 'Question Bank', permission: 'academics.questions' },
+      { href: '/admin/questions/source', label: 'Source archive', permission: 'academics.questions' },
       { href: '/admin/questions/review', label: 'Question Review', permission: 'academics.questions' },
       { href: '/admin/reports', label: 'Reported Questions', permission: 'academics.questions' },
       { href: '/admin/questions/import', label: 'Import Questions', permission: 'academics.import' },

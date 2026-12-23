@@ -1,3 +1,4 @@
+import { sourceToItemFields } from '@/lib/source-parse'
 import { getEnv } from '../env'
 import { writeAudit } from './audit'
 import type { AdminContext } from './context'
@@ -171,6 +172,137 @@ export async function updatePublishedItem(
     previous_value: prev,
     new_value: patch,
     reason,
+  })
+}
+
+export async function publishFromSource(
+  ctx: AdminContext,
+  sourceId: string,
+  options: { activate: boolean; demo: boolean; reason: string },
+) {
+  if (!hasPermission(ctx.user.role, 'academics.questions')) throw new Error('Forbidden')
+  const sources = await adminRest<Record<string, unknown>[]>(
+    `pb_source_records?source_id=eq.${encodeURIComponent(sourceId)}&select=*&limit=1`,
+  )
+  if (!sources[0]) throw new Error('Source record not found')
+  const fields = sourceToItemFields(sources[0] as Parameters<typeof sourceToItemFields>[0])
+  const existing = await adminRest<{ active: boolean }[]>(
+    `pb_items?id=eq.${encodeURIComponent(fields.id)}&select=active&limit=1`,
+  )
+  const body = {
+    ...fields,
+    active: options.activate,
+    demo: options.demo,
+    updated_at: new Date().toISOString(),
+  }
+  if (existing.length) {
+    await adminRest(`pb_items?id=eq.${encodeURIComponent(fields.id)}`, {
+      method: 'PATCH',
+      body,
+      prefer: 'return=minimal',
+    })
+  } else {
+    await adminRest('pb_items', {
+      method: 'POST',
+      body,
+      prefer: 'return=minimal',
+    })
+  }
+  const versionId = `${fields.id}-v${Date.now()}`
+  await adminRest('pb_question_versions', {
+    method: 'POST',
+    body: {
+      id: versionId,
+      source_id: fields.id,
+      version: 1,
+      subject: fields.subject,
+      topic: fields.topic,
+      stem: fields.stem,
+      choices: fields.choices,
+      answer: fields.answer,
+      why: fields.why,
+      ref: fields.ref,
+      publication_status: options.activate ? 'published' : 'approved',
+      reviewer: ctx.user.username,
+      reviewed_at: new Date().toISOString(),
+      demo: options.demo,
+    },
+    prefer: 'return=minimal',
+  }).catch(() => null)
+
+  await writeAudit(ctx, {
+    action: options.activate ? 'question.publish' : 'question.approve_draft',
+    target_type: 'source',
+    target_id: sourceId,
+    new_value: { active: options.activate, demo: options.demo },
+    reason: options.reason,
+  })
+  return fields.id
+}
+
+export async function setDemoPoolSlot(
+  ctx: AdminContext,
+  questionId: string,
+  slot: number,
+  guestVisible: boolean,
+  subject: string,
+) {
+  if (!hasPermission(ctx.user.role, 'academics.questions')) throw new Error('Forbidden')
+  const items = await adminRest<{ id: string }[]>(
+    `pb_items?id=eq.${encodeURIComponent(questionId)}&select=id&limit=1`,
+  )
+  if (!items[0]) throw new Error('Question must exist in pb_items first (publish from source)')
+  await adminRest('pb_demo_pool', {
+    method: 'POST',
+    body: {
+      question_id: questionId,
+      subject,
+      slot,
+      guest_visible: guestVisible,
+      active: true,
+    },
+    prefer: 'resolution=merge-duplicates,return=minimal',
+  })
+  await writeAudit(ctx, {
+    action: 'demo.pool.assign',
+    target_type: 'demo_pool',
+    target_id: questionId,
+    new_value: { slot, guestVisible, subject },
+    reason: 'Demo pool update',
+  })
+}
+
+export async function removeDemoPoolSlot(ctx: AdminContext, questionId: string) {
+  if (!hasPermission(ctx.user.role, 'academics.questions')) throw new Error('Forbidden')
+  await adminRest(`pb_demo_pool?question_id=eq.${encodeURIComponent(questionId)}`, {
+    method: 'DELETE',
+    prefer: 'return=minimal',
+  })
+  await writeAudit(ctx, {
+    action: 'demo.pool.remove',
+    target_type: 'demo_pool',
+    target_id: questionId,
+    reason: 'Removed from demo pool',
+  })
+}
+
+export async function patchDemoSettings(ctx: AdminContext, value: Record<string, unknown>) {
+  if (!hasPermission(ctx.user.role, 'academics.questions')) throw new Error('Forbidden')
+  const current = await adminRest<{ value: Record<string, unknown> }[]>(
+    'pb_platform_settings?key=eq.demo&select=value&limit=1',
+  )
+  const merged = { ...(current[0]?.value ?? {}), ...value }
+  await adminRest('pb_platform_settings?key=eq.demo', {
+    method: 'PATCH',
+    body: { value: merged, updated_by: ctx.user.id, updated_at: new Date().toISOString() },
+    prefer: 'return=minimal',
+  })
+  await writeAudit(ctx, {
+    action: 'demo.settings',
+    target_type: 'platform',
+    target_id: 'demo',
+    new_value: merged,
+    reason: 'Demo settings update',
   })
 }
 

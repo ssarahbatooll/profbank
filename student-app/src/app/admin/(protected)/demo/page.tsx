@@ -1,6 +1,17 @@
+import { DemoPoolControls } from '@/components/admin/DemoPoolControls'
 import { requireAdmin } from '@/server/admin/context'
 import { getDemoConfig, loadDemoPoolItems } from '@/server/demo/pool'
 import { getSetting } from '@/server/admin/queries'
+
+const SUBJECTS = [
+  'Medicine I',
+  'Medicine II',
+  'Obstetrics',
+  'Gynaecology',
+  'Paediatrics',
+  'Surgery I',
+  'Surgery II',
+]
 
 export default async function AdminDemoPage() {
   await requireAdmin('academics.questions')
@@ -17,11 +28,8 @@ export default async function AdminDemoPage() {
         <pre className="pb-helper" style={{ whiteSpace: 'pre-wrap' }}>
           {JSON.stringify(raw ?? cfg, null, 2)}
         </pre>
-        <p className="pb-helper">
-          Edit <code>pb_platform_settings</code> key <code>demo</code> or use SQL until the visual
-          editor ships. Question assignment is stored in <code>pb_demo_pool</code>.
-        </p>
       </section>
+      <DemoPoolControls subjects={SUBJECTS} />
       <section className="pb-panel">
         <h2 className="pb-auth-title">Assigned pool ({pool.length} questions)</h2>
         <table className="pb-admin-table">

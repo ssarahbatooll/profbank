@@ -1,6 +1,10 @@
 import { AppError } from '@/lib/engine'
 import {
   extendSubscription,
+  patchDemoSettings,
+  publishFromSource,
+  removeDemoPoolSlot,
+  setDemoPoolSlot,
   setMedaiPaused,
   setStudentBlocked,
   updatePublishedItem,
@@ -74,6 +78,33 @@ export async function POST(req: Request) {
       case 'audit':
         if (!hasPermission(ctx.user.role, 'system.audit')) throw new AppError('Forbidden')
         return NextResponse.json({ entries: await listAudit(Number(body.limit ?? 50)) })
+
+      case 'publish_source': {
+        const id = await publishFromSource(ctx, String(body.sourceId), {
+          activate: body.activate === true,
+          demo: body.demo === true,
+          reason: String(body.reason ?? ''),
+        })
+        return NextResponse.json({ ok: true, itemId: id })
+      }
+
+      case 'demo_pool_assign':
+        await setDemoPoolSlot(
+          ctx,
+          String(body.questionId),
+          Number(body.slot),
+          body.guestVisible === true,
+          String(body.subject),
+        )
+        return NextResponse.json({ ok: true })
+
+      case 'demo_pool_remove':
+        await removeDemoPoolSlot(ctx, String(body.questionId))
+        return NextResponse.json({ ok: true })
+
+      case 'demo_settings':
+        await patchDemoSettings(ctx, (body.value as Record<string, unknown>) ?? {})
+        return NextResponse.json({ ok: true })
 
       case 'update_question': {
         const patch = body.patch as Record<string, unknown>

@@ -3,6 +3,7 @@
 import { DemoCompletionReport } from '@/components/demo/DemoCompletionReport'
 import { GuestConvertCard } from '@/components/demo/GuestConvertCard'
 import { MedAIExampleShowcase } from '@/components/demo/MedAIExampleShowcase'
+import { AccountDevicesPanel } from '@/components/study/AccountDevicesPanel'
 import { MedAIDialog } from '@/components/study/MedAIDialog'
 import type { EffectiveEntitlements } from '@/lib/demo-entitlements'
 import { accuracy, topicBreakdown } from '@/lib/analytics'
@@ -312,6 +313,7 @@ export function StudyApp({ guest: initialGuest = false }: { guest?: boolean }) {
     'Notebook',
     'Discussion',
     'Plans',
+    ...(guest ? [] : ['Account']),
     ...(data.role === 'student' ? [] : ['Admin']),
   ]
 
@@ -454,6 +456,7 @@ export function StudyApp({ guest: initialGuest = false }: { guest?: boolean }) {
             <DiscussionView guest={guest} forum={forum} staff={data.role !== 'student'} onPost={(body, parent) => act('post', parent, { text: body })} onDelete={(id) => act('delete', id)} />
           )}
           {view === 'Plans' && <PlansView guest={guest} offers={offers} onSignIn={() => (window.location.href = '/')} />}
+          {view === 'Account' && !guest && <AccountDevicesPanel />}
           {view === 'Admin' && (
             <AdminView users={adminUsers} superadmin={data.role === 'superadmin'} onPage={(d) => act('page', String(d))} onBlock={(id, blocked) => act('block', id, { blocked })} onPay={(id, b) => act('pay', id, b)} />
           )}
