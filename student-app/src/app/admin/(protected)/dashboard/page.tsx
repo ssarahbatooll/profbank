@@ -79,6 +79,15 @@ export default async function AdminDashboardPage() {
         <Stat label="Published MCQs" value={stats.questionBank.published} />
         <Stat label="Unpublished / inactive" value={stats.questionBank.unpublished} />
         <Stat label="Open reports" value={stats.questionBank.reportedOpen} />
+        <Stat label="Source archive (imported)" value={stats.questionBank.sourceArchive} />
+      </div>
+
+      <h2 className="pb-auth-title" style={{ marginTop: 28 }}>
+        Engagement (relational)
+      </h2>
+      <div className="pb-admin-stat-grid">
+        <Stat label="Answers logged today" value={stats.engagement.answersLoggedToday} />
+        <Stat label="Tests completed today" value={stats.engagement.testsCompletedToday} />
       </div>
 
       <h2 className="pb-auth-title" style={{ marginTop: 28 }}>

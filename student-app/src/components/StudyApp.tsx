@@ -5,6 +5,7 @@ import { GuestConvertCard } from '@/components/demo/GuestConvertCard'
 import { MedAIExampleShowcase } from '@/components/demo/MedAIExampleShowcase'
 import { AccountDevicesPanel } from '@/components/study/AccountDevicesPanel'
 import { MedAIDialog } from '@/components/study/MedAIDialog'
+import { ReportQuestionDialog } from '@/components/study/ReportQuestionDialog'
 import type { EffectiveEntitlements } from '@/lib/demo-entitlements'
 import { accuracy, topicBreakdown } from '@/lib/analytics'
 import type { Progress } from '@/lib/engine'
@@ -65,6 +66,7 @@ export function StudyApp({ guest: initialGuest = false }: { guest?: boolean }) {
   const [medaiOpen, setMedaiOpen] = useState(false)
   const [medaiQ, setMedaiQ] = useState('')
   const [medaiNudge, setMedaiNudge] = useState(false)
+  const [reportQ, setReportQ] = useState<string | null>(null)
 
   const api = useCallback(
     async (op: string, body: Record<string, unknown> = {}) => {
@@ -287,6 +289,11 @@ export function StudyApp({ guest: initialGuest = false }: { guest?: boolean }) {
         setError(op === 'note' ? 'Note saved' : p?.flags.includes(id) ? 'Unmarked' : 'Marked')
         return
       }
+      if (op === 'report') {
+        await sync('report', { id, category: b.category, comment: b.comment })
+        setError('Report sent. Thank you.')
+        return
+      }
       await sync(op, { ...b, id })
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Request failed')
@@ -409,6 +416,7 @@ export function StudyApp({ guest: initialGuest = false }: { guest?: boolean }) {
                 setMedaiQ(qid)
                 setMedaiOpen(true)
               }}
+              onReport={guest ? undefined : (qid) => setReportQ(qid)}
             />
           )}
           {view === 'Previous tests' && (
@@ -447,6 +455,7 @@ export function StudyApp({ guest: initialGuest = false }: { guest?: boolean }) {
               }}
               onNote={(id, text) => act('note', id, { text })}
               onFlag={(id) => act('flag', id)}
+              onReport={guest ? undefined : (qid) => setReportQ(qid)}
             />
           )}
           {view === 'Planner' && <ListView kind="tasks" items={p!.tasks} onToggle={(i) => act('toggle', String(i))} onRemove={(i) => act('remove', String(i))} onAdd={(b) => act('tasks', '', b)} />}
@@ -474,6 +483,15 @@ export function StudyApp({ guest: initialGuest = false }: { guest?: boolean }) {
           )}
         </main>
       </div>
+      <ReportQuestionDialog
+        questionId={reportQ ?? ''}
+        open={!!reportQ}
+        onClose={() => setReportQ(null)}
+        onSubmit={async (category, comment) => {
+          if (!reportQ) return
+          await act('report', reportQ, { category, comment })
+        }}
+      />
       <MedAIDialog
         open={medaiOpen}
         plan={data.plan}
@@ -729,6 +747,7 @@ function CreateTestView(props: {
   onNextReview: () => void
   onFlag: (id: string) => void
   onMedai: (id: string) => void
+  onReport?: (id: string) => void
 }) {
   if (!props.active)
     return <StartForm catalog={props.catalog} onStart={props.onStart} />
@@ -743,6 +762,7 @@ function CreateTestView(props: {
         plan=""
         onMedai={() => props.onMedai(props.tutorReview!.id)}
         onFlag={() => props.onFlag(props.tutorReview!.id)}
+        onReport={props.onReport ? () => props.onReport!(props.tutorReview!.id) : undefined}
         onNote={() => {}}
         footer={
           <button type="button" className="pb-button-primary" onClick={props.onNextReview}>
@@ -772,6 +792,11 @@ function CreateTestView(props: {
       <button type="button" className="pb-helper" onClick={() => props.onFlag(q.id)}>
         {props.flags.includes(q.id) ? 'Unmark' : 'Mark for later'}
       </button>
+      {props.onReport && (
+        <button type="button" className="pb-button-ghost" onClick={() => props.onReport!(q.id)}>
+          Report issue
+        </button>
+      )}
       <button type="button" className="pb-button-primary mt-4" onClick={props.onFinish}>
         End test
       </button>
@@ -864,6 +889,7 @@ function ReviewCard({
   onMedai,
   onFlag,
   onNote,
+  onReport,
   footer,
 }: {
   q?: Q
@@ -873,6 +899,7 @@ function ReviewCard({
   onMedai: () => void
   onFlag: () => void
   onNote: (text: string) => void
+  onReport?: () => void
   footer?: React.ReactNode
 }) {
   if (!q || q.answer === undefined) return <p>Review unavailable.</p>
@@ -898,6 +925,11 @@ function ReviewCard({
       <button type="button" className="pb-button-ghost" onClick={onFlag}>
         {flags.includes(id) ? 'Unmark' : 'Mark for later'}
       </button>
+      {onReport && (
+        <button type="button" className="pb-button-ghost" onClick={onReport}>
+          Report issue
+        </button>
+      )}
       {footer}
     </article>
   )
@@ -911,6 +943,7 @@ function ResultsView({
   onMedai,
   onNote,
   onFlag,
+  onReport,
 }: {
   test: Progress['tests'][0]
   question: (id: string) => Q | undefined
@@ -919,6 +952,7 @@ function ResultsView({
   onMedai: (id: string) => void
   onNote: (id: string, text: string) => void
   onFlag: (id: string) => void
+  onReport?: (id: string) => void
 }) {
   const omitted = test.ids.length - test.answers.filter((a) => a.pick >= 0).length
   return (
@@ -936,6 +970,7 @@ function ResultsView({
           plan={plan}
           onMedai={() => onMedai(a.id)}
           onFlag={() => onFlag(a.id)}
+          onReport={onReport ? () => onReport(a.id) : undefined}
           onNote={(t) => onNote(a.id, t)}
         />
       ))}

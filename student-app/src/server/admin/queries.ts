@@ -40,6 +40,9 @@ export async function getDashboardStats() {
     openReports,
     openTickets,
     pendingPayments,
+    sourceArchive,
+    answersToday,
+    testsCompletedToday,
   ] = await Promise.all([
     countTable('pb_users', 'role=eq.student'),
     countTable('pb_users', 'role=eq.student&blocked=eq.true'),
@@ -54,6 +57,9 @@ export async function getDashboardStats() {
     countTable('pb_question_reports', 'status=eq.new'),
     countTable('pb_support_tickets', 'status=eq.open'),
     countTable('pb_payment_orders', 'verification_status=eq.pending'),
+    countTable('pb_source_records'),
+    countTable('pb_test_answers', 'answered_at=gte.' + startOfToday()),
+    countTable('pb_test_sessions', 'completed_at=gte.' + startOfToday()),
   ])
 
   const medaiSettings = await getSetting('medai')
@@ -71,13 +77,14 @@ export async function getDashboardStats() {
     },
     revenue: paymentsMonth,
     engagement: {
-      questionsAttemptedToday: null as number | null,
-      testsCompletedToday: null as number | null,
+      answersLoggedToday: answersToday ?? 0,
+      testsCompletedToday: testsCompletedToday ?? 0,
     },
     questionBank: {
       published: publishedItems ?? 0,
       unpublished: inactiveItems ?? 0,
       reportedOpen: openReports ?? 0,
+      sourceArchive: sourceArchive ?? 0,
     },
     medai: {
       requestsToday: aiToday ?? 0,

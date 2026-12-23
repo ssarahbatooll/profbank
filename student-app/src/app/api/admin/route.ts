@@ -8,6 +8,7 @@ import {
   setMedaiPaused,
   setStudentBlocked,
   updatePublishedItem,
+  updateQuestionReportStatus,
   verifyPaymentOrder,
 } from '@/server/admin/actions'
 import { getAdminContext } from '@/server/admin/context'
@@ -104,6 +105,15 @@ export async function POST(req: Request) {
 
       case 'demo_settings':
         await patchDemoSettings(ctx, (body.value as Record<string, unknown>) ?? {})
+        return NextResponse.json({ ok: true })
+
+      case 'report_status':
+        await updateQuestionReportStatus(
+          ctx,
+          String(body.reportId),
+          String(body.status),
+          String(body.resolutionNotes ?? ''),
+        )
         return NextResponse.json({ ok: true })
 
       case 'update_question': {

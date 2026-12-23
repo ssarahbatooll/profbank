@@ -306,6 +306,41 @@ export async function patchDemoSettings(ctx: AdminContext, value: Record<string,
   })
 }
 
+export async function updateQuestionReportStatus(
+  ctx: AdminContext,
+  reportId: string,
+  status: string,
+  resolutionNotes: string,
+) {
+  if (!hasPermission(ctx.user.role, 'academics.questions')) throw new Error('Forbidden')
+  const allowed = [
+    'new',
+    'under_review',
+    'awaiting_correction',
+    'corrected',
+    'resolved',
+    'dismissed',
+  ]
+  if (!allowed.includes(status)) throw new Error('Invalid status')
+  await adminRest(`pb_question_reports?id=eq.${encodeURIComponent(reportId)}`, {
+    method: 'PATCH',
+    body: {
+      status,
+      resolution_notes: resolutionNotes || null,
+      updated_at: new Date().toISOString(),
+      assigned_to: ctx.user.id,
+    },
+    prefer: 'return=minimal',
+  })
+  await writeAudit(ctx, {
+    action: 'report.status',
+    target_type: 'question_report',
+    target_id: reportId,
+    new_value: { status, resolutionNotes },
+    reason: 'Report queue update',
+  })
+}
+
 export async function setMedaiPaused(ctx: AdminContext, paused: boolean, reason: string) {
   if (!hasPermission(ctx.user.role, 'medai.manage')) throw new Error('Forbidden')
   const current = await adminRest<{ value: Record<string, unknown> }[]>(
