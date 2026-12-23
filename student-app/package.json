@@ -2,10 +2,14 @@
   "name": "student-app",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "next dev --turbopack",
     "dev:stable": "next dev",
     "build": "next build --turbopack",
+    "build:vercel": "next build",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",

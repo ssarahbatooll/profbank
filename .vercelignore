@@ -1,1 +1,7 @@
-**
+editorial/private/**
+private/**
+**/.env
+**/.env.*
+!**/.env.example
+db/approved.csv
+**/node_modules/**
