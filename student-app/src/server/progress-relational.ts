@@ -1,3 +1,4 @@
+import type { Progress, Test } from '@/lib/engine'
 import { getEnv } from './env'
 
 function headers() {
@@ -58,6 +59,82 @@ export async function recordTestAnswer(input: {
     }),
   })
   return r.ok || r.status === 409
+}
+
+type SessionRow = {
+  id: string
+  mode: string
+  started_at: string
+  completed_at: string | null
+  deadline_at: string | null
+  question_count: number
+}
+
+type AnswerRow = {
+  session_id: string
+  item_id: string
+  position: number
+  pick: number
+  is_correct: boolean | null
+  answered_at: string
+}
+
+/** Completed tests from pb_test_* for dashboard / history (merged on load). */
+export async function loadRelationalTests(studentId: string, limit = 20): Promise<Test[]> {
+  const env = getEnv()
+  const sessRes = await fetch(
+    `${env.SUPABASE_URL}/rest/v1/pb_test_sessions?student_id=eq.${encodeURIComponent(studentId)}&status=eq.completed&select=id,mode,started_at,completed_at,deadline_at,question_count&order=completed_at.desc&limit=${limit}`,
+    { headers: headers() },
+  )
+  if (!sessRes.ok) return []
+  const sessions = (await sessRes.json()) as SessionRow[]
+  if (!sessions.length) return []
+  const sessionIds = sessions.map((s) => encodeURIComponent(s.id)).join(',')
+  const ansRes = await fetch(
+    `${env.SUPABASE_URL}/rest/v1/pb_test_answers?session_id=in.(${sessionIds})&select=session_id,item_id,position,pick,is_correct,answered_at&order=session_id,position`,
+    { headers: headers() },
+  )
+  if (!ansRes.ok) return []
+  const grouped = new Map<string, AnswerRow[]>()
+  for (const answer of (await ansRes.json()) as AnswerRow[]) {
+    const rows = grouped.get(answer.session_id) ?? []
+    rows.push(answer)
+    grouped.set(answer.session_id, rows)
+  }
+  const out: Test[] = []
+  for (const s of sessions) {
+    const answers = grouped.get(s.id) ?? []
+    const ids = answers.map((a) => a.item_id)
+    out.push({
+      sessionId: s.id,
+      ids,
+      answers: answers.map((a) => ({
+        id: a.item_id,
+        pick: a.pick,
+        ok: !!a.is_correct,
+        at: Date.parse(a.answered_at) || undefined,
+      })),
+      started: Date.parse(s.started_at),
+      completedAt: s.completed_at ? Date.parse(s.completed_at) : undefined,
+      questionCount: s.question_count,
+      until: s.deadline_at ? Date.parse(s.deadline_at) : s.mode === 'timed' ? Date.parse(s.started_at) : 0,
+      done: true,
+    })
+  }
+  return out
+}
+
+export function mergeRelationalTests(progress: Progress, relational: Test[]): Progress {
+  const known = new Set(progress.tests.map((t) => t.sessionId).filter(Boolean))
+  const merged = { ...progress, tests: [...progress.tests] }
+  for (const t of relational) {
+    if (t.sessionId && known.has(t.sessionId)) continue
+    merged.tests.push(t)
+    if (t.sessionId) known.add(t.sessionId)
+  }
+  // The mutation engine still reads the active round from index zero.
+  merged.tests.sort((a, b) => Number(a.done) - Number(b.done) || b.started - a.started)
+  return merged
 }
 
 export async function completeTestSession(sessionId: string) {

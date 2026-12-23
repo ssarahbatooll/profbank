@@ -1,23 +1,17 @@
 import Link from 'next/link'
 import { ProfbankLogo } from '@/components/brand/ProfbankLogo'
+import { PageIntro } from '@/components/study/StudyDesign'
 
 export default function PricingPage() {
   return (
     <main>
-      <div className="pb-auth-shell" style={{ maxWidth: 720, width: 'min(720px, calc(100% - 32px))' }}>
+      <div className="pb-auth-shell pb-register-shell pb-flow" style={{ maxWidth: 850, width: 'min(850px, calc(100% - 32px))' }}>
         <ProfbankLogo href="/" />
-        <p className="pb-eyebrow" style={{ marginTop: 24 }}>
-          Subscriptions
-        </p>
-        <h1 className="pb-page-title" style={{ marginTop: 8 }}>
-          Pricing
-        </h1>
-        <p className="pb-helper">
-          First-month introductory prices. Renewal amounts are configured before live checkout and
-          shown clearly at payment.
-        </p>
+        <PageIntro label="Monthly memberships" title="Pricing" description="The same published question bank on both plans. Add MedAI if you want question-specific help with clinical reasoning." />
 
-        <section className="pb-panel" style={{ marginTop: 24 }}>
+        <div className="pb-two-col">
+        <section className="pb-panel pb-plan pb-flow">
+          <p className="pb-eyebrow">Independent study</p>
           <h2 className="pb-auth-title">Profbank</h2>
           <p className="pb-page-title" style={{ fontSize: '1.75rem', margin: '8px 0' }}>
             Rs. 1,000
@@ -36,8 +30,7 @@ export default function PricingPage() {
         </section>
 
         <section
-          className="pb-panel"
-          style={{ marginTop: 16, borderTop: '4px solid var(--pb-primary)' }}
+          className="pb-panel pb-plan pb-flow pb-card--accent"
         >
           <p className="pb-eyebrow">Includes MedAI</p>
           <h2 className="pb-auth-title">Profbank + MedAI</h2>
@@ -54,20 +47,17 @@ export default function PricingPage() {
             Unlock Profbank + MedAI
           </Link>
         </section>
+        </div>
 
-        <p className="pb-helper" style={{ marginTop: 24 }}>
-          Already on Profbank standard? A MedAI upgrade paying the applicable price difference is
-          planned for checkout — see product decisions log.
-        </p>
-        <p style={{ marginTop: 16 }}>
+        <p className="pb-helper">Prices shown are introductory for the first month. Renewal prices and payment availability are shown with your subscription options.</p>
+        <div className="pb-actions">
           <Link href="/demo" className="pb-link">
             Try 3 free questions
           </Link>
-          {' · '}
           <Link href="/" className="pb-link">
             Sign in
           </Link>
-        </p>
+        </div>
       </div>
     </main>
   )

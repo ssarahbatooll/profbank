@@ -4,26 +4,26 @@ import { useState } from 'react'
 
 export function LoginForm() {
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (busy) return
     setError('')
     const fd = new FormData(e.currentTarget)
-    const r = await fetch('/api/auth/sign-in', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({
-        studentId: fd.get('studentId'),
-        password: fd.get('password'),
-      }),
-    })
-    const d = await r.json()
-    if (d.error) {
-      setError(d.error)
-      return
-    }
-    sessionStorage.setItem('pb', d.token)
-    window.location.href = (d.redirectTo as string) || '/study'
+    setBusy(true)
+    try {
+      const r = await fetch('/api/auth/sign-in', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ studentId: fd.get('studentId'), password: fd.get('password') }),
+      })
+      const d = await r.json()
+      if (!r.ok || !d.token) { setError(d.error || 'Could not sign in. Try again.'); return }
+      sessionStorage.setItem('pb', d.token)
+      window.location.assign((d.redirectTo as string) || '/study')
+    } catch { setError('Your connection was interrupted. Check your connection and try again.') }
+    finally { setBusy(false) }
   }
 
   return (
@@ -50,8 +50,8 @@ export function LoginForm() {
           autoComplete="current-password"
           required
         />
-        <button type="submit" className="pb-button-primary pb-button-block">
-          Sign in
+        <button type="submit" className="pb-button-primary pb-button-block" disabled={busy}>
+          {busy ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
       {error && (

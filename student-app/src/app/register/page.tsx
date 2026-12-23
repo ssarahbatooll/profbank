@@ -7,12 +7,18 @@ import { useState } from 'react'
 export default function RegisterPage() {
   const [error, setError] = useState('')
   const [ok, setOk] = useState('')
+  const [busy, setBusy] = useState(false)
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (busy) return
     setError('')
     setOk('')
     const fd = new FormData(e.currentTarget)
+    if (fd.get('password') !== fd.get('confirmPassword')) {
+      setError('Passwords don’t match. Check both fields and try again.')
+      return
+    }
     let guestProgress: unknown
     try {
       const raw = localStorage.getItem('pbDemo')
@@ -30,69 +36,53 @@ export default function RegisterPage() {
       exam: fd.get('exam'),
       guestProgress,
     }
+    setBusy(true)
+    try {
     const r = await fetch('/api/auth/sign-up', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     })
     const d = await r.json()
-    if (d.error) {
-      setError(d.error)
+    if (!r.ok || d.error) {
+      setError(d.error || 'Could not create your account. Try again.')
       return
     }
     if (d.token) {
       sessionStorage.setItem('pb', d.token)
+      sessionStorage.setItem('pbWelcome', 'new')
       localStorage.removeItem('pbDemo')
       window.location.href = (d.redirectTo as string) || '/onboarding'
       return
     }
     setOk(d.message ?? 'Account created. You can sign in.')
+    } catch { setError('Your connection was interrupted. Check your connection and try again.') }
+    finally { setBusy(false) }
   }
 
   return (
     <main>
-      <div className="pb-auth-shell">
-        <div className="pb-auth-card">
+      <div className="pb-auth-shell pb-register-shell">
+        <div className="pb-auth-card pb-flow">
           <ProfbankLogo />
           <p className="pb-eyebrow" style={{ marginTop: 20 }}>
             Final year MBBS
           </p>
           <h1 className="pb-auth-title">Create account</h1>
-          <form onSubmit={onSubmit}>
-            <label className="pb-label">Full name</label>
-            <input name="fullName" className="pb-input" required minLength={2} />
-            <label className="pb-label">Username (your Student ID)</label>
-            <input
-              name="username"
-              className="pb-input"
-              required
-              pattern="[a-z0-9_]{3,24}"
-            />
-            <label className="pb-label">Email</label>
-            <input name="email" type="email" className="pb-input" required />
-            <label className="pb-label">Password</label>
-            <input name="password" type="password" className="pb-input" required minLength={10} />
-            <label className="pb-label">Confirm password</label>
-            <input
-              name="confirmPassword"
-              type="password"
-              className="pb-input"
-              required
-              minLength={10}
-            />
-            <label className="pb-label">College</label>
-            <select name="college" className="pb-select" required defaultValue="DIMC">
-              <option value="DIMC">DIMC</option>
-              <option value="DMC">DMC</option>
-            </select>
-            <p className="pb-helper" style={{ marginTop: 4, marginBottom: 12 }}>
-              College is for your profile only. After registering you can choose Profbank or Profbank +
-              MedAI on the pricing page — either college can buy either plan.
-            </p>
-            <label className="pb-label">Expected exam date</label>
-            <input name="exam" type="date" className="pb-input" required />
-            <button type="submit" className="pb-button-primary pb-button-block">
-              Register
+          <p className="pb-helper">Start with 35 practice questions and save your progress as you go.</p>
+          <form onSubmit={onSubmit} className="pb-flow">
+            <label>Full name<input name="fullName" className="pb-input" required minLength={2} maxLength={80} autoComplete="name" /></label>
+            <div className="pb-form-grid">
+              <div><label htmlFor="signup-id">Student ID</label><input id="signup-id" name="username" className="pb-input" required pattern="[a-z0-9_]{3,24}" autoComplete="username" autoCapitalize="none" spellCheck={false} aria-describedby="id-hint" /><small id="id-hint">3–24 lowercase letters, numbers, or underscores.</small></div>
+              <label>Email<input name="email" type="email" className="pb-input" required autoComplete="email" /></label>
+              <div><label htmlFor="signup-password">Password</label><input id="signup-password" name="password" type="password" className="pb-input" required minLength={10} autoComplete="new-password" aria-describedby="password-hint" /><small id="password-hint">At least 10 characters.</small></div>
+              <label>Confirm password<input name="confirmPassword" type="password" className="pb-input" required minLength={10} autoComplete="new-password" /></label>
+              <label>College<select name="college" className="pb-select" required defaultValue="DIMC"><option value="DIMC">DIMC</option><option value="DMC">DMC</option></select></label>
+              <label>Expected exam date<input name="exam" type="date" className="pb-input" required /></label>
+            </div>
+            <p className="pb-helper">Your college is for your profile and doesn’t change your plan options.</p>
+            <button type="submit" className="pb-button-primary pb-button-block" disabled={busy}>
+              {busy ? 'Creating account…' : 'Create my account'}
             </button>
           </form>
           {error && (

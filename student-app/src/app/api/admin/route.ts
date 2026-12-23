@@ -3,6 +3,7 @@ import {
   extendSubscription,
   patchDemoSettings,
   publishFromSource,
+  publishFromSourceBatch,
   removeDemoPoolSlot,
   setDemoPoolSlot,
   setMedaiPaused,
@@ -10,6 +11,7 @@ import {
   updatePublishedItem,
   updateQuestionReportStatus,
   verifyPaymentOrder,
+  rejectPaymentOrder,
 } from '@/server/admin/actions'
 import { getAdminContext } from '@/server/admin/context'
 import { getDashboardStats, listStudents, getStudent, listAudit } from '@/server/admin/queries'
@@ -72,6 +74,10 @@ export async function POST(req: Request) {
         )
         return NextResponse.json({ ok: true })
 
+      case 'reject_payment':
+        await rejectPaymentOrder(ctx, String(body.orderId), String(body.reason ?? ''))
+        return NextResponse.json({ ok: true })
+
       case 'medai_pause':
         await setMedaiPaused(ctx, body.paused !== false, String(body.reason ?? 'Emergency pause'))
         return NextResponse.json({ ok: true })
@@ -87,6 +93,16 @@ export async function POST(req: Request) {
           reason: String(body.reason ?? ''),
         })
         return NextResponse.json({ ok: true, itemId: id })
+      }
+
+      case 'publish_source_batch': {
+        const ids = Array.isArray(body.sourceIds) ? body.sourceIds.map(String) : []
+        const results = await publishFromSourceBatch(ctx, ids, {
+          activate: body.activate === true,
+          demo: body.demo === true,
+          reason: String(body.reason ?? ''),
+        })
+        return NextResponse.json({ ok: true, results })
       }
 
       case 'demo_pool_assign':

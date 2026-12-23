@@ -122,7 +122,7 @@ export function resolveEntitlements(input: {
   }
 }
 
-export function uniqueDemoAttempts(p: { tests: { answers: { id: string }[] }[] }): Set<string> {
+export function uniqueDemoAttempts<T extends { answers: { id: string }[] }>(p: { tests: T[] }): Set<string> {
   const ids = new Set<string>()
   for (const t of p.tests) {
     for (const a of t.answers) {

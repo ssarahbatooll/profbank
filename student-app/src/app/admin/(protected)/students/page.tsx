@@ -5,48 +5,58 @@ import { listStudents } from '@/server/admin/queries'
 export default async function AdminStudentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; college?: string; plan?: string }>
+  searchParams: Promise<{ q?: string; college?: string; plan?: string; page?: string }>
 }) {
   await requireAdmin('students.read')
   const sp = await searchParams
-  const students = await listStudents({
-    q: sp.q,
-    college: sp.college,
-    plan: sp.plan,
-  })
+  const parsedPage = Number(sp.page)
+  const page = Number.isSafeInteger(parsedPage) && parsedPage >= 1 ? Math.min(parsedPage, 10000) : 1
+  const college = ['DIMC', 'DMC'].includes(sp.college ?? '') ? sp.college : undefined
+  const plan = ['demo', 'standard', 'medai'].includes(sp.plan ?? '') ? sp.plan : undefined
+  const q = typeof sp.q === 'string' ? sp.q.trim().slice(0, 80) : ''
+  const rows = await listStudents({ q, college, plan, offset: (page - 1) * 50, limit: 51 })
+  const students = rows.slice(0, 50)
+  const toPage = (n: number) => `/admin/students?${new URLSearchParams({ q, college: college ?? '', plan: plan ?? '', page: String(n) })}`
 
   return (
     <>
       <h1 className="pb-page-title">Students</h1>
-      <form className="pb-panel" method="get">
+      <p className="pb-helper">Find an account, check access, or open a student’s profile.</p>
+      <form className="pb-panel pb-flow" method="get">
+        <div className="pb-form-grid">
+        <div>
         <label className="pb-label" htmlFor="q">
           Search
         </label>
-        <input id="q" name="q" className="pb-input" defaultValue={sp.q ?? ''} placeholder="Username or name" />
+        <input id="q" name="q" className="pb-input" defaultValue={q} placeholder="Student ID or name" />
+        </div><div>
         <label className="pb-label" htmlFor="college">
           College
         </label>
-        <select id="college" name="college" className="pb-select" defaultValue={sp.college ?? ''}>
+        <select id="college" name="college" className="pb-select" defaultValue={college ?? ''}>
           <option value="">All</option>
           <option value="DIMC">DIMC</option>
           <option value="DMC">DMC</option>
         </select>
+        </div><div>
         <label className="pb-label" htmlFor="plan">
           Plan
         </label>
-        <select id="plan" name="plan" className="pb-select" defaultValue={sp.plan ?? ''}>
+        <select id="plan" name="plan" className="pb-select" defaultValue={plan ?? ''}>
           <option value="">All</option>
           <option value="demo">Demo</option>
           <option value="standard">Standard</option>
           <option value="medai">MedAI</option>
         </select>
-        <button type="submit" className="pb-button-primary">
-          Apply filters
-        </button>
+        </div></div>
+        <div className="pb-actions"><button type="submit" className="pb-button-primary">Apply filters</button>
+          <Link className="pb-button-ghost" href="/admin/students">Clear</Link></div>
       </form>
 
-      <section className="pb-panel">
-        <table className="pb-admin-table">
+      <section className="pb-panel pb-flow">
+        <h2>Student directory</h2>
+        <div className="pb-table-scroll" tabIndex={0} role="region" aria-label="Student directory table">
+        <table className="pb-admin-table pb-student-table" role="table">
           <thead>
             <tr>
               <th>Name</th>
@@ -60,16 +70,16 @@ export default async function AdminStudentsPage({
           <tbody>
             {students.map((s) => (
               <tr key={s.id}>
-                <td>
+                <td data-field="Name">
                   <Link href={`/admin/students/${s.id}`} className="pb-link">
                     {s.full_name || '—'}
                   </Link>
                 </td>
-                <td>{s.username}</td>
-                <td>{s.college}</td>
-                <td>{s.plan}</td>
-                <td>{s.blocked ? 'Suspended' : 'Active'}</td>
-                <td>
+                <td data-field="Student ID">{s.username}</td>
+                <td data-field="College">{s.college}</td>
+                <td data-field="Plan">{s.plan}</td>
+                <td data-field="Status"><span className="pb-badge">{s.blocked ? 'Suspended' : s.plan === 'demo' ? 'Demo' : Date.parse(s.expires ?? '') > Date.now() ? 'Active' : 'Expired'}</span></td>
+                <td data-field="Last active">
                   {s.last_active_at
                     ? new Date(s.last_active_at).toLocaleDateString()
                     : '—'}
@@ -78,7 +88,13 @@ export default async function AdminStudentsPage({
             ))}
           </tbody>
         </table>
+        </div>
         {!students.length && <p className="pb-helper">No students match your filters.</p>}
+        <nav className="pb-actions" aria-label="Student directory pages">
+          {page > 1 && <Link className="pb-button-ghost" href={toPage(page - 1)}>Previous</Link>}
+          <span className="pb-helper">Page {page}</span>
+          {rows.length > 50 && <Link className="pb-button-ghost" href={toPage(page + 1)}>Next</Link>}
+        </nav>
       </section>
     </>
   )

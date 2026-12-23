@@ -1,10 +1,12 @@
 import { change, check, display, fresh, sample, type Progress } from '@/lib/engine'
+import { awardMilestones } from '@/lib/study-insights'
 import { createDeviceSession } from './device-sessions'
 import { getEnv, supabaseConfigured } from './env'
 
 type PbUser = {
   id: string
   username: string
+  full_name?: string
   college: string
   exam: string
   role: string
@@ -112,7 +114,6 @@ export async function runStudy(
     where = '?id=eq.' + enc(auth.id as string)
     ;[u] = (await db('users' + where + '&select=*')) as PbUser[]
     check(u && !(u as PbUser).blocked, 'Account unavailable')
-    const row = u as PbUser
     if (deviceSessionId) {
       const { validateDeviceSession } = await import('./device-sessions')
       const ok = await validateDeviceSession(auth.id as string, deviceSessionId)
@@ -124,7 +125,19 @@ export async function runStudy(
   const paid = !guest && Date.parse(user.expires ?? '') > Date.now()
   const staff = !guest && ['admin', 'superadmin'].includes(user.role)
   const plan = paid ? user.plan : 'demo'
-  const p: Progress = user.progress?.tests ? user.progress : fresh()
+  let p: Progress = user.progress?.tests ? user.progress : fresh()
+
+  if (b.op === 'onboard') {
+    check(!guest)
+    if (!user.demo_onboarded) await db('users' + where, { demo_onboarded: true }, 'PATCH')
+    return { ok: true }
+  }
+
+  if (!guest && b.op === 'load') {
+    const { loadRelationalTests, mergeRelationalTests } = await import('./progress-relational')
+    const relational = await loadRelationalTests(user.id).catch(() => [])
+    if (relational.length) p = mergeRelationalTests(p, relational)
+  }
 
   if (b.op === 'admin') {
     check(staff)
@@ -183,19 +196,31 @@ export async function runStudy(
 
   if (b.op === 'billing') {
     check(!guest)
-    const payments = (await db('payments?student=eq.' + user.id + '&limit=1')) as unknown[]
-    const first = !payments.length
-    return {
-      offers: ['standard', 'medai'].map((tier, i) => {
-        const key = tier.toUpperCase() + (first ? '_INTRO' : '_RENEWAL')
+    const { quoteOrder } = await import('@/server/billing/pricing')
+    const { paisaToPkr } = await import('@/server/billing/money')
+    const offers = await Promise.all(
+      (['standard', 'medai'] as const).map(async (tier) => {
+        const quote = await quoteOrder(user.id, tier)
+        const key = tier.toUpperCase() + (quote.promotional ? '_INTRO' : '_RENEWAL')
         return {
           tier,
-          first,
-          price: first ? [1000, 2500][i] : Number(env[key as keyof typeof env]) || null,
+          first: quote.promotional,
+          price: quote.checkoutAllowed ? paisaToPkr(quote.amountPaisa) : null,
+          regularPrice: quote.renewalAmountPaisa ? paisaToPkr(quote.renewalAmountPaisa) : null,
+          pricingLine: quote.promotional
+            ? quote.renewalAmountPaisa
+              ? `Pay Rs. ${paisaToPkr(quote.amountPaisa).toLocaleString()} today, then Rs. ${paisaToPkr(quote.renewalAmountPaisa).toLocaleString()}/month.`
+              : null
+            : quote.renewalAmountPaisa
+              ? `Rs. ${paisaToPkr(quote.amountPaisa).toLocaleString()}/month`
+              : null,
+          checkoutAllowed: quote.checkoutAllowed,
+          blockReason: quote.blockReason,
           link: (env[(key + '_URL') as keyof typeof env] as string) || '',
         }
       }),
-    }
+    )
+    return { offers }
   }
 
   const { getDemoConfig, loadDemoPoolItems, guestQuestionIds, publishedCountsBySubject, demoCountsBySubject } =
@@ -266,7 +291,8 @@ export async function runStudy(
     check(!(medai && medai.paused), 'MedAI is temporarily paused by administrators.')
     const paidMedai = plan === 'medai' && paid
     const demoMedai = !paid && ent.medaiLiveRemaining > 0
-    check((paidMedai || demoMedai) && env.OPENAI_API_KEY, 'MedAI is not available on your plan.')
+    check(paidMedai || demoMedai, 'MedAI is not available with your current access.')
+    check(env.OPENAI_API_KEY, 'MedAI is temporarily unavailable. Try again later.')
     const q = display(p, bank).find((x) => x.id === b.id)
     check(
       q && 'why' in q && q.why && typeof b.text === 'string' && b.text.trim() && b.text.length <= 400,
@@ -315,7 +341,13 @@ export async function runStudy(
       user.demo_medai_used = used
       void logDemoEvent('demo_medai_request', { userId: user.id, meta: { used } })
     }
-    return { reply, medaiRemaining: Math.max(0, ent.medaiLifetimeLimit - (user.demo_medai_used ?? 0)) }
+    if (!guest && !p.achievements?.reasoning) {
+      await db('users' + where + '&rev=eq.' + user.rev, {
+        progress: { ...p, achievements: { ...p.achievements, reasoning: Date.now() } },
+        rev: user.rev + 1,
+      }, 'PATCH').catch(() => null)
+    }
+    return { reply, ...(!paid ? { medaiRemaining: Math.max(0, ent.medaiLifetimeLimit - (user.demo_medai_used ?? 0)) } : {}) }
   }
 
   if (b.op === 'report') {
@@ -409,6 +441,7 @@ export async function runStudy(
       }
     }
     if (!guest) {
+      awardMilestones(p, bank, paid)
       const saved = (await db('users' + where + '&rev=eq.' + user.rev, {
         progress: p,
         rev: user.rev + 1,
@@ -426,8 +459,16 @@ export async function runStudy(
     demoMedaiUsed: user.demo_medai_used ?? 0,
     demoConfig,
   })
+  // Match the rolling window enforced by pb_reserve. An unavailable count
+  // should not be displayed as an invented allowance.
+  const usage = b.op === 'load' && paid && plan === 'medai'
+    ? await (db(`usage?student=eq.${enc(user.id)}&created=gt.${new Date(Date.now() - 30 * 86400000).toISOString()}&select=id&limit=100`) as Promise<{ id: string }[]>).catch(() => undefined)
+    : undefined
   return {
     username: user.username,
+    fullName: user.full_name,
+    college: user.college,
+    expires: user.expires,
     role: user.role,
     exam: user.exam,
     plan,
@@ -436,6 +477,7 @@ export async function runStudy(
     entitlements: entOut,
     catalogMeta,
     demoOnboarded: user.demo_onboarded ?? false,
+    medaiMonthlyRemaining: usage ? Math.max(0, 100 - usage.length) : undefined,
     bank: shown.filter(
       (q) =>
         guest ||
@@ -444,7 +486,7 @@ export async function runStudy(
         p.flags.includes(q.id) ||
         p.notes[q.id],
     ).filter((q) => guest || paid || poolSet.has(q.id)),
-    catalog: (paid ? bank : poolItems).map(({ id, subject, topic }) => ({ id, subject, topic })),
+    catalog: bank.map(({ id, subject, topic }) => ({ id, subject, topic })),
     demoAttempted: uniqueDemoAttempts(p).size,
   }
 }

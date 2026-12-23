@@ -10,7 +10,7 @@ export type DemoQuestion = {
   demo: true
 }
 
-export type Answer = { id: string; pick: number; ok: boolean }
+export type Answer = { id: string; pick: number; ok: boolean; at?: number }
 export type Test = {
   ids: string[]
   answers: Answer[]
@@ -19,13 +19,19 @@ export type Test = {
   done: boolean
   /** Relational session in pb_test_sessions (optional, server-filled). */
   sessionId?: string
+  completedAt?: number
+  /** Relational recovery can know the size of an ended round without its unanswered IDs. */
+  questionCount?: number
 }
+export const testSize = (test: Test) => test.questionCount ?? test.ids.length
+export type StudyItem = { text: string; detail: string; done: boolean; completedAt?: number }
 export type Progress = {
   tests: Test[]
   notes: Record<string, string>
   flags: string[]
-  cards: { text: string; detail: string; done: boolean }[]
-  tasks: { text: string; detail: string; done: boolean }[]
+  cards: StudyItem[]
+  tasks: StudyItem[]
+  achievements?: Record<string, number>
 }
 
 export const sample: DemoQuestion[] = [
@@ -110,11 +116,14 @@ export function change(
         (!b.subject || x.subject === b.subject) &&
         (!b.topic || x.topic === b.topic),
     )
-    const past = p.tests.flatMap((r) => r.answers)
-    if (b.pool === 'Unused') pool = pool.filter((x) => !past.some((a) => a.id === x.id))
+    const past = new Map<string, boolean>()
+    for (const test of [...p.tests].sort((a, b) => a.started - b.started)) {
+      for (const answer of test.answers) past.set(answer.id, answer.ok)
+    }
+    if (b.pool === 'Unused') pool = pool.filter((x) => !past.has(x.id))
     if (b.pool === 'Marked') pool = pool.filter((x) => p.flags.includes(x.id))
     if (b.pool === 'Incorrect')
-      pool = pool.filter((x) => past.find((a) => a.id === x.id)?.ok === false)
+      pool = pool.filter((x) => past.get(x.id) === false)
     check(pool.length, 'No questions match these filters')
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1))
@@ -135,11 +144,13 @@ export function change(
     check(!t.until || Date.now() < t.until, 'Time expired. End the test.')
     const pick = b.pick as number
     check(Number.isInteger(pick) && pick >= -1 && pick < q.choices.length)
-    t.answers.push({ id: q.id, pick, ok: pick === q.answer })
+    t.answers.push({ id: q.id, pick, ok: pick === q.answer, at: Date.now() })
     t.done = t.answers.length === t.ids.length
+    if (t.done) t.completedAt = Date.now()
   } else if (op === 'finish') {
     check(t && !t.done)
     t.done = true
+    t.completedAt = Date.now()
   } else if (op === 'flag') {
     check(q)
     p.flags = p.flags.includes(q.id)
@@ -155,7 +166,10 @@ export function change(
       const index = b.index as number
       check(a[index])
       if (b.remove) a.splice(index, 1)
-      else a[index].done = !a[index].done
+      else {
+        a[index].done = !a[index].done
+        a[index].completedAt = a[index].done ? Date.now() : undefined
+      }
     } else {
       check(
         typeof b.text === 'string' &&
@@ -176,7 +190,7 @@ export function change(
 export function display(
   p: Progress,
   bank: (BankItem & { why?: string; ref?: string })[],
-) {
+): (Omit<BankItem, 'answer'> & { answer?: number; why?: string; ref?: string })[] {
   const visible = new Set(
     p.tests.flatMap((t) =>
       t.done || !t.until ? t.answers.map((a) => a.id) : [],

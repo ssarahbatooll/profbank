@@ -1,42 +1,35 @@
 import Link from 'next/link'
+import { SourceBatchPublish } from '@/components/admin/SourceBatchPublish'
 import { SourcePublishButton } from '@/components/admin/SourcePublishButton'
 import { requireAdmin } from '@/server/admin/context'
 import { adminRest } from '@/server/admin/rest'
+import { searchSourceRecords, SOURCE_SUBJECTS } from '@/server/admin/source-queries'
 
 export default async function AdminSourceBrowserPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>
+  searchParams: Promise<{
+    q?: string
+    subject?: string
+    review?: string
+    unpublished?: string
+  }>
 }) {
   await requireAdmin('academics.questions')
-  const { q } = await searchParams
-  const term = (q ?? '').trim()
+  const sp = await searchParams
+  const term = (sp.q ?? '').trim()
+  const subject = sp.subject?.trim()
+  const review =
+    sp.review === 'yes' ? 'yes' : sp.review === 'no' ? 'no' : ('any' as const)
+  const unpublishedOnly = sp.unpublished === '1'
 
-  let sources: {
-    source_id: string
-    subject: string | null
-    topic: string | null
-    stem: string | null
-    needs_review: string | null
-  }[] = []
-
-  if (term) {
-    if (/^[A-Za-z0-9_-]{4,}$/.test(term)) {
-      sources = await adminRest(
-        `pb_source_records?source_id=eq.${encodeURIComponent(term)}&select=source_id,subject,topic,stem,needs_review&limit=20`,
-      )
-    }
-    if (!sources.length) {
-      const safe = term.replace(/[%_*]/g, '').slice(0, 80)
-      sources = await adminRest(
-        `pb_source_records?stem=ilike.%25${encodeURIComponent(safe)}%25&select=source_id,subject,topic,stem,needs_review&order=source_id&limit=25`,
-      )
-    }
-  } else {
-    sources = await adminRest(
-      'pb_source_records?select=source_id,subject,topic,stem,needs_review&order=source_id&limit=30',
-    )
-  }
+  const sources = await searchSourceRecords({
+    q: term || undefined,
+    subject: subject && SOURCE_SUBJECTS.includes(subject) ? subject : undefined,
+    needsReview: review,
+    unpublishedOnly,
+    limit: 30,
+  })
 
   const ids = sources.map((s) => s.source_id)
   const published = new Set<string>()
@@ -46,6 +39,8 @@ export default async function AdminSourceBrowserPage({
     )
     for (const i of items) published.add(i.id)
   }
+
+  const unpublishIds = sources.filter((s) => !published.has(s.source_id)).map((s) => s.source_id)
 
   return (
     <>
@@ -60,12 +55,34 @@ export default async function AdminSourceBrowserPage({
           className="pb-input"
           placeholder="Source ID or stem keywords"
           defaultValue={term}
-          style={{ flex: '1 1 240px' }}
+          style={{ flex: '1 1 200px' }}
         />
+        <select name="subject" className="pb-input" defaultValue={subject ?? ''} style={{ flex: '0 1 160px' }}>
+          <option value="">All subjects</option>
+          {SOURCE_SUBJECTS.map((s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          ))}
+        </select>
+        <select name="review" className="pb-input" defaultValue={sp.review ?? ''} style={{ flex: '0 1 140px' }}>
+          <option value="">Any review flag</option>
+          <option value="no">Editorially OK</option>
+          <option value="yes">Needs review</option>
+        </select>
+        <label className="pb-helper" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <input type="checkbox" name="unpublished" value="1" defaultChecked={unpublishedOnly} />
+          Not in pb_items yet
+        </label>
         <button type="submit" className="pb-button-primary">
           Search
         </button>
       </form>
+
+      {unpublishIds.length > 0 && (
+        <SourceBatchPublish sourceIds={unpublishIds.slice(0, 20)} />
+      )}
+
       <section className="pb-panel" style={{ marginTop: 16 }}>
         {sources.map((s) => (
           <article key={s.source_id} style={{ borderBottom: '1px solid var(--pb-border)', padding: '12px 0' }}>

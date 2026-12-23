@@ -1,0 +1,183 @@
+'use client'
+
+import { ArrowRight, Bookmark, Check, CircleCheck, CircleX, Clock, Flag, HelpCircle, NotebookPen, Sparkles, Trophy } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { testSize, type Answer, type Progress, type Test } from '@/lib/engine'
+import { comparableImprovement, scoreOf, SUBSTANTIVE_TEST, type CatalogItem } from '@/lib/study-insights'
+import { EmptyState, PageIntro, ScoreRing } from './StudyDesign'
+
+export type Question = CatalogItem & { stem: string; choices: string[]; answer?: number; why?: string; ref?: string }
+export type PracticeFilters = { subject?: string; pool?: string }
+type Hooks = {
+  busy: boolean
+  progress: Progress
+  onBookmark: (id: string) => Promise<boolean>
+  onMedai: (q: Question) => void
+  onReport?: (id: string) => void
+  onNote?: (id: string, value: string) => Promise<boolean>
+  canBookmark: boolean
+}
+
+export function PracticeSetup({ catalog, filters, progress, timed, max, busy, onStart }: {
+  catalog: CatalogItem[]; filters: PracticeFilters; progress: Progress; timed: boolean; max: number; busy: boolean;
+  onStart: (data: Record<string, unknown>) => void;
+}) {
+  const [subject, setSubject] = useState(filters.subject ?? '')
+  const [topic, setTopic] = useState('')
+  const [pool, setPool] = useState(filters.pool ?? 'All')
+  const [mode, setMode] = useState('Tutor')
+  const [count, setCount] = useState('5')
+  const past = new Map<string, boolean>()
+  for (const test of [...progress.tests].sort((a, b) => a.started - b.started)) {
+    for (const a of test.answers) past.set(a.id, a.ok)
+  }
+  const scoped = catalog.filter((q) => !subject || q.subject === subject)
+  const available = scoped.filter((q) => (!topic || topic === q.topic) &&
+    (pool === 'Unused' ? !past.has(q.id) : pool === 'Incorrect' ? past.get(q.id) === false :
+      pool === 'Marked' ? progress.flags.includes(q.id) : true)).length
+  const allowed = Math.min(available, max, 40)
+  return <>
+    <PageIntro label="Practice" title="Create test" description="Build a focused round, or mix topics for broader revision." />
+    <form className="pb-panel pb-flow pb-setup" onSubmit={(e) => {
+      e.preventDefault()
+      if (!busy && allowed) onStart({ subject, topic, pool, timed: mode === 'Timed', count: Math.min(Number(count) || 1, allowed) })
+    }}>
+      <fieldset><legend>Study mode</legend>
+        <div className="pb-mode-grid">
+          {[['Tutor', 'Read feedback after each question.'], ...(timed ? [['Timed', 'Review explanations at the end.']] : [])].map(([value, hint]) =>
+            <label key={value} className="pb-mode-option"><input type="radio" name="mode" value={value} checked={mode === value} onChange={() => setMode(value)} /><span><strong>{value}</strong><small>{hint}</small></span></label>)}
+        </div>
+      </fieldset>
+      <div className="pb-form-grid">
+        <label>Subject<select className="pb-select" value={subject} onChange={(e) => { setSubject(e.target.value); setTopic('') }}>
+          <option value="">All subjects</option>{[...new Set(catalog.map((q) => q.subject))].sort().map((s) => <option key={s}>{s}</option>)}
+        </select></label>
+        <label>Topic<select className="pb-select" value={topic} onChange={(e) => setTopic(e.target.value)}>
+          <option value="">All topics</option>{[...new Set(scoped.map((q) => q.topic))].sort().map((s) => <option key={s}>{s}</option>)}
+        </select></label>
+        <label>Question pool<select className="pb-select" value={pool} onChange={(e) => setPool(e.target.value)}>
+          <option value="All">All questions</option><option value="Unused">Unseen questions</option><option value="Incorrect">Incorrect or skipped</option><option value="Marked">Bookmarked</option>
+        </select></label>
+        <label>Number of questions<input className="pb-input" type="number" min={1} max={Math.max(1, allowed)} required
+          value={count && allowed ? String(Math.min(Number(count), allowed)) : count} onChange={(e) => setCount(e.target.value)} /></label>
+      </div>
+      <div className="pb-actions pb-end"><p className="pb-helper" aria-live="polite">{available ? `${available} matching ${available === 1 ? 'question' : 'questions'}` : 'No questions match. Try a broader topic or pool.'}</p>
+        <button className="pb-button-primary" disabled={busy || !allowed}>{busy ? 'Starting…' : 'Begin test'}<ArrowRight aria-hidden="true" /></button></div>
+    </form>
+  </>
+}
+
+function QuestionTools({ q, hooks, reviewed }: { q: Question; hooks: Hooks; reviewed?: boolean }) {
+  return <div className="pb-actions pb-question-tools">
+    {reviewed && <button className="pb-button-ghost" onClick={() => hooks.onMedai(q)}><Sparkles aria-hidden="true" /> Need MedAI help?</button>}
+    {hooks.canBookmark && <button className="pb-button-ghost" disabled={hooks.busy} aria-pressed={hooks.progress.flags.includes(q.id)} onClick={() => void hooks.onBookmark(q.id)}><Bookmark aria-hidden="true" /> Bookmark</button>}
+    {hooks.onReport && <button className="pb-button-ghost" onClick={() => hooks.onReport?.(q.id)}><Flag aria-hidden="true" /> Report issue</button>}
+  </div>
+}
+
+export function LiveQuestion({ q, test, remaining, hooks, onAnswer, onFinish }: {
+  q: Question; test: Test; remaining: number | null; hooks: Hooks; onAnswer: (pick: number) => void; onFinish: () => void;
+}) {
+  const [pick, setPick] = useState<number | null>(null)
+  const [ending, setEnding] = useState(false)
+  const expired = remaining === 0
+  return <article className="pb-panel pb-quiz pb-flow">
+    <p className="pb-eyebrow">{q.subject} / {q.topic}</p>
+    <div className="pb-section-title"><h1>Question {test.answers.length + 1} of {test.ids.length}</h1>
+      {remaining !== null && <span className="pb-badge" role="timer" aria-label="Time remaining"><Clock size={16} aria-hidden="true" />{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}</span>}</div>
+    <progress aria-label="Test progress" value={test.answers.length} max={test.ids.length} />
+    <p className="stem" id="pb-stem">{q.stem}</p>
+    <form className="pb-flow" onSubmit={(e) => { e.preventDefault(); if (pick !== null && !hooks.busy && !expired) onAnswer(pick) }}>
+      <fieldset aria-describedby="pb-stem" disabled={hooks.busy || expired}><legend className="sr-only">Choose one answer</legend>
+        {q.choices.map((choice, i) => <label key={i} className="pb-option pb-radio-option">
+          <input type="radio" name="answer" checked={i === pick} onChange={() => setPick(i)} />
+          <b aria-hidden="true">{String.fromCharCode(65 + i)}</b><span>{choice}</span></label>)}
+      </fieldset>
+      <div className="pb-actions pb-end">
+        <button type="button" className="pb-button-ghost" disabled={hooks.busy || expired} onClick={() => onAnswer(-1)}>Skip question</button>
+        <button className="pb-button-primary" disabled={hooks.busy || pick === null || expired}>{hooks.busy ? 'Submitting…' : 'Submit answer'}<ArrowRight aria-hidden="true" /></button>
+      </div>
+    </form>
+    <QuestionTools q={q} hooks={hooks} />
+    {expired ? <div className="pb-callout" role="status"><p>Time is up. See the results for the answers you submitted.</p><button className="pb-button-primary" disabled={hooks.busy} onClick={onFinish}>View results</button></div> :
+      ending ? <div className="pb-callout pb-flow"><p>End this test now? The remaining questions will be counted as unanswered.</p><div className="pb-actions">
+        <button className="pb-button-primary" onClick={onFinish} disabled={hooks.busy}>End and see results</button><button className="pb-button-ghost" onClick={() => setEnding(false)}>Keep studying</button></div></div> :
+        <button className="pb-button-ghost pb-end-test" disabled={hooks.busy} onClick={() => setEnding(true)}>End test</button>}
+  </article>
+}
+
+export function AnswerReview({ q, answer, hooks, next, last }: { q?: Question; answer: Answer; hooks: Hooks; next?: () => void; last?: boolean }) {
+  if (!q || q.answer === undefined) return <EmptyState icon={HelpCircle} title="Question no longer available" description="Your answer is still included in the score." />
+  const status = answer.ok ? 'Correct answer' : answer.pick < 0 ? 'Question skipped' : 'Not quite — review the reasoning';
+  return <article className="pb-panel pb-quiz pb-flow">
+    <p className="pb-eyebrow">{q.subject} / {q.topic}</p>
+    {next ? <h1 className={`pb-answer-status ${answer.ok ? 'is-correct' : ''}`} aria-live="polite">
+      {answer.ok ? <CircleCheck aria-hidden="true" /> : answer.pick < 0 ? <HelpCircle aria-hidden="true" /> : <CircleX aria-hidden="true" />}
+      {status}
+    </h1> : <h2 className={`pb-answer-status ${answer.ok ? 'is-correct' : ''}`}>
+      {answer.ok ? <CircleCheck aria-hidden="true" /> : answer.pick < 0 ? <HelpCircle aria-hidden="true" /> : <CircleX aria-hidden="true" />}{status}
+    </h2>}
+    <p className="stem">{q.stem}</p>
+    <ol className="pb-review-options">
+      {q.choices.map((choice, i) => {
+        const correct = i === q.answer, selected = i === answer.pick
+        return <li key={i} className={`pb-option ${correct ? 'good' : selected ? 'bad' : ''}`}><b aria-hidden="true">{String.fromCharCode(65 + i)}</b>
+          <span>{choice}{(correct || selected) && <small>{correct && <Check size={14} aria-hidden="true" />}{correct ? 'Correct option' : 'Your answer'}{correct && selected ? ' · your answer' : ''}</small>}</span>
+        </li>
+      })}
+    </ol>
+    <section className="pb-explain pb-flow">{next ? <h2>Explanation</h2> : <h3>Explanation</h3>}<p>{q.why || 'An explanation has not been published for this question.'}</p>{q.ref && <small>Reference: {q.ref}</small>}</section>
+    {next && !answer.ok && answer.pick >= 0 && !hooks.progress.tests.flatMap((t) => t.answers).filter((a) => !a.ok && a.pick >= 0 && a !== answer).length &&
+      <p className="pb-callout">Want to know which clue mattered most? Open MedAI for a question-specific explanation.</p>}
+    <QuestionTools q={q} hooks={hooks} reviewed />
+    {hooks.onNote && <details className="pb-details"><summary><NotebookPen size={17} aria-hidden="true" /> {hooks.progress.notes[q.id] ? 'Edit revision note' : 'Save a revision note'}</summary>
+      <form className="pb-flow" onSubmit={(e) => { e.preventDefault(); void hooks.onNote?.(q.id, String(new FormData(e.currentTarget).get('note'))) }}>
+        <label>Your note<textarea className="pb-textarea" name="note" maxLength={2000} defaultValue={hooks.progress.notes[q.id]} /></label>
+        <button className="pb-button-ghost" disabled={hooks.busy}>{hooks.busy ? 'Saving…' : 'Save note'}</button>
+      </form></details>}
+    {next && <div className="pb-actions pb-end"><button className="pb-button-primary" onClick={next}>{last ? 'See results' : 'Next question'} <ArrowRight aria-hidden="true" /></button></div>}
+  </article>
+}
+
+export function TestResults({ test, catalog, question, hooks, earned, onPractice }: {
+  test: Test; catalog: CatalogItem[]; question: (id: string) => Question | undefined; hooks: Hooks; earned: boolean; onPractice: () => void;
+}) {
+  const [filter, setFilter] = useState(false)
+  const [celebrate, setCelebrate] = useState(earned)
+  useEffect(() => {
+    if (!earned) return
+    const timer = window.setTimeout(() => setCelebrate(false), 1600)
+    return () => window.clearTimeout(timer)
+  }, [earned])
+  const score = scoreOf(test)
+  const correct = test.answers.filter((a) => a.ok).length
+  const attempted = test.answers.filter((a) => a.pick >= 0).length
+  const total = testSize(test)
+  const substantive = attempted >= SUBSTANTIVE_TEST && attempted === total
+  const outstanding = substantive && score >= 90
+  const headline = outstanding ? score === 100 ? 'A perfect round!' : 'Outstanding work!' :
+    substantive && score >= 75 ? 'Great progress!' : substantive && score >= 60 ? 'You’re making progress.' :
+      substantive || !attempted ? 'Every question is a chance to learn.' : 'Practice round complete.'
+  const improvement = comparableImprovement(test, hooks.progress.tests, catalog)
+  const missed = [...new Set(test.answers.filter((a) => !a.ok && a.pick >= 0).map((a) => question(a.id)?.topic).filter(Boolean))].slice(0, 3)
+  const rows = test.answers.filter((a) => !filter || (!a.ok && a.pick >= 0))
+  return <>
+    <PageIntro label={test.until ? 'Timed practice' : 'Tutor practice'} title="Test results" />
+    <section className="pb-panel pb-result pb-flow">
+      {celebrate && outstanding && <div className="pb-confetti" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ '--i': i } as React.CSSProperties} />)}</div>}
+        <div className="pb-ring-card"><ScoreRing label="Test score" value={Math.round(score)} /><div>
+        <p className="pb-eyebrow"><Trophy size={17} aria-hidden="true" /> Round summary</p><h2>{headline}</h2>
+        <p><strong>{correct} of {total} correct</strong> · {total - attempted} unanswered</p>
+      </div></div>
+      <p>{outstanding ? 'You demonstrated an excellent understanding of this question set.' :
+        missed.length ? `A useful next step: revisit ${missed.join(', ')} in the answer review below.` :
+        'Use the answer review to consolidate your reasoning before your next round.'}</p>
+      {improvement !== null && improvement >= 10 && <p className="pb-badge">Up {Math.round(improvement)} points vs. your previous comparable round on unseen questions</p>}
+      <div className="pb-actions"><a className="pb-button-primary" href="#answer-review">Review answers</a><button className="pb-button-ghost" onClick={onPractice}>Continue practicing</button>
+        {celebrate && outstanding && <button className="pb-button-ghost pb-skip-celebration" onClick={() => setCelebrate(false)}>Skip celebration</button>}</div>
+    </section>
+    <div id="answer-review" className="pb-section-title"><h2>Answer review</h2><button className="pb-button-ghost" aria-pressed={filter} onClick={() => setFilter(!filter)}>{filter ? 'Show all submitted answers' : 'Show incorrect only'}</button></div>
+    {rows.length ? rows.map((a, i) => <AnswerReview key={`${a.id}-${i}`} q={question(a.id)} answer={a} hooks={hooks} />) :
+      <p className="pb-callout">{filter ? 'No incorrect answers to review.' : 'No answers were submitted in this round.'}</p>}
+  </>
+}

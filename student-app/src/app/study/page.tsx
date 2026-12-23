@@ -1,5 +1,5 @@
 import { ReturnToAdmin } from '@/components/admin/ReturnToAdmin'
-import { StudyApp } from '@/components/StudyApp'
+import { StudyWorkspace } from '@/components/study/StudyWorkspace'
 import { hasAdminStudyViewCookie } from '@/server/admin/context'
 
 export default async function StudyPage() {
@@ -7,7 +7,7 @@ export default async function StudyPage() {
   return (
     <>
       {adminPreview && <ReturnToAdmin />}
-      <StudyApp guest={false} />
+      <StudyWorkspace />
     </>
   )
 }

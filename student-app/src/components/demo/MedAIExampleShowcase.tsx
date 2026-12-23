@@ -1,42 +1,47 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { Sparkles } from 'lucide-react'
 
 export function MedAIExampleShowcase({ questionId }: { questionId: string }) {
-  const [examples, setExamples] = useState<{ title: string; body: string; category: string }[]>([])
+  const [examples, setExamples] = useState<{ title: string; body: string; category: string }[] | null>(null)
   const [open, setOpen] = useState(false)
+  const [error, setError] = useState(false)
 
   useEffect(() => {
-    if (!open || examples.length) return
+    if (!open || examples !== null || error || !questionId) return
     fetch('/api/study', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ op: 'medai_example', id: questionId, guest: true }),
     })
-      .then((r) => r.json())
+      .then((r) => { if (!r.ok) throw new Error(); return r.json() })
       .then((d) => setExamples(d.examples ?? []))
-      .catch(() => setExamples([]))
-  }, [open, questionId, examples.length])
+      .catch(() => setError(true))
+  }, [open, questionId, examples, error])
 
   return (
-    <section className="pb-panel" style={{ marginTop: 16 }}>
-      <h2 className="pb-auth-title">See how MedAI helps</h2>
+    <section className="pb-panel pb-flow">
+      <div className="pb-section-title"><h2><Sparkles aria-hidden="true" /> See how MedAI helps</h2></div>
       <p className="pb-helper">
-        Reviewed example explanations (no API cost). Register for five live, question-specific
-        MedAI requests.
+        Preview a reviewed example, then create a free account for five live, question-specific MedAI requests.
       </p>
-      <button type="button" className="pb-button-ghost" onClick={() => setOpen(!open)}>
+      <button type="button" className="pb-button-ghost" aria-expanded={open} aria-controls="pb-example" onClick={() => setOpen(!open)}>
         {open ? 'Hide examples' : 'View example MedAI explanation'}
       </button>
+      <div id="pb-example" hidden={!open}>
       {open &&
-        examples.map((ex) => (
+        examples?.map((ex) => (
           <article key={ex.title} style={{ marginTop: 12 }}>
             <p className="pb-eyebrow">{ex.category.replace(/_/g, ' ')}</p>
             <strong>{ex.title}</strong>
             <p className="pb-helper">{ex.body}</p>
           </article>
         ))}
-      {open && !examples.length && <p className="pb-helper">Examples load after demo migrations run.</p>}
+      {open && !error && examples === null && !!questionId && <p className="pb-helper" role="status">Loading the example…</p>}
+      {open && !error && (examples?.length === 0 || !questionId) && <p className="pb-helper">A reviewed example isn’t available for this preview yet.</p>}
+      {open && error && <p className="pb-helper" role="alert">Couldn’t load the example. <button className="pb-button-ghost" onClick={() => setError(false)}>Retry</button></p>}
+      </div>
     </section>
   )
 }

@@ -1,0 +1,288 @@
+'use client'
+
+import { ArrowRight, BookOpen, Check, History, LogOut, RefreshCw, X } from 'lucide-react'
+import dynamic from 'next/dynamic'
+import Link from 'next/link'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ProfbankLogo } from '@/components/brand/ProfbankLogo'
+import { DemoCompletionReport } from '@/components/demo/DemoCompletionReport'
+import { GuestConvertCard } from '@/components/demo/GuestConvertCard'
+import { MedAIExampleShowcase } from '@/components/demo/MedAIExampleShowcase'
+import { fresh, testSize, type Answer, type Progress } from '@/lib/engine'
+import type { EffectiveEntitlements } from '@/lib/demo-entitlements'
+import { milestoneName, studyDate, type CatalogItem } from '@/lib/study-insights'
+import { AccountDevicesPanel } from './AccountDevicesPanel'
+import { ReportQuestionDialog } from './ReportQuestionDialog'
+import { AnswerReview, LiveQuestion, PracticeSetup, TestResults, type PracticeFilters, type Question } from './Practice'
+import { Achievements, EmptyState, PageIntro, StudyNav, StudyOverview, StudySkeleton } from './StudyDesign'
+import { Bookmarks, Community, Notebook, StudyList, Subscription, type ForumPost, type Offer } from './StudyTools'
+
+type Data = {
+  username: string; fullName?: string; college?: string; role: string; exam?: string; plan: string; expires?: string | null;
+  rev: number; progress: Progress; bank: Question[]; catalog: CatalogItem[]; demoAttempted?: number;
+  entitlements?: EffectiveEntitlements; catalogMeta?: { subject: string; publishedCount: number }[]; medaiMonthlyRemaining?: number;
+}
+type Result = Partial<Data> & { error?: string; reply?: string; medaiRemaining?: number; offers?: Offer[]; posts?: ForumPost[] }
+const views = ['Dashboard', 'Create test', 'Performance', 'Planner', 'Previous tests', 'Bookmarks', 'Flashcards', 'Notebook', 'Achievements', 'Discussion', 'Plans', 'Account']
+const guestViews = ['Dashboard', 'Create test', 'Performance', 'Previous tests', 'Plans']
+const MedAIDialog = dynamic(() => import('./MedAIDialog').then((mod) => mod.MedAIDialog), { ssr: false })
+
+function readGuest(): Progress {
+  try {
+    const stored = JSON.parse(localStorage.getItem('pbDemo') ?? 'null')
+    return Array.isArray(stored?.tests) ? stored : fresh()
+  } catch { return fresh() }
+}
+
+export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
+  const [data, setData] = useState<Data | null>(null)
+  const state = useRef<Data | null>(null)
+  const pending = useRef(false)
+  const [view, setView] = useState('Dashboard')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [needsSignIn, setNeedsSignIn] = useState(false)
+  const [filters, setFilters] = useState<PracticeFilters>({})
+  const [filterVersion, setFilterVersion] = useState(0)
+  const [review, setReview] = useState<Answer | null>(null)
+  const [results, setResults] = useState<{ started: number; celebrate: boolean } | null>(null)
+  const [seconds, setSeconds] = useState<number | null>(null)
+  const [posts, setPosts] = useState<ForumPost[]>([])
+  const [offers, setOffers] = useState<Offer[] | null>(null)
+  const [sectionLoading, setSectionLoading] = useState(false)
+  const [medai, setMedai] = useState<Question | null>(null)
+  const [report, setReport] = useState<string | null>(null)
+  const main = useRef<HTMLElement>(null)
+  const focusNext = useRef(false)
+
+  const request = useCallback(async (op: string, fields: Record<string, unknown> = {}) => {
+    const token = guest ? null : sessionStorage.getItem('pb')
+    const current = state.current
+    if (!guest && !token) {
+      setNeedsSignIn(true)
+      throw new Error('Sign in to open your study space.')
+    }
+    let response: Response
+    try {
+      response = await fetch('/api/study', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ ...fields, op, guest, ...(guest ? { progress: current?.progress ?? readGuest() } : { rev: current?.rev }) }),
+      })
+    } catch { throw new Error('Your connection was interrupted. Check your connection and try again.') }
+    const payload: Result = await response.json().catch(() => ({}))
+    if (!response.ok || payload.error) {
+      if (response.status === 401 || /sign(ed)? (?:in|out)/i.test(payload.error ?? '')) {
+        if (response.status === 401 || /sign in again|signed out/i.test(payload.error ?? '')) setNeedsSignIn(true)
+      }
+      throw new Error(payload.error || 'Profbank could not complete this request. Try again.')
+    }
+    if (payload.progress) {
+      const next = { ...current, ...payload } as Data
+      state.current = next
+      setData(next)
+      if (guest) {
+        try { localStorage.setItem('pbDemo', JSON.stringify(next.progress)) }
+        catch { setNotice('This browser could not save demo progress for your next visit.') }
+      }
+    }
+    return payload
+  }, [guest])
+
+  const handleError = (reason: unknown) => setError(reason instanceof Error ? reason.message : 'Something went wrong. Try again.')
+  const reload = useCallback(async () => {
+    setError('')
+    try { await request('load') } catch (reason) { handleError(reason) }
+  }, [request])
+  useEffect(() => { void reload() }, [reload])
+  const test = data?.progress.tests[0]
+  const active = !!test && !test.done
+  const deadline = active ? test.until : 0
+  useEffect(() => {
+    if (!deadline) { setSeconds(null); return }
+    const tick = () => setSeconds(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)))
+    tick()
+    const interval = window.setInterval(tick, 500)
+    return () => window.clearInterval(interval)
+  }, [deadline])
+  const questionId = test?.ids[test.answers.length]
+  useEffect(() => {
+    if (!focusNext.current) return
+    focusNext.current = false
+    main.current?.focus({ preventScroll: true })
+    window.scrollTo(0, 0)
+  }, [view, review, questionId, results, filterVersion])
+  useEffect(() => {
+    if (!notice) return
+    const timer = window.setTimeout(() => setNotice(''), 4500)
+    return () => window.clearTimeout(timer)
+  }, [notice])
+  const indexed = useMemo(() => new Map(data?.bank.map((q) => [q.id, q])), [data?.bank])
+  const question = (id: string) => indexed.get(id)
+
+  async function mutate(op: string, fields: Record<string, unknown> = {}, message?: string, done?: (result: Result) => void) {
+    if (pending.current) return false
+    pending.current = true
+    setBusy(true)
+    setError('')
+    const before = state.current?.progress.achievements ?? {}
+    try {
+      const result = await request(op, fields)
+      done?.(result)
+      const earned = Object.keys(result.progress?.achievements ?? {}).find((key) => !before[key] && !key.startsWith('score:'))
+      if (earned) setNotice(`Achievement earned: ${milestoneName(earned)}.`)
+      else if (message) setNotice(message)
+      return true
+    } catch (reason) { handleError(reason); return false }
+    finally { pending.current = false; setBusy(false) }
+  }
+
+  async function loadSection(next: string) {
+    if (next !== 'Discussion' && next !== 'Plans') return
+    if (guest && next === 'Plans') {
+      setOffers([{ tier: 'standard', first: true, price: 1000, link: '' }, { tier: 'medai', first: true, price: 2500, link: '' }])
+      return
+    }
+    setSectionLoading(true)
+    if (next === 'Plans') setOffers(null)
+    try {
+      const result = await request(next === 'Discussion' ? 'forum' : 'billing')
+      if (next === 'Discussion') setPosts(result.posts ?? [])
+      else setOffers(result.offers ?? [])
+    } catch (reason) {
+      if (next === 'Plans') setOffers([])
+      handleError(reason)
+    } finally { setSectionLoading(false) }
+  }
+  function go(next: string) {
+    focusNext.current = next !== view
+    setView(next)
+    setError('')
+    void loadSection(next)
+  }
+  function practice(next: PracticeFilters = {}) {
+    setFilters(next)
+    setFilterVersion((version) => version + 1)
+    focusNext.current = true
+    go('Create test')
+  }
+  function openResults(started: number, celebrate: boolean) {
+    setResults({ started, celebrate })
+    go('Results')
+  }
+  function answer(pick: number) {
+    if (!test || !questionId) return
+    void mutate('answer', { id: questionId, pick, mutationId: crypto.randomUUID() }, undefined, (response) => {
+      const updated = response.progress?.tests[0]
+      const last = updated?.answers.at(-1)
+      focusNext.current = true
+      if (!test.until && last) setReview(last)
+      else if (updated?.done) openResults(updated.started, true)
+    })
+  }
+  async function signOut() {
+    try {
+      const response = await fetch('/api/auth/sign-out', { method: 'POST' })
+      if (!response.ok) throw new Error('Could not sign out. Try again.')
+      sessionStorage.removeItem('pb')
+      window.location.assign('/')
+    } catch { setError('Could not sign out. Check your connection and try again.') }
+  }
+  if (!data) return <main className="pb-bootstrap"><ProfbankLogo />
+    {error ? <EmptyState icon={RefreshCw} title="Couldn’t open Profbank" description={error}>
+      {needsSignIn ? <Link className="pb-button-primary" href="/">Sign in</Link> : <button className="pb-button-primary" onClick={() => void reload()}>Retry</button>}
+    </EmptyState> : <StudySkeleton />}</main>
+
+  const p = data.progress
+  const ent = data.entitlements
+  const name = data.fullName?.trim().split(/\s+/)[0]
+  const hooks = {
+    busy, progress: p,
+    canBookmark: !guest && (ent?.bookmarkLimit ?? 1) > 0,
+    onBookmark: (id: string) => mutate('flag', { id }, p.flags.includes(id) ? 'Bookmark removed.' : 'Question bookmarked.'),
+    onNote: guest ? undefined : (id: string, text: string) => mutate('note', { id, text }, 'Note saved.'),
+    onReport: guest ? undefined : setReport,
+    onMedai: setMedai,
+  }
+  const nav = guest ? guestViews : [...views, ...(data.role === 'student' ? [] : ['Admin'])]
+  const resultTest = results && p.tests.find((item) => item.started === results.started)
+  const completedDemo = (data.demoAttempted ?? 0) >= (ent?.questionLimit ?? (guest ? 3 : 35))
+  const demoAnswers = guest && completedDemo ? p.tests.flatMap((item) => item.answers.filter((a) => a.pick >= 0)) : []
+  const q = question(questionId ?? '')
+  return <div className="pb-workspace">
+    <a className="pb-skip" href="#study-main">Skip to study content</a>
+    <header className="pb-app-header"><div className="pb-app-header__inner">
+      <ProfbankLogo href={guest ? '/demo' : '/study'} />
+      <div className="pb-header-actions">
+        <span className="pb-badge">{guest ? 'Guest preview' : data.plan === 'demo' ? 'Free demo' : data.plan === 'medai' ? 'Profbank + MedAI' : 'Profbank'}</span>
+        {guest ? <Link className="pb-header-link" href="/">Sign in</Link> : <button className="pb-header-link" onClick={() => void signOut()}><LogOut size={17} aria-hidden="true" /> Sign out</button>}
+      </div>
+    </div></header>
+    <div className="pb-shell">
+      <StudyNav view={view} items={nav} onGo={go} />
+      <main id="study-main" tabIndex={-1} ref={main} className="pb-main">
+        {error && <div className="pb-error-banner" role="alert"><p>{error}</p><div className="pb-actions">
+          {needsSignIn ? <Link className="pb-button-ghost" href="/">Sign in</Link> : <button className="pb-button-ghost" onClick={() => view === 'Plans' || view === 'Discussion' ? void loadSection(view) : void reload()}>Refresh</button>}
+          <button className="pb-icon-button" aria-label="Dismiss error" onClick={() => setError('')}><X aria-hidden="true" /></button></div></div>}
+        {(view === 'Dashboard' || view === 'Performance') && <StudyOverview name={name} guest={guest} exam={data.exam} catalog={data.catalog} meta={data.catalogMeta} progress={p}
+          mode={view === 'Dashboard' ? 'home' : 'performance'} limit={ent?.paid ? undefined : ent?.questionLimit} attempted={data.demoAttempted} onGo={go} onPractice={practice} />}
+        {view === 'Create test' && (review ? <AnswerReview key={review.id} q={question(review.id)} answer={review} hooks={hooks} last={test?.done}
+          next={() => { focusNext.current = true; setReview(null); if (test?.done) openResults(test.started, true) }} /> : active && test ? q ?
+            <LiveQuestion key={`${test.started}:${questionId}`} q={q} test={test} remaining={test.until ? seconds : null} hooks={hooks} onAnswer={answer}
+              onFinish={() => void mutate('finish', {}, undefined, () => openResults(test.started, true))} /> :
+            <EmptyState icon={BookOpen} title="Question unavailable" description="This question isn’t accessible in your current bank. You can finish the round and review any submitted answers.">
+              <button className="pb-button-primary" disabled={busy} onClick={() => void mutate('finish', {}, undefined, () => openResults(test.started, false))}>Finish round</button>
+            </EmptyState> : <PracticeSetup key={filterVersion} filters={filters} catalog={data.catalog} progress={p} timed={!guest && (ent?.timedMode ?? true)} max={ent?.questionLimit ?? 40}
+              busy={busy} onStart={(fields) => void mutate('start', fields, undefined, () => { focusNext.current = true; setReview(null) })} />)}
+        {view === 'Results' && resultTest && <TestResults key={resultTest.started} test={resultTest} earned={results.celebrate} hooks={hooks} catalog={data.catalog} question={question}
+          onPractice={() => { setResults(null); practice() }} />}
+        {view === 'Previous tests' && <><PageIntro label="Your library" title="Previous tests" description="Pick up an unfinished round or review your reasoning." />
+          {!p.tests.length && <EmptyState icon={History} title="Your test history starts here" description="Create your first practice test to begin tracking your performance."><button className="pb-button-primary" onClick={() => practice()}>Create a test</button></EmptyState>}
+          {p.tests.map((t, i) => <section key={t.sessionId ?? `${t.started}-${i}`} className="pb-panel pb-tool-row">
+            <div><h2>{t.until ? 'Timed practice' : 'Tutor practice'}</h2><p className="pb-helper">{studyDate(t.started)} · {t.done ? `${t.answers.filter((a) => a.ok).length}/${testSize(t)} correct` : `${t.answers.length}/${testSize(t)} submitted`}</p></div>
+            <button className="pb-button-ghost" onClick={() => t.done ? openResults(t.started, false) : practice()}>{t.done ? 'Review' : 'Resume'} <ArrowRight aria-hidden="true" /></button>
+          </section>)}</>}
+        {(view === 'Planner' || view === 'Flashcards') && <StudyList key={view} kind={view === 'Planner' ? 'tasks' : 'cards'} items={view === 'Planner' ? p.tasks : p.cards} busy={busy} exam={data.exam}
+          onAdd={(fields) => mutate(view === 'Planner' ? 'tasks' : 'cards', fields, view === 'Planner' ? 'Study task added.' : 'Flashcard created.')}
+          onToggle={(index) => void mutate(view === 'Planner' ? 'tasks' : 'cards', { index },
+            (view === 'Planner' ? p.tasks : p.cards)[index]?.done ? 'Reopened.' : view === 'Planner' ? 'Study task completed.' : 'Flashcard marked learned.')}
+          onRemove={(index) => void mutate(view === 'Planner' ? 'tasks' : 'cards', { index, remove: true }, 'Removed.')} />}
+        {view === 'Notebook' && <Notebook progress={p} question={question} busy={busy} onSave={(id, text) => void hooks.onNote?.(id, text)} onPractice={() => practice()} />}
+        {view === 'Bookmarks' && <Bookmarks flags={p.flags} question={question} busy={busy} onRemove={(id) => void hooks.onBookmark(id)} onPractice={() => practice({ pool: p.flags.length ? 'Marked' : 'All' })} />}
+        {view === 'Discussion' && <Community posts={posts} loading={sectionLoading} canPost={!!ent?.paid} staff={data.role !== 'student'} busy={busy}
+          onPost={(text, parent) => mutate('post', { text, parent }, 'Discussion posted.', (r) => setPosts(r.posts ?? []))}
+          onDelete={(id) => { if (window.confirm('Remove this discussion?')) void mutate('delete', { id }, 'Post removed.', (r) => setPosts(r.posts ?? [])) }} />}
+        {view === 'Plans' && <Subscription guest={guest} offers={offers} plan={data.plan} expires={data.expires} onRetry={() => void loadSection('Plans')} />}
+        {view === 'Achievements' && <Achievements progress={p} />}
+        {view === 'Account' && <><PageIntro label="Profile" title="Your account" description="Review your student profile and manage signed-in devices." />
+          <section className="pb-panel pb-flow"><h2>{data.fullName || data.username}</h2><dl className="pb-profile"><div><dt>Student ID</dt><dd>{data.username}</dd></div><div><dt>College</dt><dd>{data.college || '—'}</dd></div><div><dt>Expected exam date</dt><dd>{data.exam || '—'}</dd></div></dl></section><AccountDevicesPanel /></>}
+        {guest && view === 'Dashboard' && <MedAIExampleShowcase questionId={data.catalog[0]?.id ?? ''} />}
+        {guest && completedDemo && (view === 'Dashboard' || view === 'Results') &&
+          <GuestConvertCard correct={demoAnswers.filter((a) => a.ok).length} answered={demoAnswers.length} />}
+        {!guest && completedDemo && ent && !ent.paid && (view === 'Dashboard' || view === 'Results') && <DemoCompletionReport progress={p}
+          questionLimit={ent.questionLimit} medaiUsed={ent.medaiLifetimeUsed} medaiLimit={ent.medaiLifetimeLimit} />}
+      </main>
+    </div>
+    {report && <ReportQuestionDialog key={report} questionId={report} open onClose={() => setReport(null)}
+      onSubmit={async (category, comment) => { await request('report', { id: report, category, comment }); setNotice('Report sent to the editors.') }} />}
+    {medai && <MedAIDialog key={medai.id} open plan={data.plan} context={`${medai.subject} · ${medai.topic}`} stem={medai.stem} guest={guest}
+      remaining={guest ? undefined : ent?.paid ? data.medaiMonthlyRemaining : ent?.medaiLiveRemaining}
+      entitled={!guest && !!ent?.medaiEnabled && (ent.paid ? data.plan === 'medai' && data.medaiMonthlyRemaining !== 0 : ent.medaiLiveRemaining > 0)}
+      onClose={() => setMedai(null)}
+      onAsk={async (text) => {
+        const reply = await request('ai', { id: medai.id, text })
+        if (typeof reply.medaiRemaining === 'number' && state.current?.entitlements) {
+          const current = state.current
+          const entitlements = { ...current.entitlements!, medaiLiveRemaining: reply.medaiRemaining, medaiLifetimeUsed: Math.max(0, current.entitlements!.medaiLifetimeLimit - reply.medaiRemaining) }
+          state.current = { ...current, entitlements }
+          setData(state.current)
+        }
+        await request('load').catch(() => null)
+        if (!reply.reply) throw new Error('MedAI returned no explanation. Try asking again.')
+        return reply.reply
+      }}
+      onSave={hooks.onNote ? async (text) => hooks.onNote?.(medai.id, [p.notes[medai.id], text].filter(Boolean).join('\n\n').slice(0, 2000)) ?? false : undefined}
+      onFlashcard={guest ? undefined : (front, back) => mutate('cards', { text: front, detail: back }, 'Flashcard created.')} />}
+    {notice && <div className="pb-notice" role="status"><Check aria-hidden="true" /><span>{notice}</span><button className="pb-icon-button" aria-label="Dismiss notification" onClick={() => setNotice('')}><X aria-hidden="true" /></button></div>}
+  </div>
+}

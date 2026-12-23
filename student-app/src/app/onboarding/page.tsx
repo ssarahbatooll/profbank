@@ -1,61 +1,74 @@
 'use client'
 
+import { ArrowRight, BookOpen, CalendarClock, Sparkles } from 'lucide-react'
 import Link from 'next/link'
-import { ProfbankLogo } from '@/components/brand/ProfbankLogo'
+import { ProfbankIcon } from '@/components/brand/ProfbankIcon'
+import { examDays } from '@/lib/study-insights'
 import { useEffect, useState } from 'react'
 
 export default function OnboardingPage() {
-  const [name, setName] = useState('there')
+  const [name, setName] = useState('')
   const [exam, setExam] = useState('')
+  const [animate, setAnimate] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
 
   useEffect(() => {
-    const t = sessionStorage.getItem('pb')
-    if (!t) {
-      window.location.href = '/register'
+    const token = sessionStorage.getItem('pb')
+    if (!token) {
+      window.location.replace('/register')
       return
+    }
+    if (sessionStorage.getItem('pbWelcome') === 'new') {
+      setAnimate(true)
+      sessionStorage.setItem('pbWelcome', 'shown')
     }
     fetch('/api/study', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t },
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
       body: JSON.stringify({ op: 'load' }),
     })
       .then((r) => r.json())
       .then((d) => {
-        if (d.username) setName(d.username)
+        if (d.demoOnboarded) { window.location.replace('/study'); return }
+        if (d.fullName) setName(String(d.fullName).trim().split(/\s+/)[0])
         if (d.exam) setExam(d.exam)
       })
       .catch(() => null)
   }, [])
 
-  const days =
-    exam && /^\d{4}-\d\d-\d\d$/.test(exam)
-      ? Math.max(0, Math.ceil((Date.parse(exam) - Date.now()) / 86400000))
-      : null
+  const days = examDays(exam)
+
+  async function continueToStudy() {
+    setBusy(true)
+    setError('')
+    try {
+      const response = await fetch('/api/study', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionStorage.getItem('pb') ?? ''}` },
+        body: JSON.stringify({ op: 'onboard' }),
+      })
+      if (!response.ok) throw new Error()
+      sessionStorage.removeItem('pbWelcome')
+      window.location.replace('/study')
+    } catch { setError('We couldn’t finish setup. Try again, or open your study space.'); setBusy(false) }
+  }
 
   return (
-    <main>
-      <div className="pb-auth-shell" style={{ maxWidth: 520 }}>
-        <div className="pb-auth-card">
-          <ProfbankLogo />
-          <p className="pb-eyebrow" style={{ marginTop: 20 }}>
-            Welcome
-          </p>
-          <h1 className="pb-auth-title">Welcome to Profbank, {name}</h1>
-          <p className="pb-helper">Your final-year preparation starts here.</p>
-          <ul className="pb-helper">
-            {days != null && <li>{days} days until your expected examination</li>}
-            <li>35 free practice questions across all seven banks</li>
-            <li>5 free MedAI requests (lifetime)</li>
-            <li>Save progress on every device</li>
-          </ul>
-          <Link href="/study" className="pb-button-primary pb-button-block" style={{ display: 'flex' }}>
-            Start practicing
-          </Link>
-          <Link href="/study" className="pb-link" style={{ display: 'block', textAlign: 'center', marginTop: 16 }}>
-            Explore dashboard
-          </Link>
+    <main className="pb-welcome">
+      <section className={`pb-panel pb-welcome-card ${animate ? 'pb-welcome-animate' : ''}`}>
+        <div className="pb-welcome-emblem"><ProfbankIcon size={64} /></div>
+        <p className="pb-eyebrow">Final-year MBBS · Your study space</p>
+        <h1>Welcome to Profbank{name ? `, ${name}` : ''}.</h1>
+        <h2>Your journey to becoming a doctor continues here.</h2>
+        <p>Practice with purpose, understand the reasoning, and prepare for your final-year examinations with confidence.</p>
+        <div className="pb-welcome-facts">
+          <span><BookOpen aria-hidden="true" /> 35 demo questions</span><span><Sparkles aria-hidden="true" /> 5 free MedAI requests</span>
+          {days !== null && <span><CalendarClock aria-hidden="true" /> {days === 0 ? 'Exam day' : `${days} days to your exam`}</span>}
         </div>
-      </div>
+        <button className="pb-button-primary" disabled={busy} onClick={() => void continueToStudy()}>{busy ? 'Opening your study space…' : 'Continue'} <ArrowRight aria-hidden="true" /></button>
+        {error && <p className="pb-alert" role="alert">{error} <Link className="pb-link" href="/study">Open study space</Link></p>}
+      </section>
     </main>
   )
 }

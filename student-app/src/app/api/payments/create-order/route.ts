@@ -1,43 +1,39 @@
 import { AppError } from '@/lib/engine'
+import { createCheckoutSession, listEnabledPaymentMethods } from '@/server/billing/orchestrator'
 import { readSessionCookie } from '@/server/session'
-import {
-  createPaymentOrder,
-  resolveCheckoutAmountPkr,
-} from '@/server/payments/abhipay-adapter'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 
 const schema = z.object({ tier: z.enum(['standard', 'medai']) })
 
+/** Legacy alias — prefer POST /api/billing/checkout */
 export async function POST(req: Request) {
   try {
     const session = await readSessionCookie()
     if (!session) throw new AppError('Sign in to continue.')
 
     const { tier } = schema.parse(await req.json())
-    const amount = resolveCheckoutAmountPkr(
-      tier,
-      true,
-      Number(process.env.STANDARD_RENEWAL) || null,
-      Number(process.env.MEDAI_RENEWAL) || null,
-    )
-    if (!amount) throw new AppError('Pricing not configured.')
-
-    const order = await createPaymentOrder({
+    const checkout = await createCheckoutSession({
       studentId: session.uid,
-      tier,
-      amountPkr: amount,
-      firstMonth: true,
+      planCode: tier,
+      idempotencyKey: `legacy-${session.uid}-${tier}-${new Date().toISOString().slice(0, 10)}`,
     })
+    const methods = await listEnabledPaymentMethods()
 
     return NextResponse.json({
-      orderId: order.orderId,
-      amountPkr: amount,
-      checkoutUrl: order.checkoutUrl,
-      sandbox: order.sandbox,
-      message: order.sandbox
-        ? 'Sandbox mode — manual receipt activation applies until AbhiPay is live.'
+      orderId: checkout.orderId,
+      orderReference: checkout.orderReference,
+      amountPkr: Math.floor(checkout.amountPaisa / 100),
+      amountPaisa: checkout.amountPaisa,
+      checkoutUrl: checkout.checkoutUrl,
+      pricingLine: checkout.promotional
+        ? checkout.renewalAmountPaisa
+          ? `Pay Rs. ${Math.floor(checkout.amountPaisa / 100).toLocaleString()} today, then Rs. ${Math.floor(checkout.renewalAmountPaisa / 100).toLocaleString()}/month.`
+          : undefined
         : undefined,
+      manualCheckout: true,
+      paymentMethods: methods,
+      message: 'Order created. Complete payment using the instructions in Billing, then submit your transaction reference.',
     })
   } catch (e) {
     const message = e instanceof AppError ? e.message : 'Payment unavailable'

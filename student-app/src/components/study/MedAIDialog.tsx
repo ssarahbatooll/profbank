@@ -1,104 +1,120 @@
 'use client'
 
+import { BookmarkPlus, Copy, Layers, Send, Sparkles, X } from 'lucide-react'
 import { useState } from 'react'
+import Link from 'next/link'
+import Markdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+import { Dialog } from '@/components/ui/Dialog'
 
 const PROMPTS = [
+  'Explain this question',
+  'What clue did I miss?',
   'Why is my answer wrong?',
-  'Explain this in simpler words.',
-  'What clinical clue did I miss?',
-  'Why are the other options incorrect?',
-  'High-yield takeaway for my exam',
+  'Explain the other options',
+  'Make this easier to remember',
 ]
 
 export function MedAIDialog({
   open,
   plan,
-  questionId,
+  context,
+  stem,
+  guest,
   remaining,
   entitled,
   onClose,
   onAsk,
+  onSave,
+  onFlashcard,
 }: {
   open: boolean
   plan: string
-  questionId: string
-  remaining: number
+  context: string
+  stem: string
+  guest: boolean
+  remaining?: number
   entitled: boolean
   onClose: () => void
   onAsk: (text: string) => Promise<string>
+  onSave?: (text: string) => Promise<boolean>
+  onFlashcard?: (front: string, back: string) => Promise<boolean>
 }) {
-  const [chat, setChat] = useState('')
+  const [chat, setChat] = useState<{ prompt: string; reply: string }[]>([])
   const [text, setText] = useState('')
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [status, setStatus] = useState('')
+  const [saving, setSaving] = useState(false)
   if (!open) return null
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
-    if (!entitled || !text.trim()) return
+    const prompt = text.trim()
+    if (!entitled || !prompt || loading) return
     setLoading(true)
-  try {
-      const reply = await onAsk(text.trim())
-      setChat((c) => c + `\n\nYou · ${text}\n\n${reply}`)
+    setError('')
+    setStatus('')
+    try {
+      const reply = await onAsk(prompt)
+      setChat((c) => [...c, { prompt, reply }])
       setText('')
     } catch (err) {
-      setChat((c) => c + '\n' + (err instanceof Error ? err.message : 'Unavailable'))
+      setError(err instanceof Error ? err.message : 'MedAI could not respond. Try again.')
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div className="medai-sheet" role="dialog" aria-modal="true" aria-labelledby="medai-title">
-      <div className="medai-panel">
-        <header className="medai-head">
-          <h2 id="medai-title" className="pb-auth-title" style={{ fontSize: '1.5rem' }}>
-            MedAI
-          </h2>
-          <button type="button" onClick={onClose} aria-label="Close">
-            ×
-          </button>
+    <Dialog titleId="medai-title" className="pb-medai-dialog" onClose={onClose}>
+      <div className="pb-medai-layout">
+        <header className="pb-medai-head">
+          <span className="pb-icon-tile"><Sparkles aria-hidden="true" /></span>
+          <div><h2 id="medai-title">MedAI</h2><p className="pb-helper">Question-specific study support</p></div>
+          <button type="button" className="pb-icon-button" onClick={onClose} aria-label="Close MedAI"><X aria-hidden="true" /></button>
         </header>
-        <p className="pb-helper">
-          Study support only. Verify clinical details. Keep patient information private.
-          {plan !== 'medai' && remaining > 0 && ` ${remaining} free request${remaining === 1 ? '' : 's'} remaining.`}
-        </p>
-        {entitled && remaining > 0 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
-            {PROMPTS.map((p) => (
-              <button key={p} type="button" className="pb-button-ghost" onClick={() => setText(p)}>
-                {p}
-              </button>
-            ))}
+        <div className="pb-medai-scroll pb-flow">
+          <details className="pb-details"><summary>{context}</summary><p>{stem}</p></details>
+          {remaining !== undefined && <p className="pb-badge">{remaining} {plan === 'medai' ? '' : 'free '}{remaining === 1 ? 'request' : 'requests'} remaining{plan === 'medai' && ' · rolling 30 days'}</p>}
+          {!entitled && <div className="pb-callout pb-flow"><p>{guest ? 'Create a free account for five live question-specific explanations.' :
+            remaining === 0 ? plan === 'medai' ? 'You’ve reached your rolling request limit. Requests become available as earlier usage leaves the 30-day window.' :
+              'You’ve used your free requests. Profbank + MedAI includes continued access.' :
+              'Live explanations are not available with your current access.'}</p>
+            <Link href={guest ? '/register' : '/pricing'} className="pb-link">{guest ? 'Create a free account' : 'Explore plans'}</Link></div>}
+          {entitled && !chat.length && <div className="pb-medai-prompts">{PROMPTS.map((prompt) =>
+            <button type="button" key={prompt} disabled={loading} onClick={() => { setText(prompt); document.getElementById('pb-medai-input')?.focus() }}>{prompt}</button>
+          )}</div>}
+          <div className="pb-flow" role="log" aria-label="MedAI conversation" aria-live="polite">
+            {chat.map(({ prompt, reply }, index) => <section key={index} className="pb-medai-turn pb-flow">
+              <p className="pb-medai-prompt"><strong>You</strong><br />{prompt}</p>
+              <div className="pb-medai-content"><Markdown skipHtml remarkPlugins={[remarkGfm]} disallowedElements={['img', 'a', 'h1', 'h2']} unwrapDisallowed
+                components={{ table: ({ children }) => <div className="pb-table-scroll" tabIndex={0} role="region" aria-label="Explanation table"><table>{children}</table></div> }}>{reply}</Markdown></div>
+              <div className="pb-actions">
+                <button className="pb-button-ghost" onClick={async () => {
+                  try { await navigator.clipboard.writeText(reply); setStatus('Explanation copied.') } catch { setStatus('Could not access the clipboard.') }
+                }}><Copy aria-hidden="true" /> Copy</button>
+                {onSave && <button className="pb-button-ghost" disabled={saving} onClick={async () => {
+                  setSaving(true); try { setStatus(await onSave(reply) ? 'Saved to notebook.' : 'Could not save this note. Check your connection or demo allowance.') } finally { setSaving(false) }
+                }}><BookmarkPlus aria-hidden="true" /> Save note</button>}
+                {onFlashcard && <button className="pb-button-ghost" disabled={saving} onClick={async () => {
+                  setSaving(true); try { setStatus(await onFlashcard(stem.slice(0, 500), reply.slice(0, 1000)) ? 'Flashcard created.' : 'Could not create the flashcard. Check your connection or demo allowance.') } finally { setSaving(false) }
+                }}><Layers aria-hidden="true" /> Make flashcard</button>}
+              </div>
+            </section>)}
+            {loading && <p className="pb-medai-wait"><Sparkles size={16} aria-hidden="true" /> Looking at the clinical reasoning…</p>}
           </div>
-        )}
-        <pre className="medai-chat">
-          {chat ||
-            (entitled
-              ? 'Ask about this question.'
-              : remaining <= 0
-                ? 'You have used your free MedAI requests. Unlock Profbank + MedAI to continue.'
-                : 'MedAI is available with the MedAI plan.')}
-        </pre>
-        <form onSubmit={submit} className="medai-form">
-          <textarea
-            className="pb-textarea"
-            maxLength={400}
-            required
-            disabled={!entitled || loading}
-            placeholder="Ask about this question"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-          />
-          <button
-            type="submit"
-            className="pb-button-primary pb-button-block"
-            disabled={!entitled || loading}
-          >
-            Ask MedAI
-          </button>
+          {status && <p role="status" className="pb-helper">{status}</p>}
+          {error && <p role="alert" className="pb-alert">{error}</p>}
+        </div>
+        <form onSubmit={submit} className="pb-medai-compose pb-flow">
+          <label htmlFor="pb-medai-input">Ask about this question</label>
+          <textarea id="pb-medai-input" className="pb-textarea" rows={2} maxLength={400} required disabled={!entitled || loading}
+            placeholder="What would you like to understand?" value={text} onChange={(e) => setText(e.target.value)} />
+          <div className="pb-actions pb-end"><span className="pb-helper">Verify clinical details. No patient information.</span>
+            <button type="submit" className="pb-button-primary" disabled={!entitled || loading || !text.trim()}><Send aria-hidden="true" />{loading ? 'Asking…' : 'Ask MedAI'}</button></div>
         </form>
       </div>
-      <button type="button" className="medai-backdrop" aria-label="Close" onClick={onClose} />
-    </div>
+    </Dialog>
   )
 }

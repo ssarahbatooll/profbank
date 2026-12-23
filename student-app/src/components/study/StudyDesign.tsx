@@ -1,0 +1,230 @@
+'use client'
+
+import {
+  Activity, ArrowRight, Baby, BookOpen, Bookmark, CalendarClock, CalendarDays, ChartNoAxesCombined,
+  ChevronRight, ClipboardList, Clock, Cross, CreditCard, Ellipsis, Flame, HeartHandshake, History,
+  Layers, LayoutDashboard, LockKeyhole, MessagesSquare, NotebookPen, RotateCcw, Scissors,
+  ShieldCheck, Stethoscope, Target, Trophy, UserRound, Venus, X,
+  type LucideIcon,
+} from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import Link from 'next/link'
+import type { Progress } from '@/lib/engine'
+import { DAILY_FLASHCARDS, DAILY_QUESTIONS, examDays, greeting, milestones, milestoneName, shiftDate, studyDate, studyInsights, type CatalogItem } from '@/lib/study-insights'
+
+export const icons: Record<string, LucideIcon> = {
+  Dashboard: LayoutDashboard, 'Create test': ClipboardList, 'Previous tests': History, Performance: ChartNoAxesCombined,
+  Planner: CalendarDays, Flashcards: Layers, Notebook: NotebookPen, Bookmarks: Bookmark, Discussion: MessagesSquare,
+  Plans: CreditCard, Account: UserRound, Admin: ShieldCheck, Achievements: Trophy,
+}
+const labels: Record<string, string> = { Dashboard: 'Home', 'Create test': 'Practice', Performance: 'Progress', Discussion: 'Community' }
+const primary = ['Dashboard', 'Create test', 'Performance', 'Planner']
+
+export function StudyNav({ items, view, onGo }: { items: string[]; view: string; onGo: (view: string) => void }) {
+  const [more, setMore] = useState(false)
+  const current = view === 'Results' ? 'Previous tests' : view
+  const item = (name: string) => {
+    const Icon = icons[name]
+    return name === 'Admin' ? <Link key={name} href="/admin/dashboard" className="pb-nav-item"><Icon /> Admin portal</Link> : (
+      <button key={name} type="button" className="pb-nav-item" aria-current={current === name ? 'page' : undefined}
+        onClick={() => { setMore(false); onGo(name) }}>
+        <Icon aria-hidden="true" /><span>{labels[name] ?? name}</span>
+      </button>
+    )
+  }
+  return (
+    <aside className="pb-study-nav">
+      <nav className="pb-desktop-nav" aria-label="Study navigation">
+        <p className="pb-eyebrow">Study space</p>
+        {primary.filter((key) => items.includes(key)).map(item)}
+        <p className="pb-eyebrow">Your library</p>
+        {items.filter((key) => !primary.includes(key)).map(item)}
+      </nav>
+      <nav className="pb-mobile-nav" aria-label="Study navigation" onKeyDown={(e) => {
+        if (e.key === 'Escape' && more) { setMore(false); document.getElementById('pb-more-button')?.focus() }
+      }}>
+        {primary.filter((key) => items.includes(key)).map(item)}
+        <button id="pb-more-button" type="button" className="pb-nav-item" aria-expanded={more} aria-controls="pb-more"
+          onClick={() => setMore((old) => !old)}>
+          {more ? <X aria-hidden="true" /> : <Ellipsis aria-hidden="true" />}<span>More</span>
+        </button>
+        <div className="pb-more-menu" id="pb-more" hidden={!more}>
+          <p className="pb-eyebrow">Your library</p>
+          {items.filter((key) => !primary.includes(key)).map(item)}
+        </div>
+      </nav>
+    </aside>
+  )
+}
+
+export function PageIntro({ label = 'Study space', title, description }: { label?: string; title: string; description?: string }) {
+  return <header className="pb-page-intro"><p className="pb-eyebrow">{label}</p><h1>{title}</h1>{description && <p>{description}</p>}</header>
+}
+
+export function EmptyState({ icon: Icon, title, description, children }: { icon: LucideIcon; title: string; description: string; children?: ReactNode }) {
+  return <section className="pb-panel pb-empty"><span className="pb-icon-tile"><Icon aria-hidden="true" /></span><h2>{title}</h2><p>{description}</p>{children}</section>
+}
+
+export function StudySkeleton({ label = 'Loading study space' }: { label?: string }) {
+  return <div className="pb-skeleton-wrap" role="status" aria-label={label}><div className="pb-skeleton pb-skeleton--title" /><div className="pb-skeleton pb-skeleton--hero" /><div className="pb-skeleton-grid"><div className="pb-skeleton" /><div className="pb-skeleton" /><div className="pb-skeleton" /></div></div>
+}
+
+export function ScoreRing({ value, label }: { value: number | null; label: string }) {
+  return <div className="pb-ring" role="img" aria-label={`${label}: ${value === null ? 'not yet available' : `${value}%`}`}>
+    <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" /><circle cx="50" cy="50" r="44" pathLength="100" strokeDasharray={`${value ?? 0} 100`} transform="rotate(-90 50 50)" /></svg>
+    <span aria-hidden="true">{value === null ? '—' : `${value}%`}</span>
+  </div>
+}
+
+const subjectStyle: Record<string, [LucideIcon, string, string]> = {
+  'Medicine I': [Stethoscope, '#e3f1e9', '#016e5e'], 'Medicine II': [Activity, '#eceef7', '#525c90'],
+  'Surgery I': [Scissors, '#f6ede3', '#885311'], 'Surgery II': [Cross, '#e8f2eb', '#366346'],
+  Paediatrics: [HeartHandshake, '#e5f0f5', '#216983'], Gynaecology: [Venus, '#f8ecee', '#96394c'],
+  Obstetrics: [Baby, '#f2eaf4', '#784676'],
+}
+
+export function ActivityCalendar({ insights, length = 28 }: { insights: ReturnType<typeof studyInsights>; length?: number }) {
+  const dayLabel = new Intl.DateTimeFormat('en-PK', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Karachi' })
+  return (
+    <section className="pb-panel pb-flow">
+      <div className="pb-section-title"><h2><Flame aria-hidden="true" /> Study activity</h2><span className="pb-badge">Karachi time</span></div>
+      <p className="pb-helper">{insights.current} day current streak · {insights.longest} day best · {insights.qualifies(insights.today) ? 'Today counts' : 'Today is still open'}</p>
+      <div className="pb-activity" aria-label={`Last ${length} days`} role="list">
+        {Array.from({ length }, (_, i) => {
+          const date = shiftDate(insights.today, i - length + 1)
+          const qualified = insights.qualifies(date)
+          const count = insights.days.get(date)?.questions.size ?? 0
+          const label = `${dayLabel.format(Date.parse(date))}: ${count} unique answers${qualified ? ', study goal met' : ''}`
+          return <span key={date} role="listitem" aria-label={label} title={label} className={qualified ? 'met' : count ? 'partial' : ''}>{Number(date.slice(-2))}</span>
+        })}
+      </div>
+      <p className="pb-helper">A study day counts after {DAILY_QUESTIONS} unique answers, {DAILY_FLASHCARDS} flashcards marked learned, or a completed study task. The calendar uses recorded activity dates.</p>
+    </section>
+  )
+}
+
+export function StudyOverview({ name, guest, exam, catalog, meta, progress, mode, limit, attempted, onGo, onPractice }: {
+  name?: string; guest: boolean; exam?: string; catalog: CatalogItem[];
+  meta?: { subject: string; publishedCount: number }[]; progress: Progress;
+  mode: 'home' | 'performance'; limit?: number; attempted?: number;
+  onGo: (view: string) => void; onPractice: (filters?: { subject?: string; pool?: string }) => void;
+}) {
+  const s = studyInsights(progress, catalog)
+  const test = progress.tests[0]
+  const active = test && !test.done
+  const target = examDays(exam)
+  const availableIds = new Set(catalog.map((q) => q.id))
+  const incorrect = [...s.latest].filter(([id, ok]) => !ok && availableIds.has(id)).length
+  const availableBookmarks = catalog.filter((q) => progress.flags.includes(q.id)).length
+  const due = progress.tasks.filter((item) => !item.done && item.detail <= s.today).length
+  const unlearned = progress.cards.filter((card) => !card.done).length
+  const subjects = [...new Set([...(meta ?? []).map((q) => q.subject), ...catalog.map((q) => q.subject)])]
+  const next = active ? ['Resume your practice test', `${test.answers.length} of ${test.ids.length} questions submitted.`, () => onPractice()] as const :
+    incorrect ? ['Review incorrect questions', `${incorrect} available question${incorrect === 1 ? ' was' : 's were'} missed on your most recent attempt.`, () => onPractice({ pool: 'Incorrect' })] as const :
+    availableBookmarks ? ['Review your bookmarks', `${availableBookmarks} available question${availableBookmarks === 1 ? '' : 's'} saved for later.`, () => onPractice({ pool: 'Marked' })] as const :
+    due ? ['Return to your study plan', `${due} open ${due === 1 ? 'task is' : 'tasks are'} due today or earlier.`, () => onGo('Planner')] as const :
+    unlearned ? ['Review your flashcards', `${unlearned} ${unlearned === 1 ? 'card is' : 'cards are'} not yet marked learned.`, () => onGo('Flashcards')] as const :
+    ['Start with a short tutor round', 'See the explanation as soon as you answer each question.', () => onPractice()] as const
+  if (mode === 'performance') {
+    const byId = new Map(catalog.map((q) => [q.id, q]))
+    const answers = progress.tests.flatMap((t) => t.answers).filter((a) => a.pick >= 0)
+    const stats = (key: 'topic' | 'subject') => {
+      const rows = new Map<string, { correct: number; total: number }>()
+      // Use the latest attempt per question so a single repeatedly practiced item
+      // cannot masquerade as a topic with enough evidence.
+      for (const [id, ok] of s.latest) {
+        const label = byId.get(id)?.[key]
+        if (!label) continue
+        const row = rows.get(label) ?? { correct: 0, total: 0 }
+        row.total++
+        row.correct += Number(ok)
+        rows.set(label, row)
+      }
+      return [...rows]
+    }
+    const revisit = stats('topic').filter(([, row]) => row.total >= 5 && row.correct / row.total < 0.7)
+      .sort(([, a], [, b]) => a.correct / a.total - b.correct / b.total)[0]
+    return <>
+      <PageIntro label="Progress" title="Performance" description="See what is sticking and where a second look might help." />
+      {!s.answered ? <EmptyState icon={Target} title="Your progress starts here" description="Answer a few questions to see your accuracy, coverage, and study patterns."><button className="pb-button-primary" onClick={() => onPractice()}>Start practicing</button></EmptyState> :
+        <div className="pb-two-col">
+          <section className="pb-panel pb-ring-card"><ScoreRing value={s.accuracy} label="Answer accuracy" /><div><h2>Answer accuracy</h2><p>{s.correct} correct · {answers.length - s.correct} incorrect</p><p className="pb-helper">All submitted answers, including repeats.</p></div></section>
+          <section className="pb-panel pb-ring-card"><ScoreRing value={s.coverage} label="Bank coverage" /><div><h2>Bank coverage</h2><p>{s.covered} of {catalog.length} available questions</p><p className="pb-helper">Unique questions only.</p></div></section>
+        </div>}
+      <ActivityCalendar insights={s} />
+      <div className="pb-two-col">
+        <section className="pb-panel pb-flow"><h2>Subject performance</h2>
+          {stats('subject').length ? stats('subject').map(([name, row]) => <div key={name} className="pb-bar-row"><span>{name}</span><strong>{row.correct}/{row.total}</strong><progress aria-label={`${name}: correct on latest attempt`} value={row.correct} max={row.total} /></div>) : <p className="pb-helper">Subject results will appear after your first answers.</p>}
+        </section>
+        <section className="pb-panel pb-flow"><h2>Recent trends</h2>
+          {[7, 30].map((days) => {
+            const rows = [...s.days].filter(([date]) => date >= shiftDate(s.today, 1 - days) && date <= s.today)
+            const n = rows.reduce((a, [, d]) => a + d.answered, 0), ok = rows.reduce((a, [, d]) => a + d.correct, 0)
+            return <p key={days}><strong>Last {days} days</strong><br /><span className="pb-helper">{n ? `${n} submitted · ${Math.round(100 * ok / n)}% accuracy` : 'No dated answers yet'}</span></p>
+          })}
+          <p className="pb-helper">Estimated answering time: {studyTime(s.seconds)}. Long gaps are excluded.</p>
+        </section>
+      </div>
+      {revisit && <section className="pb-panel pb-flow"><h2>Worth another look: {revisit[0]}</h2><p>You answered {revisit[1].correct} of {revisit[1].total} questions correctly on your latest attempts in this topic.</p></section>}
+    </>
+  }
+  return <>
+    <PageIntro label={guest ? 'Guest preview · Final-year MBBS' : 'Your study space · Final-year MBBS'}
+      title={guest ? 'Try Profbank' : `${greeting()}${name ? `, ${name}` : ''}.`}
+      description="Practice with purpose. Understand the reasoning." />
+    <section className="pb-hero pb-study-hero">
+      <div><p className="pb-eyebrow">{active ? 'Continue practice' : 'Your next study session'}</p>
+        <h2>{active ? 'Pick up where you left off.' : 'Make today’s study count.'}</h2>
+        <p>{active ? next[1] : 'Choose a subject, or start a mixed round in tutor mode.'}</p>
+        <div className="pb-actions"><button className="pb-hero-cta" onClick={() => onPractice()}>{active ? 'Continue studying' : 'Create a test'} <ArrowRight aria-hidden="true" /></button>
+          {active && <button className="pb-hero-secondary" onClick={() => onGo('Previous tests')}>View test history</button>}</div>
+      </div>
+      {!guest && <div className="pb-countdown"><CalendarClock aria-hidden="true" /><div><strong>{target === null ? 'Exam preparation' : target === 0 ? 'Exam day' : `${target} ${target === 1 ? 'day' : 'days'}`}</strong><span>{target === null ? 'Study at your own pace' : target === 0 ? 'Wishing you well today' : 'until your examination'}</span></div></div>}
+    </section>
+    <section className="pb-panel pb-overview">
+      <div className="pb-section-title"><h2>Study snapshot</h2><button className="pb-link" onClick={() => onGo('Performance')}>View progress <ChevronRight aria-hidden="true" /></button></div>
+      <dl className="pb-stats">
+        {([[BookOpen, s.unique.size.toLocaleString(), 'Questions answered'], [Target, s.accuracy === null ? '—' : `${s.accuracy}%`, 'Accuracy'],
+          [Activity, s.coverage === null ? '—' : `${s.coverage}%`, 'Available bank covered'], [Flame, `${s.current}d`, 'Current streak'],
+          [ClipboardList, s.completed, 'Tests completed'], [Clock, studyTime(s.seconds), 'Est. answering time']] as const).map(([Icon, value, label]) =>
+          <div key={label}><dt><Icon aria-hidden="true" />{label}</dt><dd>{value}</dd></div>)}
+      </dl>
+    </section>
+    <section className="pb-recommend"><span className="pb-icon-tile"><RotateCcw aria-hidden="true" /></span><div><p className="pb-eyebrow">Recommended for you</p><h2>{next[0]}</h2><p>{next[1]}</p></div><button className="pb-button-ghost" onClick={next[2]} aria-label={next[0]}>Open <ArrowRight aria-hidden="true" /></button></section>
+    <div className="pb-section-title pb-subject-heading"><h2>Question banks</h2><span className="pb-helper">{limit == null ? `${catalog.length.toLocaleString()} available` : `${Math.max(0, limit - (attempted ?? 0))} demo questions remaining`}</span></div>
+    <div className="pb-subject-grid">
+      {subjects.map((name) => {
+        const rows = catalog.filter((q) => q.subject === name)
+        const done = rows.filter((q) => s.unique.has(q.id)).length
+        const [Icon, bg, color] = subjectStyle[name] ?? [BookOpen, '#e3f1e9', '#016e5e']
+        const locked = !rows.length
+        return <button key={name} className="pb-subject-card" onClick={() => locked ? onGo('Plans') : onPractice({ subject: name })}>
+          <span className="pb-subject-card__icon" style={{ background: bg, color }}><Icon aria-hidden="true" /></span>
+          <span className="pb-subject-card__body"><strong>{name}</strong><span className="pb-subject-card__meta">{locked ? 'Not included in this preview' : `${done} of ${rows.length} practiced`}</span>
+          {!locked && <progress aria-label={`${name} coverage`} value={done} max={rows.length} />}</span>
+          {locked ? <LockKeyhole size={15} aria-hidden="true" /> : <ChevronRight size={17} aria-hidden="true" />}
+        </button>
+      })}
+    </div>
+  </>
+}
+
+export function Achievements({ progress }: { progress: Progress }) {
+  const earned = progress.achievements ?? {}
+  const extra = Object.keys(earned).filter((k) => k.startsWith('subject:'))
+  const exceptional = Object.keys(earned).filter((k) => k.startsWith('score:')).length
+  return <><PageIntro label="Progress" title="Achievements" description="Small records of effort, consistency, and understanding." />
+    {exceptional > 0 && <p className="pb-badge"><Trophy size={16} aria-hidden="true" /> {exceptional} outstanding {exceptional === 1 ? 'round' : 'rounds'}</p>}
+    <div className="pb-achievements">{[...Object.keys(milestones), ...extra].map((key) => <section key={key} className="pb-panel">
+      <span className="pb-icon-tile"><Trophy aria-hidden="true" /></span><h2>{milestoneName(key)}</h2>
+      <p className="pb-helper">{milestones[key]?.[1] ?? 'Cover every published question in this subject.'}</p>
+      <p className="pb-eyebrow">{earned[key] ? `Earned · ${studyDate(earned[key])}` : 'Upcoming'}</p>
+    </section>)}</div></>
+}
+
+function studyTime(seconds: number) {
+  if (!seconds) return '—'
+  if (seconds < 60) return '<1m'
+  const minutes = Math.floor(seconds / 60)
+  return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`
+}

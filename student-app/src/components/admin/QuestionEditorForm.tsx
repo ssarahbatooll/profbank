@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { Save } from 'lucide-react'
 
 type Item = {
   id: string
@@ -26,15 +27,15 @@ export function QuestionEditorForm({ item }: { item: Item }) {
   const [reason, setReason] = useState('')
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const options = choices.split('\n').map((c) => c.trim()).filter(Boolean)
 
   async function save(e: React.FormEvent) {
     e.preventDefault()
     setErr('')
     setMsg('')
-    const list = choices
-      .split('\n')
-      .map((c) => c.trim())
-      .filter(Boolean)
+    if (busy) return
+    const list = options
     if (list.length < 3) {
       setErr('Enter at least three choices (one per line).')
       return
@@ -43,6 +44,12 @@ export function QuestionEditorForm({ item }: { item: Item }) {
       setErr('Add a short reason for the audit log.')
       return
     }
+    if (answer >= list.length) {
+      setErr('Choose the correct option from the current answer list.')
+      return
+    }
+    setBusy(true)
+    try {
     const r = await fetch('/api/admin', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -54,35 +61,29 @@ export function QuestionEditorForm({ item }: { item: Item }) {
       }),
     })
     const d = await r.json()
-    if (d.error) {
-      setErr(d.error)
+    if (!r.ok || d.error) {
+      setErr(d.error || 'Could not save your changes.')
       return
     }
-    setMsg('Saved. Revision stored in pb_item_revisions.')
+    setReason('')
+    setMsg('Changes saved to the question’s revision history.')
+    } catch { setErr('Connection interrupted. Your edits are still in this form.') }
+    finally { setBusy(false) }
   }
 
   return (
-    <form onSubmit={save} className="pb-panel" style={{ marginTop: 16 }}>
+    <form onSubmit={save} className="pb-panel pb-flow">
       <p className="pb-eyebrow">
         {item.subject} · {item.topic} · {item.id}
       </p>
-      <label className="pb-label">Stem</label>
-      <textarea className="pb-input" rows={4} value={stem} onChange={(e) => setStem(e.target.value)} required />
-      <label className="pb-label">Choices (one per line)</label>
-      <textarea className="pb-input" rows={5} value={choices} onChange={(e) => setChoices(e.target.value)} required />
-      <label className="pb-label">Correct option index (0-based)</label>
-      <input
-        type="number"
-        className="pb-input"
-        min={0}
-        max={4}
-        value={answer}
-        onChange={(e) => setAnswer(Number(e.target.value))}
-      />
-      <label className="pb-label">Explanation</label>
-      <textarea className="pb-input" rows={3} value={why} onChange={(e) => setWhy(e.target.value)} required />
-      <label className="pb-label">Reference</label>
-      <input className="pb-input" value={ref} onChange={(e) => setRef(e.target.value)} required />
+      <label>Question stem<textarea className="pb-textarea" rows={4} value={stem} onChange={(e) => setStem(e.target.value)} required /></label>
+      <label>Choices (one per line)<textarea className="pb-textarea" rows={5} value={choices} onChange={(e) => setChoices(e.target.value)} required /></label>
+      <label>Correct option<select className="pb-select" value={answer < options.length ? String(answer) : ''} required onChange={(e) => setAnswer(Number(e.target.value))}>
+        <option value="" disabled>Select the correct option</option>
+        {options.map((text, i) => <option value={i} key={i}>{String.fromCharCode(65 + i)}. {text}</option>)}
+      </select></label>
+      <label>Explanation<textarea className="pb-textarea" rows={3} value={why} onChange={(e) => setWhy(e.target.value)} required /></label>
+      <label>Reference<input className="pb-input" value={ref} onChange={(e) => setRef(e.target.value)} required /></label>
       <label className="pb-label" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />
         Published (active)
@@ -91,23 +92,23 @@ export function QuestionEditorForm({ item }: { item: Item }) {
         <input type="checkbox" checked={demo} onChange={(e) => setDemo(e.target.checked)} />
         Demo pool eligible
       </label>
-      <label className="pb-label">Audit reason</label>
+      <label>Audit reason
       <input
         className="pb-input"
         value={reason}
         onChange={(e) => setReason(e.target.value)}
         placeholder="e.g. Clinical review correction"
         required
-      />
-      <button type="submit" className="pb-button-primary" style={{ marginTop: 12 }}>
-        Save changes
+      /></label>
+      <button type="submit" className="pb-button-primary" disabled={busy}>
+        <Save aria-hidden="true" />{busy ? 'Saving…' : 'Save changes'}
       </button>
       {err && (
         <p className="pb-alert" role="alert">
           {err}
         </p>
       )}
-      {msg && <p className="pb-helper">{msg}</p>}
+      {msg && <p className="pb-helper" role="status">{msg}</p>}
     </form>
   )
 }

@@ -1,0 +1,43 @@
+import { expect, test } from '@playwright/test'
+
+for (const [role, width] of [['admin', 390], ['superadmin', 1440]] as const) {
+  test(`${role} portal navigation, records and permissions`, async ({ page }, info) => {
+    test.skip(process.env.PB_E2E_ISOLATED !== '1', 'Uses synthetic staff accounts on the local Supabase HTTP fixture.')
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/admin/login')
+    await page.getByLabel('Student ID or email').fill(`${role}@example.test`)
+    await page.getByLabel('Password', { exact: true }).fill('fixture-password')
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    await expect(page).toHaveURL(/\/admin\/dashboard/)
+    await expect(page.getByRole('heading', { name: /welcome back/i })).toBeVisible()
+    const menuButton = page.getByRole('button', { name: 'Admin navigation' })
+    if (await menuButton.isVisible()) await menuButton.click()
+    const nav = page.getByRole('navigation', { name: 'Admin navigation' })
+    await expect(nav.getByRole('link', { name: 'Dashboard', exact: true })).toHaveAttribute('aria-current', 'page')
+    await expect(nav.getByRole('link', { name: 'Audit Logs', exact: true })).toHaveCount(role === 'admin' ? 0 : 1)
+    await page.screenshot({ path: info.outputPath('admin-dashboard.png') })
+    const targets = await nav.locator('a').evaluateAll((links) => links.map((a) => a.getAttribute('href')!))
+    for (const target of targets) {
+      await page.goto(target)
+      await expect(page.locator('main h1').first()).toBeVisible()
+      await expect(page.locator('main')).not.toContainText('Application error')
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    }
+    await page.goto('/admin/students')
+    await expect(page.getByText('Expired', { exact: true }).first()).toBeVisible()
+    await page.getByRole('link', { name: 'Next', exact: true }).click()
+    await expect(page.getByText('Page 2', { exact: true })).toBeVisible()
+    await page.getByRole('textbox', { name: 'Search', exact: true }).fill('Sarah Alexandria')
+    await page.getByRole('button', { name: 'Apply filters' }).click()
+    await expect(page.getByRole('link', { name: /sarah alexandria/i })).toBeVisible()
+    await page.screenshot({ path: info.outputPath('admin-students.png'), fullPage: true })
+    await page.getByRole('link', { name: /sarah alexandria/i }).click()
+    await expect(page.locator('main h1').first()).toBeVisible()
+    await page.goto('/admin/questions/demo-med1-01')
+    await expect(page.locator('main h1').first()).toBeVisible()
+    await page.goto('/admin/payments')
+    await expect(page.getByRole('heading', { name: 'Pending verification (1)' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Verify & activate' })).toHaveCount(1)
+    await page.screenshot({ path: info.outputPath('admin-payments.png'), fullPage: true })
+  })
+}

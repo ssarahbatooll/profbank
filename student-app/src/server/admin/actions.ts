@@ -1,9 +1,8 @@
 import { sourceToItemFields } from '@/lib/source-parse'
-import { getEnv } from '../env'
 import { writeAudit } from './audit'
 import type { AdminContext } from './context'
 import { hasPermission } from './permissions'
-import { adminRest, adminRpc } from './rest'
+import { adminRest } from './rest'
 
 export async function setStudentBlocked(
   ctx: AdminContext,
@@ -73,43 +72,32 @@ export async function verifyPaymentOrder(
   paidAmount: number,
   reason: string,
 ) {
-  if (ctx.user.role !== 'superadmin') throw new Error('Superadmin only')
-  const orders = await adminRest<
-    { id: string; student_id: string; plan: string; expected_amount_pkr: number }[]
-  >(`pb_payment_orders?id=eq.${orderId}&select=id,student_id,plan,expected_amount_pkr&limit=1`)
-  const order = orders[0]
-  if (!order) throw new Error('Order not found')
-  await adminRest(`pb_payment_orders?id=eq.${orderId}`, {
-    method: 'PATCH',
-    body: {
-      merchant_txn_id: merchantTxnId.trim().toUpperCase(),
-      paid_amount_pkr: paidAmount,
-      provider_status: 'successful',
-      verification_status: 'verified',
-      verified_by: ctx.user.id,
-      verified_at: new Date().toISOString(),
-      notes: reason,
-    },
-    prefer: 'return=minimal',
-  })
-  const env = getEnv()
-  const renewal =
-    order.plan === 'standard'
-      ? Number(env.STANDARD_RENEWAL) || 0
-      : Number(env.MEDAI_RENEWAL) || 0
-  await adminRpc('pb_pay', {
-    uid: order.student_id,
-    operator_id: ctx.user.id,
-    txn: merchantTxnId,
-    tier: order.plan,
-    pkr: paidAmount,
-    renewal: renewal || paidAmount,
+  if (!hasPermission(ctx.user.role, 'business.payments')) throw new Error('Forbidden')
+  const { activateVerifiedOrder } = await import('../billing/orchestrator')
+  const result = await activateVerifiedOrder({
+    orderId,
+    operatorId: ctx.user.id,
+    transactionReference: merchantTxnId,
+    paidAmountPkr: paidAmount,
+    reason,
   })
   await writeAudit(ctx, {
-    action: 'payment.verify',
+    action: result.alreadyVerified ? 'payment.verify_noop' : 'payment.verify',
     target_type: 'payment_order',
     target_id: orderId,
-    new_value: { merchantTxnId, paidAmount },
+    new_value: { merchantTxnId, paidAmount, subscriptionId: result.subscriptionId },
+    reason,
+  })
+}
+
+export async function rejectPaymentOrder(ctx: AdminContext, orderId: string, reason: string) {
+  if (!hasPermission(ctx.user.role, 'business.payments')) throw new Error('Forbidden')
+  const { rejectManualPayment } = await import('../billing/orchestrator')
+  await rejectManualPayment({ orderId, operatorId: ctx.user.id, reason })
+  await writeAudit(ctx, {
+    action: 'payment.reject',
+    target_type: 'payment_order',
+    target_id: orderId,
     reason,
   })
 }
@@ -238,6 +226,29 @@ export async function publishFromSource(
     reason: options.reason,
   })
   return fields.id
+}
+
+export async function publishFromSourceBatch(
+  ctx: AdminContext,
+  sourceIds: string[],
+  options: { activate: boolean; demo: boolean; reason: string },
+) {
+  if (!hasPermission(ctx.user.role, 'academics.questions')) throw new Error('Forbidden')
+  const capped = sourceIds.slice(0, 20)
+  const results: { id: string; ok: boolean; error?: string }[] = []
+  for (const id of capped) {
+    try {
+      await publishFromSource(ctx, id, options)
+      results.push({ id, ok: true })
+    } catch (e) {
+      results.push({
+        id,
+        ok: false,
+        error: e instanceof Error ? e.message : 'Failed',
+      })
+    }
+  }
+  return results
 }
 
 export async function setDemoPoolSlot(
