@@ -24,12 +24,15 @@ Phases from master prompt. Checked = implemented and smoke-tested in dev unless 
 ## Phase 3 — Question bank
 - [x] Validate script + import script
 - [x] Source / version tables
-- [ ] 5,410 rows imported (run script)
-- [ ] Editorial admin UI in app (offline tool remains)
+- [x] 5,410 source rows in `pb_source_records` (`npm run db:import-source`)
+- [x] In-app `pb_items` editor with `pb_item_revisions` (migration 009)
+- [ ] Publish approved items from source → `pb_items` / versions pipeline
+- [ ] Replace demo placeholders with 35 approved MCQs
 
 ## Phase 4 — Core study UX
 - [x] Dashboard, create test, tutor, timed, results
 - [x] Previous tests, performance metrics
+- [x] Relational answer logging (`pb_test_sessions` / `pb_test_answers` + mutation id)
 - [ ] Full pilot visual parity
 
 ## Phase 5 — Advanced study

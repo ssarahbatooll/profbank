@@ -1,3 +1,4 @@
+import { QuestionEditorForm } from '@/components/admin/QuestionEditorForm'
 import { requireAdmin } from '@/server/admin/context'
 import { adminRest } from '@/server/admin/rest'
 import { notFound } from 'next/navigation'
@@ -20,38 +21,41 @@ export default async function AdminQuestionEditorPage({
       why: string
       ref: string
       active: boolean
+      demo: boolean
     }[]
   >(`pb_items?id=eq.${encodeURIComponent(id)}&select=*&limit=1`)
   const q = rows[0]
   if (!q) notFound()
 
+  let revisions: { created_at: string; editor_id: string | null }[] = []
+  try {
+    revisions = await adminRest(
+      `pb_item_revisions?item_id=eq.${encodeURIComponent(id)}&select=created_at,editor_id&order=created_at.desc&limit=5`,
+    )
+  } catch {
+    /* migration 009 may be pending */
+  }
+
   return (
     <>
-      <h1 className="pb-page-title">Question {q.id}</h1>
-      <section className="pb-panel">
-        <p className="pb-eyebrow">
-          {q.subject} · {q.topic}
-        </p>
-        <p className="pb-quiz stem">{q.stem}</p>
-        <ol>
-          {q.choices.map((c, i) => (
-            <li key={i}>
-              {String.fromCharCode(65 + i)}. {c} {i === q.answer ? '(answer)' : ''}
-            </li>
-          ))}
-        </ol>
-        <div className="pb-explain">
-          <strong>Explanation</strong>
-          <p>{q.why}</p>
-          <small>{q.ref}</small>
-        </div>
-        <p className="pb-helper">Status · {q.active ? 'Published' : 'Inactive'}</p>
-        <p className="pb-helper">
-          Full editorial workflow (draft, version history, AI suggestions) uses{' '}
-          <code>pb_question_versions</code> after source import. In-app rich editor is the next
-          phase — use <code>editorial/Review.html</code> for offline review until then.
-        </p>
-      </section>
+      <h1 className="pb-page-title">Edit question</h1>
+      <p className="pb-helper">
+        Master CSV in <code>editorial/private/</code> is never edited. Changes apply to{' '}
+        <code>pb_items</code> only, with revision history.
+      </p>
+      <QuestionEditorForm item={q} />
+      {revisions.length > 0 && (
+        <section className="pb-panel" style={{ marginTop: 16 }}>
+          <h2 className="pb-auth-title">Recent revisions</h2>
+          <ul className="pb-helper">
+            {revisions.map((r) => (
+              <li key={r.created_at}>
+                {new Date(r.created_at).toLocaleString()} · editor {r.editor_id ?? '—'}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </>
   )
 }

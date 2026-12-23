@@ -3,6 +3,7 @@ import {
   extendSubscription,
   setMedaiPaused,
   setStudentBlocked,
+  updatePublishedItem,
   verifyPaymentOrder,
 } from '@/server/admin/actions'
 import { getAdminContext } from '@/server/admin/context'
@@ -73,6 +74,25 @@ export async function POST(req: Request) {
       case 'audit':
         if (!hasPermission(ctx.user.role, 'system.audit')) throw new AppError('Forbidden')
         return NextResponse.json({ entries: await listAudit(Number(body.limit ?? 50)) })
+
+      case 'update_question': {
+        const patch = body.patch as Record<string, unknown>
+        await updatePublishedItem(
+          ctx,
+          String(body.itemId),
+          {
+            stem: String(patch.stem ?? ''),
+            choices: patch.choices as string[],
+            answer: Number(patch.answer),
+            why: String(patch.why ?? ''),
+            ref: String(patch.ref ?? ''),
+            active: !!patch.active,
+            demo: !!patch.demo,
+          },
+          String(body.reason ?? ''),
+        )
+        return NextResponse.json({ ok: true })
+      }
 
       default:
         throw new AppError('Unknown operation')

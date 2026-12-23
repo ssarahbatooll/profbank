@@ -45,6 +45,10 @@ export function useStudyApi(
           guest: guest && !['login', 'register'].includes(op),
           progress: guest ? p : undefined,
           rev,
+          mutationId:
+            op === 'answer' && typeof crypto !== 'undefined' && crypto.randomUUID
+              ? crypto.randomUUID()
+              : undefined,
         }),
       })
       const d = await r.json()

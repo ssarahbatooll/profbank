@@ -6,9 +6,18 @@ import csv
 import hashlib
 import json
 import os
+import ssl
 import sys
 import urllib.request
 from pathlib import Path
+
+_SSL = ssl.create_default_context()
+try:
+    import certifi
+
+    _SSL = ssl.create_default_context(cafile=certifi.where())
+except ImportError:
+    pass
 
 ROOT = Path(__file__).resolve().parents[2]
 MASTER = ROOT / "editorial/private/medbank_questions.csv"
@@ -44,7 +53,7 @@ def rest(method: str, path: str, body: dict | list | None = None):
             "Prefer": "return=minimal",
         },
     )
-    with urllib.request.urlopen(req, timeout=120) as resp:
+    with urllib.request.urlopen(req, timeout=120, context=_SSL) as resp:
         return resp.status
 
 
@@ -78,7 +87,7 @@ def main() -> None:
             "Prefer": "return=representation",
         },
     )
-    with urllib.request.urlopen(batch_id_req, timeout=60) as resp:
+    with urllib.request.urlopen(batch_id_req, timeout=60, context=_SSL) as resp:
         batch = json.loads(resp.read().decode())[0]
     batch_id = batch["id"]
 

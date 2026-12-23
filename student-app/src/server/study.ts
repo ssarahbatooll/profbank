@@ -337,6 +337,39 @@ export async function runStudy(
     }
     assertDemoMutation(ent, b.op as string, p, b as Record<string, unknown>)
     change(p, b, bank)
+    if (!guest) {
+      const { createTestSession, recordTestAnswer, completeTestSession } = await import(
+        './progress-relational'
+      )
+      const active = p.tests[0]
+      if (b.op === 'start' && active) {
+        const sid = await createTestSession(
+          user.id,
+          b.timed ? 'timed' : 'tutor',
+          active.ids.length,
+          b.subject ? String(b.subject) : null,
+          active.until ? new Date(active.until).toISOString() : null,
+        )
+        if (sid) active.sessionId = sid
+      }
+      if (b.op === 'answer' && active?.sessionId && b.mutationId) {
+        const ans = active.answers[active.answers.length - 1]
+        if (ans) {
+          await recordTestAnswer({
+            sessionId: active.sessionId,
+            mutationId: String(b.mutationId),
+            itemId: ans.id,
+            position: active.answers.length - 1,
+            pick: ans.pick,
+            isCorrect: ans.ok,
+          })
+        }
+        if (active.done) await completeTestSession(active.sessionId)
+      }
+      if (b.op === 'finish' && active?.sessionId) {
+        await completeTestSession(active.sessionId)
+      }
+    }
     if (guest && b.op === 'answer') {
       const attempted = uniqueDemoAttempts(p).size
       if (attempted >= ent.questionLimit) {

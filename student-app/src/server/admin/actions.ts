@@ -113,6 +113,67 @@ export async function verifyPaymentOrder(
   })
 }
 
+export type ItemPatch = {
+  stem: string
+  choices: string[]
+  answer: number
+  why: string
+  ref: string
+  active: boolean
+  demo: boolean
+}
+
+export async function updatePublishedItem(
+  ctx: AdminContext,
+  itemId: string,
+  patch: ItemPatch,
+  reason: string,
+) {
+  if (!hasPermission(ctx.user.role, 'academics.questions')) throw new Error('Forbidden')
+  if (patch.choices.length < 3 || patch.choices.length > 5) throw new Error('Need 3–5 choices')
+  if (patch.answer < 0 || patch.answer >= patch.choices.length) throw new Error('Invalid answer index')
+
+  const rows = await adminRest<Record<string, unknown>[]>(
+    `pb_items?id=eq.${encodeURIComponent(itemId)}&select=*&limit=1`,
+  )
+  if (!rows[0]) throw new Error('Question not found')
+  const prev = rows[0]
+
+  await adminRest(`pb_items?id=eq.${encodeURIComponent(itemId)}`, {
+    method: 'PATCH',
+    body: {
+      stem: patch.stem.trim(),
+      choices: patch.choices.map((c) => c.trim()),
+      answer: patch.answer,
+      why: patch.why.trim(),
+      ref: patch.ref.trim(),
+      active: patch.active,
+      demo: patch.demo,
+      updated_at: new Date().toISOString(),
+    },
+    prefer: 'return=minimal',
+  })
+
+  await adminRest('pb_item_revisions', {
+    method: 'POST',
+    body: {
+      item_id: itemId,
+      editor_id: ctx.user.id,
+      snapshot: prev,
+    },
+    prefer: 'return=minimal',
+  })
+
+  await writeAudit(ctx, {
+    action: 'question.update',
+    target_type: 'question',
+    target_id: itemId,
+    previous_value: prev,
+    new_value: patch,
+    reason,
+  })
+}
+
 export async function setMedaiPaused(ctx: AdminContext, paused: boolean, reason: string) {
   if (!hasPermission(ctx.user.role, 'medai.manage')) throw new Error('Forbidden')
   const current = await adminRest<{ value: Record<string, unknown> }[]>(

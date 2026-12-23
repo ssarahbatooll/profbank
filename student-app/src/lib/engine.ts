@@ -17,6 +17,8 @@ export type Test = {
   started: number
   until: number
   done: boolean
+  /** Relational session in pb_test_sessions (optional, server-filled). */
+  sessionId?: string
 }
 export type Progress = {
   tests: Test[]

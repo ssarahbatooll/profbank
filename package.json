@@ -13,6 +13,8 @@
     "db:migrate": "node --env-file=student-app/.env.local db/run-migrations.mjs",
     "db:ping": "node --env-file=student-app/.env.local -e \"import pg from 'pg'; import { resolveDatabaseUrl } from './db/resolve-database-url.mjs'; const c=new pg.Client({connectionString:resolveDatabaseUrl(),ssl:{rejectUnauthorized:false}}); await c.connect(); const r=await c.query('select current_database()'); console.log('ok', r.rows[0]); await c.end();\"",
     "db:validate-csv": "python3 db/scripts/validate_master_csv.py",
+    "db:import-source": "node --env-file=student-app/.env.local db/scripts/run-import-source.mjs",
+    "db:reconcile": "node --env-file=student-app/.env.local db/scripts/import-reconcile.mjs",
     "create-superadmin": "npm run create-superadmin --prefix student-app",
     "build": "npm run vercel-build",
     "vercel-build": "npm install --prefix student-app && npm run build:vercel --prefix student-app"

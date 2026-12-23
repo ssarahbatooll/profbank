@@ -14,10 +14,10 @@
 | Registered demo 35 MCQs | **Placeholder** | `006_seed_demo_pool_35.sql` — replace with approved items |
 | 5 lifetime MedAI credits | **Implemented in code** | Needs live Supabase + OpenAI verification |
 | Admin / superadmin | **Partial** | Routes + RBAC; question editor read-only |
-| Question editor (Sarah) | **Outstanding** | Offline `editorial/`; in-app edit next |
-| Full 5,410 import | **Outstanding** | Scripts ready; not run in cloud |
+| Question editor (Sarah) | **MVP** | `/admin/questions/[id]` edit + `pb_item_revisions` |
+| Full 5,410 import | **Done (source)** | `pb_source_records` 5410; `pb_items` still demo placeholders until publish workflow |
 | AbhiPay | **Manual** | Adapter stub + admin pay |
-| Relational progress | **Schema only** | `003_relational_progress.sql`; engine still JSON |
+| Relational progress | **Partial** | Answers log to `pb_test_answers`; profile JSON still canonical for load |
 | Production deploy | **Outstanding** | Vercel config on `main`; owner deploy |
 
 ## Product configuration (corrected)
