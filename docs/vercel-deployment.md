@@ -1,5 +1,7 @@
 # Vercel deployment
 
+Root `vercel-build` installs `student-app` then runs `npx next build` (fixes `next: command not found`). Prefer **Root Directory = `student-app`** in the dashboard so Vercel uses Next.js output, not a static 404.
+
 ## Black screen `404 NOT_FOUND` (build “succeeded” but site is empty)
 
 If `https://your-app.vercel.app/` shows Vercel’s **black** “This page doesn’t exist” with `NOT_FOUND` (not the Profbank login page), **no Next.js deployment is attached**. The build log can still print Next routes while the deploy step uses the wrong output.
