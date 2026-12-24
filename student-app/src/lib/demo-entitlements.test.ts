@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { resolveEntitlements, uniqueDemoAttempts } from './demo-entitlements'
 
-describe('demo entitlements', () => {
-  it('demo gets 15 questions per module and 3 medai', () => {
+describe('study entitlements', () => {
+  it('gives signed-in users the full bank and MedAI', () => {
     const e = resolveEntitlements({ guest: false, plan: 'demo', expires: null, demoMedaiUsed: 2 })
-    expect(e.questionLimit).toBe(15)
-    expect(e.questionAccess).toBe('demo_pool')
-    expect(e.medaiLiveRemaining).toBe(1)
+    expect(e.questionAccess).toBe('full')
+    expect(e.paid).toBe(true)
+    expect(e.medaiEnabled).toBe(true)
   })
 
   it('counts unique attempts', () => {

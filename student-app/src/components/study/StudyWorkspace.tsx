@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowRight, Check, History, LogOut, RefreshCw, X } from 'lucide-react'
+import { ArrowRight, Check, History, LogOut, RefreshCw, Sparkles, X } from 'lucide-react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useProfbankSessionRefresh } from '@/hooks/useProfbankSessionRefresh'
@@ -17,7 +17,9 @@ import { AccountDevicesPanel } from './AccountDevicesPanel'
 import { ReportQuestionDialog } from './ReportQuestionDialog'
 import { PracticeSetup, TestResults, type PracticeFilters, type Question } from './Practice'
 import { PracticeHub } from './PracticeHub'
+import { TopicPicker, TopicRail } from './TopicPractice'
 import { QuestionWorkspace } from './QuestionWorkspace'
+import { MedAIChat } from './MedAIChat'
 import { mergeQuestions } from '@/lib/review-payload'
 import { nearbyIds, rememberQuestions } from '@/lib/question-cache'
 import type { ModuleState, PublicQuestion } from '@/lib/module-practice'
@@ -32,11 +34,11 @@ import {
   StudySectionTabs,
   StudySkeleton,
 } from './StudyDesign'
-import { Bookmarks, Community, Notebook, StudyList, Subscription, type ForumPost, type Offer } from './StudyTools'
+import { Bookmarks, Community, Notebook, StudyList, type ForumPost, type Offer } from './StudyTools'
 
 type Data = {
   username: string; email?: string; fullName?: string; college?: string; role: string; exam?: string; plan: string; expires?: string | null;
-  rev: number; progress: Progress; bank: Question[]; catalog: CatalogItem[]; demoAttempted?: number;
+  rev: number; progress: Progress; bank: Question[]; catalog: CatalogItem[]; catalogCount?: number; demoAttempted?: number;
   entitlements?: EffectiveEntitlements
   catalogMeta?: { subject: string; publishedCount: number; demoAvailable?: number; locked?: boolean }[]
   medaiMonthlyRemaining?: number
@@ -53,7 +55,7 @@ type Result = Partial<Data> & {
   nextQuestion?: PublicQuestion | null
   questions?: PublicQuestion[]
   attempt?: Answer | null
-  module?: ModuleState & { subject: string }
+  module?: ModuleState & { subject: string; topic?: string }
 }
 const views = [
   'Dashboard',
@@ -66,10 +68,10 @@ const views = [
   'Notebook',
   'Flashcards',
   'Discussion',
-  'Plans',
+  'MedAI',
   'Account',
 ]
-const guestViews = ['Dashboard', 'Create test', 'Performance', 'Previous tests', 'Plans']
+const guestViews = ['Dashboard', 'Create test', 'Performance', 'Previous tests']
 const MedAIDialog = dynamic(() => import('./MedAIDialog').then((mod) => mod.MedAIDialog), { ssr: false })
 
 function readGuest(): Progress {
@@ -94,6 +96,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
   const [review, setReview] = useState<Answer | null>(null)
   const [reviewQuestion, setReviewQuestion] = useState<Question | null>(null)
   const [moduleSubject, setModuleSubject] = useState('')
+  const [moduleTopic, setModuleTopic] = useState('')
   const [moduleView, setModuleView] = useState<(ModuleState & { subject: string }) | null>(null)
   const [moduleQuestion, setModuleQuestion] = useState<PublicQuestion | null>(null)
   const [results, setResults] = useState<{ started: number; celebrate: boolean } | null>(null)
@@ -102,6 +105,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
   const [offers, setOffers] = useState<Offer[] | null>(null)
   const [sectionLoading, setSectionLoading] = useState(false)
   const [medai, setMedai] = useState<Question | null>(null)
+  const [chatQuestion, setChatQuestion] = useState<Question | null>(null)
   const [report, setReport] = useState<string | null>(null)
   const main = useRef<HTMLElement>(null)
   const focusNext = useRef(false)
@@ -111,7 +115,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
   const moduleIndex = useRef(0)
   const answerMutation = useRef<string | null>(null)
 
-  const request = useCallback(async (op: string, fields: Record<string, unknown> = {}, signal?: AbortSignal) => {
+  const request = useCallback(async (op: string, fields: Record<string, unknown> = {}, signal?: AbortSignal, retried = false): Promise<Result> => {
     const current = state.current
     let response: Response
     try {
@@ -140,6 +144,10 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
         throw new Error(payload.error ?? SESSION_REVOKED_MESSAGE)
       }
       if (response.status === 503 || code === 'SERVICE_UNAVAILABLE') {
+        if (!retried) {
+          await new Promise((resolve) => window.setTimeout(resolve, 250))
+          return request(op, fields, signal, true)
+        }
         throw new Error(payload.error || 'Connection interrupted — retrying may help.')
       }
       if (response.status === 401) setNeedsSignIn(true)
@@ -157,7 +165,8 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
         activeTest.until = serverDeadline
       }
       if (payload.module) {
-        progress.modules = { ...(progress.modules ?? {}), [payload.module.subject]: payload.module }
+        const key = payload.module.topic ? `${payload.module.subject}::${payload.module.topic}` : payload.module.subject
+        progress.modules = { ...(progress.modules ?? {}), [key]: payload.module }
       }
       rememberQuestions(questionCache.current, [
         ...(payload.bank ?? []),
@@ -219,9 +228,25 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
   }, [guest])
 
   const handleError = (reason: unknown) => setError(reason instanceof Error ? reason.message : 'Something went wrong. Try again.')
+  const ensureCatalog = useCallback(async () => {
+    if (state.current?.catalog.length) return
+    try {
+      const result = await request('catalog')
+      if (result.catalog?.length && state.current) {
+        const next = { ...state.current, catalog: result.catalog }
+        state.current = next
+        setData(next)
+        catalogReady.current = true
+      }
+    } catch {
+      /* dashboard can render from module summaries */
+    }
+  }, [request])
   const reload = useCallback(async () => {
     setError('')
-    try { await request('load') } catch (reason) { handleError(reason) }
+    try {
+      await request('load')
+    } catch (reason) { handleError(reason) }
   }, [request])
   useEffect(() => { void reload() }, [reload])
   useProfbankSessionRefresh(guest, (message) => {
@@ -296,6 +321,9 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
       if (ids.length) await request('questions', { ids }).catch(() => null)
       return
     }
+    if (next === 'Custom test' || next === 'Revision' || next === 'Performance' || next === 'Create test' || next === 'Module') {
+      void ensureCatalog()
+    }
     if (next !== 'Discussion' && next !== 'Plans') return
     if (guest && next === 'Plans') {
       setOffers([{ tier: 'standard', first: true, price: 1000, link: '' }, { tier: 'medai', first: true, price: 2500, link: '' }])
@@ -339,9 +367,13 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
       /* prefetch is best-effort */
     }
   }
+  function moduleKey(subject: string, topic: string) {
+    return topic ? `${subject}::${topic}` : subject
+  }
   function showCachedQuestion(subject: string, index: number) {
     const current = state.current
-    const moduleState = current?.progress.modules?.[subject] ?? moduleView
+    const key = moduleKey(subject, moduleTopic)
+    const moduleState = current?.progress.modules?.[key] ?? moduleView
     if (!moduleState) return false
     const id = moduleState.ids[index]
     const cached = id ? questionCache.current.get(id) : undefined
@@ -362,25 +394,39 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
       setReview(null)
       setReviewQuestion(null)
     }
-    void request('module_goto', { subject, index }, moduleAbort.current?.signal).catch(() => null)
+    void request('module_goto', { subject, topic: moduleTopic, index }, moduleAbort.current?.signal).catch(() => null)
     void prefetchModule(subject, moduleState.ids, index)
     return true
   }
-  async function openModule(subject: string, restart = false) {
+  async function openModule(subject: string, _restart = false) {
     moduleAbort.current?.abort()
     moduleAbort.current = new AbortController()
     setModuleSubject(subject)
+    setModuleTopic('')
+    setModuleView(null)
+    setModuleQuestion(null)
     go('Module')
-    const opened = await mutate('module_open', { subject, restart })
-    if (opened && state.current?.progress.modules?.[subject]) {
-      const mod = state.current.progress.modules[subject]
+    void ensureCatalog()
+  }
+  async function openTopic(subject: string, topic: string, restart = false) {
+    moduleAbort.current?.abort()
+    moduleAbort.current = new AbortController()
+    setModuleSubject(subject)
+    setModuleTopic(topic)
+    setModuleView(null)
+    setModuleQuestion(null)
+    go('Module')
+    const key = moduleKey(subject, topic)
+    const opened = await mutate('module_open', { subject, topic, restart })
+    if (opened && state.current?.progress.modules?.[key]) {
+      const mod = state.current.progress.modules[key]
       void prefetchModule(subject, mod.ids, mod.index)
     }
   }
   function gotoModule(index: number) {
     if (showCachedQuestion(moduleSubject, index)) return
-    void mutate('module_goto', { subject: moduleSubject, index }).then(() => {
-      const mod = state.current?.progress.modules?.[moduleSubject]
+    void mutate('module_goto', { subject: moduleSubject, topic: moduleTopic, index }).then(() => {
+      const mod = state.current?.progress.modules?.[moduleKey(moduleSubject, moduleTopic)]
       if (mod) void prefetchModule(moduleSubject, mod.ids, mod.index)
     })
   }
@@ -488,17 +534,51 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
       })
   const demoAnswers = guest && completedDemo ? p.tests.flatMap((item) => item.answers.filter((a) => a.pick >= 0)) : []
   const q = question(questionId ?? '')
+  const openQuestion = (view === 'Module' ? (reviewQuestion ?? moduleQuestion) : (reviewQuestion ?? q)) as Question | null
+  async function askMedai(questionIdForChat: string | undefined, text: string, history: { role: 'user' | 'assistant'; content: string }[], mode?: string) {
+    const response = await fetch('/api/medai/chat', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ questionId: questionIdForChat, text, mode, history }),
+    })
+    const reply = await response.json()
+    if (!response.ok || reply.error) throw new Error(reply.error || 'MedAI could not respond.')
+    if (typeof reply.medaiRemaining === 'number' && state.current?.entitlements) {
+      const current = state.current
+      const entitlements = {
+        ...current.entitlements!,
+        medaiLiveRemaining: reply.medaiRemaining,
+        medaiLifetimeUsed: Math.max(0, current.entitlements!.medaiLifetimeLimit - reply.medaiRemaining),
+      }
+      const next = {
+        ...current,
+        entitlements,
+        medaiMonthlyRemaining:
+          ent?.paid && typeof reply.medaiRemaining === 'number'
+            ? reply.medaiRemaining
+            : current.medaiMonthlyRemaining,
+      }
+      state.current = next
+      setData(next)
+    } else {
+      await request('load').catch(() => null)
+    }
+    if (!reply.reply) throw new Error('MedAI returned no explanation. Try asking again.')
+    return String(reply.reply)
+  }
   return <div className="pb-workspace">
     <a className="pb-skip" href="#study-main">Skip to study content</a>
     <header className="pb-app-header"><div className="pb-app-header__inner">
       <ProfbankLogo href={guest ? '/demo' : '/study'} />
       <div className="pb-header-actions">
-        <span className="pb-badge">{guest ? 'Guest preview' : data.plan === 'demo' ? 'Free demo' : data.plan === 'medai' ? 'Profbank + MedAI' : 'Profbank'}</span>
+        <span className="pb-badge">Profbank</span>
+        {!guest && <button className="pb-header-link" onClick={() => { setChatQuestion(openQuestion); go('MedAI') }}><Sparkles size={17} aria-hidden="true" /> MedAI</button>}
         {guest ? <Link className="pb-header-link" href="/">Sign in</Link> : <button className="pb-header-link" onClick={() => void signOut()}><LogOut size={17} aria-hidden="true" /> Sign out</button>}
       </div>
     </div></header>
     <div className="pb-shell">
-      <StudyNav view={view} items={nav} onGo={go} />
+      <StudyNav view={view} items={nav} onGo={(name) => { if (name === 'MedAI') setChatQuestion(openQuestion); go(name) }} />
       <main id="study-main" tabIndex={-1} ref={main} className="pb-main">
         {progressViews.includes(view as (typeof progressViews)[number]) && (
           <StudySectionTabs tabs={progressViews} view={view} onPick={go} />
@@ -509,7 +589,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
         {error && <div className="pb-error-banner" role="alert"><p>{error}</p><div className="pb-actions">
           {needsSignIn ? <Link className="pb-button-ghost" href="/">Sign in</Link> : <button className="pb-button-ghost" onClick={() => view === 'Plans' || view === 'Discussion' ? void loadSection(view) : void reload()}>Refresh</button>}
           <button className="pb-icon-button" aria-label="Dismiss error" onClick={() => setError('')}><X aria-hidden="true" /></button></div></div>}
-        {(view === 'Dashboard' || view === 'Performance') && <StudyOverview name={name} guest={guest} exam={data.exam} catalog={data.catalog} meta={data.catalogMeta} progress={p}
+        {(view === 'Dashboard' || view === 'Performance') && <StudyOverview name={name} guest={guest} exam={data.exam} catalog={data.catalog} catalogCount={data.catalogCount} meta={data.catalogMeta} progress={p}
           mode={view === 'Dashboard' ? 'home' : 'performance'} limit={ent?.paid ? undefined : ent?.questionLimit} onGo={go} onPractice={practice} onModule={(subject) => void openModule(subject)} />}
         {view === 'Create test' && (
           <PracticeHub
@@ -523,7 +603,32 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
             onRevision={(pool, subject) => practice({ pool, subject })}
           />
         )}
-        {view === 'Module' && moduleView && (
+        {view === 'Module' && moduleSubject && !moduleTopic && (
+          <TopicPicker
+            subject={moduleSubject}
+            catalog={data.catalog}
+            progress={p}
+            onTopic={(topic) => void openTopic(moduleSubject, topic)}
+            onBack={() => go('Create test')}
+          />
+        )}
+        {view === 'Module' && moduleTopic && !moduleView && (
+          <p className="pb-helper">Opening {moduleTopic}…</p>
+        )}
+        {view === 'Module' && moduleTopic && moduleView && (
+          <div className="pb-topic-layout">
+            <TopicRail
+              subject={moduleSubject}
+              topic={moduleTopic}
+              catalog={data.catalog}
+              progress={p}
+              onTopic={(topic) => void openTopic(moduleSubject, topic)}
+              onBack={() => {
+                setModuleTopic('')
+                setModuleView(null)
+                setModuleQuestion(null)
+              }}
+            />
           <QuestionWorkspace
             question={moduleQuestion}
             review={reviewQuestion}
@@ -538,16 +643,18 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
               const id = moduleView.ids[moduleView.index]
               setSaveState('saving')
               if (!answerMutation.current) answerMutation.current = crypto.randomUUID()
-              void mutate('module_answer', { subject: moduleSubject, id, pick, mutationId: answerMutation.current }, undefined, (response) => {
+              void mutate('module_answer', { subject: moduleSubject, topic: moduleTopic, id, pick, mutationId: answerMutation.current }, undefined, (response) => {
                 answerMutation.current = null
                 setSaveState('saved')
                 if (response.attempt) setReview({ id: response.attempt.id, pick: response.attempt.pick, ok: response.attempt.ok })
                 if (response.review) setReviewQuestion(response.review as Question)
+                const mod = response.module ?? state.current?.progress.modules?.[moduleKey(moduleSubject, moduleTopic)]
+                if (mod) void prefetchModule(moduleSubject, mod.ids, mod.index)
               })
             }}
             onSkip={() => {
               const id = moduleView.ids[moduleView.index]
-              void mutate('module_skip', { subject: moduleSubject, id }, undefined, (response) => {
+              void mutate('module_skip', { subject: moduleSubject, topic: moduleTopic, id }, undefined, (response) => {
                 if (response.attempt) setReview({ id: response.attempt.id, pick: -1, ok: false })
                 if (response.review) setReviewQuestion(response.review as Question)
               })
@@ -566,6 +673,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
             onMedai={setMedai}
             onRetryReview={() => moduleQuestion && void retryReview(moduleQuestion.id)}
           />
+          </div>
         )}
         {(view === 'Custom test' || view === 'Revision') && (active && test ? (
           <QuestionWorkspace
@@ -604,7 +712,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
             onMedai={setMedai}
             onRetryReview={() => review && void retryReview(review.id)}
           />
-        ) : <PracticeSetup key={filterVersion} filters={filters} catalog={data.catalog} progress={p} timed={!guest && (ent?.timedMode ?? true)} max={ent?.paid ? 200 : ent?.questionLimit ?? 15}
+        ) : !data.catalog.length ? <StudySkeleton /> : <PracticeSetup key={filterVersion} filters={filters} catalog={data.catalog} progress={p} timed={!guest && (ent?.timedMode ?? true)} max={ent?.paid ? 200 : ent?.questionLimit ?? 15}
               busy={busy} onStart={(fields) => void mutate('start', fields, undefined, () => { focusNext.current = true; setReview(null); setReviewQuestion(null); go('Custom test') })} />)}
         {view === 'Results' && resultTest && <TestResults key={resultTest.started} test={resultTest} earned={results.celebrate} hooks={hooks} catalog={data.catalog} question={question}
           onPractice={() => { setResults(null); practice() }} />}
@@ -624,14 +732,21 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
         {view === 'Discussion' && <Community posts={posts} loading={sectionLoading} canPost={!!ent?.paid} staff={data.role !== 'student'} busy={busy}
           onPost={(text, parent) => mutate('post', { text, parent }, 'Discussion posted.', (r) => setPosts(r.posts ?? []))}
           onDelete={(id) => { if (window.confirm('Remove this discussion?')) void mutate('delete', { id }, 'Post removed.', (r) => setPosts(r.posts ?? [])) }} />}
-        {view === 'Plans' && <Subscription guest={guest} offers={offers} plan={data.plan} expires={data.expires} onRetry={() => void loadSection('Plans')} />}
         {view === 'Achievements' && <Achievements progress={p} />}
+        {view === 'MedAI' && (
+          <MedAIChat
+            question={chatQuestion ?? openQuestion}
+            entitled={!guest && !!ent?.medaiEnabled && data.medaiMonthlyRemaining !== 0}
+            remaining={ent?.paid ? data.medaiMonthlyRemaining : ent?.medaiLiveRemaining}
+            onAsk={(text, history) => askMedai((chatQuestion ?? openQuestion)?.id, text, history, 'follow_up')}
+          />
+        )}
         {view === 'Account' && (
           <>
             <PageIntro
               label="Account"
               title="Your account"
-              description="Subscription, billing, devices, and profile."
+              description="Devices and profile."
             />
             <section className="pb-panel pb-flow">
               <h2>{data.fullName || data.username}</h2>
@@ -642,14 +757,6 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
                 <div><dt>College</dt><dd>{data.college || '—'}</dd></div>
                 <div><dt>Expected exam date</dt><dd>{data.exam || '—'}</dd></div>
               </dl>
-              <div className="pb-actions">
-                <button type="button" className="pb-button-primary" onClick={() => go('Plans')}>
-                  Plans & billing
-                </button>
-                <Link href="/account/billing" className="pb-link">
-                  Payment history
-                </Link>
-              </div>
             </section>
             <AccountDevicesPanel />
           </>
@@ -665,7 +772,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
       onSubmit={async (category, comment) => { await request('report', { id: report, category, comment }); setNotice('Report sent to the editors.') }} />}
     {medai && <MedAIDialog key={medai.id} open plan={data.plan} context={`${medai.subject} · ${medai.topic}`} stem={medai.stem} guest={guest}
       remaining={guest ? undefined : ent?.paid ? data.medaiMonthlyRemaining : ent?.medaiLiveRemaining}
-      entitled={!guest && !!ent?.medaiEnabled && (ent.paid ? data.plan === 'medai' && data.medaiMonthlyRemaining !== 0 : ent.medaiLiveRemaining > 0)}
+      entitled={!guest && !!ent?.medaiEnabled && data.medaiMonthlyRemaining !== 0}
       onClose={() => setMedai(null)}
       onAsk={async (text, mode, history) => {
         const response = await fetch('/api/medai/chat', {

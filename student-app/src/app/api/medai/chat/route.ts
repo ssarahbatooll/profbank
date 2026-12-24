@@ -8,7 +8,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 
 const schema = z.object({
-  questionId: z.string().min(1).max(120),
+  questionId: z.string().min(1).max(120).optional(),
   text: z.string().min(1).max(2000),
   mode: z.string().optional(),
   history: z
@@ -78,7 +78,7 @@ export async function POST(req: Request) {
 
     const result = await runMedaiChat({
       user,
-      questionId: body.questionId,
+      questionId: body.questionId ?? null,
       message: body.text,
       mode,
       progress: user.progress,

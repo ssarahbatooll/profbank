@@ -22,16 +22,27 @@ export async function loadCatalogRows(
   if (!paid) return demoPool.map(({ id, subject, topic }) => ({ id, subject, topic }))
   const cached = readStudyCache<{ id: string; subject: string; topic: string }[]>('catalog')
   if (cached) return cached
-  const catalog: { id: string; subject: string; topic: string }[] = []
-  for (let offset = 0; offset < 20000; offset += 1000) {
-    const rows = (await db(
-      `items?active=eq.true&order=id&select=id,subject,topic&limit=1000&offset=${offset}`,
-    )) as { id: string; subject: string; topic: string }[]
-    catalog.push(...rows)
-    if (rows.length < 1000) break
-  }
+  const pages = await Promise.all(
+    PRACTICE_MODULES.map(async (subject) => {
+      const rows: { id: string; subject: string; topic: string }[] = []
+      for (let offset = 0; offset < 20000; offset += 1000) {
+        const page = (await db(
+          `items?active=eq.true&subject=eq.${encodeURIComponent(subject)}&order=id&select=id,subject,topic&limit=1000&offset=${offset}`,
+        )) as { id: string; subject: string; topic: string }[]
+        rows.push(...page)
+        if (page.length < 1000) break
+      }
+      return rows
+    }),
+  )
+  const catalog = pages.flat()
   writeStudyCache('catalog', catalog)
   return catalog
+}
+
+export function moduleProgressKey(subject: string, topic?: string | null) {
+  const clean = String(topic ?? '').trim()
+  return clean ? `${subject}::${clean}` : subject
 }
 
 export async function loadModuleIds(
@@ -40,21 +51,28 @@ export async function loadModuleIds(
   paid: boolean,
   demoPool: BankRow[],
   demoLimit: number,
+  topic?: string | null,
 ): Promise<string[]> {
+  const topicName = String(topic ?? '').trim()
   if (!paid) {
-    return demoPool.filter((q) => q.subject === subject).slice(0, demoLimit).map((q) => q.id)
+    return demoPool
+      .filter((q) => q.subject === subject && (!topicName || q.topic === topicName))
+      .slice(0, demoLimit)
+      .map((q) => q.id)
   }
-  const cached = readStudyCache<string[]>(`module-ids:${subject}`)
+  const cacheKey = `module-ids:${subject}:${topicName || '*'}`
+  const cached = readStudyCache<string[]>(cacheKey)
   if (cached) return cached
   const ids: string[] = []
+  const topicFilter = topicName ? `&topic=eq.${encodeURIComponent(topicName)}` : ''
   for (let offset = 0; offset < 20000; offset += 1000) {
     const rows = (await db(
-      `items?active=eq.true&subject=eq.${encodeURIComponent(subject)}&order=id&select=id&limit=1000&offset=${offset}`,
+      `items?active=eq.true&subject=eq.${encodeURIComponent(subject)}${topicFilter}&order=id&select=id&limit=1000&offset=${offset}`,
     )) as { id: string }[]
     ids.push(...rows.map((q) => q.id))
     if (rows.length < 1000) break
   }
-  writeStudyCache(`module-ids:${subject}`, ids)
+  writeStudyCache(cacheKey, ids)
   return ids
 }
 
@@ -89,19 +107,45 @@ export function reviewForAnswer(
   return revealQuestion(row)
 }
 
+export type StoredModule = ModuleState & { updatedAt?: string | null }
+
+export function mergeModuleWrites(local: ModuleState, remote: ModuleState): ModuleState {
+  const latest = { ...(remote.latest ?? {}) }
+  for (const [id, status] of Object.entries(local.latest ?? {})) {
+    if (!latest[id] || (status.at ?? 0) >= (latest[id].at ?? 0)) latest[id] = status
+  }
+  const seen = new Set(
+    (remote.attempts ?? []).map((attempt) => attempt.mutationId || `${attempt.id}:${attempt.at}`),
+  )
+  const attempts = [...(remote.attempts ?? [])]
+  for (const attempt of local.attempts ?? []) {
+    const key = attempt.mutationId || `${attempt.id}:${attempt.at}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    attempts.push(attempt)
+  }
+  return {
+    ids: local.ids.length ? local.ids : remote.ids,
+    index: local.index,
+    latest,
+    attempts: attempts.slice(-500),
+  }
+}
+
 export async function loadStoredModule(
   db: DbCall,
   studentId: string,
   subject: string,
-): Promise<ModuleState | null> {
+): Promise<StoredModule | null> {
   try {
     const rows = (await db(
-      `module_progress?student_id=eq.${encodeURIComponent(studentId)}&subject=eq.${encodeURIComponent(subject)}&select=question_ids,position,latest,attempts&limit=1`,
+      `module_progress?student_id=eq.${encodeURIComponent(studentId)}&subject=eq.${encodeURIComponent(subject)}&select=question_ids,position,latest,attempts,updated_at&limit=1`,
     )) as {
       question_ids: string[]
       position: number
       latest: ModuleState['latest']
       attempts: ModuleState['attempts']
+      updated_at?: string
     }[]
     const row = rows[0]
     if (!row?.question_ids?.length) return null
@@ -110,10 +154,19 @@ export async function loadStoredModule(
       index: row.position ?? 0,
       latest: row.latest ?? {},
       attempts: row.attempts ?? [],
+      updatedAt: row.updated_at ?? null,
     }
   } catch {
     return null
   }
+}
+
+function moduleHeaders(minimal = false) {
+  const envHeaders = {
+    'Content-Type': 'application/json',
+    Prefer: minimal ? 'return=minimal' : 'return=representation',
+  }
+  return envHeaders
 }
 
 export async function persistModuleProgress(
@@ -121,32 +174,76 @@ export async function persistModuleProgress(
   subject: string,
   state: ModuleState,
   required = false,
+  expectedUpdatedAt?: string | null,
 ) {
   try {
     const { getEnv } = await import('./env')
     const env = getEnv()
-    const response = await fetch(
-      `${env.SUPABASE_URL}/rest/v1/pb_module_progress?on_conflict=student_id,subject`,
-      {
-        method: 'POST',
-        headers: {
-          apikey: env.SUPABASE_SERVICE_ROLE_KEY!,
-          Authorization: 'Bearer ' + env.SUPABASE_SERVICE_ROLE_KEY!,
-          'Content-Type': 'application/json',
-          Prefer: 'resolution=merge-duplicates,return=minimal',
+    const headers = {
+      apikey: env.SUPABASE_SERVICE_ROLE_KEY!,
+      Authorization: 'Bearer ' + env.SUPABASE_SERVICE_ROLE_KEY!,
+      ...moduleHeaders(),
+    }
+    let next = state
+    let stamp = expectedUpdatedAt ?? null
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const payload = {
+        question_ids: next.ids,
+        position: next.index,
+        latest: next.latest,
+        attempts: next.attempts.slice(-500),
+        updated_at: new Date().toISOString(),
+      }
+      if (stamp) {
+        const patched = await fetch(
+          `${env.SUPABASE_URL}/rest/v1/pb_module_progress?student_id=eq.${encodeURIComponent(studentId)}&subject=eq.${encodeURIComponent(subject)}&updated_at=eq.${encodeURIComponent(stamp)}`,
+          { method: 'PATCH', headers, body: JSON.stringify(payload) },
+        )
+        if (patched.ok) {
+          const rows = (await patched.json()) as unknown[]
+          if (rows.length) {
+            state.ids = next.ids
+            state.index = next.index
+            state.latest = next.latest
+            state.attempts = next.attempts
+            return
+          }
+        } else if (required && attempt === 2) {
+          check(false, 'Could not save this answer. Try again.')
+        }
+        const current = (await fetch(
+          `${env.SUPABASE_URL}/rest/v1/pb_module_progress?student_id=eq.${encodeURIComponent(studentId)}&subject=eq.${encodeURIComponent(subject)}&select=question_ids,position,latest,attempts,updated_at&limit=1`,
+          { headers },
+        ).then(async (response) => (response.ok ? ((await response.json()) as {
+          question_ids: string[]
+          position: number
+          latest: ModuleState['latest']
+          attempts: ModuleState['attempts']
+          updated_at?: string
+        }[]) : [])))[0]
+        if (current?.question_ids?.length) {
+          next = mergeModuleWrites(next, {
+            ids: current.question_ids,
+            index: current.position ?? 0,
+            latest: current.latest ?? {},
+            attempts: current.attempts ?? [],
+          })
+          stamp = current.updated_at ?? null
+          continue
+        }
+      }
+      const response = await fetch(
+        `${env.SUPABASE_URL}/rest/v1/pb_module_progress?on_conflict=student_id,subject`,
+        {
+          method: 'POST',
+          headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=minimal' },
+          body: JSON.stringify({ student_id: studentId, subject, ...payload }),
         },
-        body: JSON.stringify({
-          student_id: studentId,
-          subject,
-          question_ids: state.ids,
-          position: state.index,
-          latest: state.latest,
-          attempts: state.attempts.slice(-500),
-          updated_at: new Date().toISOString(),
-        }),
-      },
-    )
-    if (!response.ok && required) check(false, 'Could not save this answer. Try again.')
+      )
+      if (!response.ok && required) check(false, 'Could not save this answer. Try again.')
+      return
+    }
+    if (required) check(false, 'Could not save this answer. Try again.')
   } catch (error) {
     if (required) throw error
     /* table may not exist until migration 015 */
@@ -157,6 +254,8 @@ export async function openModule(input: {
   db: DbCall
   progress: Progress
   subject: string
+  topic?: string | null
+  progressKey?: string
   paid: boolean
   demoPool: BankRow[]
   demoLimit: number
@@ -165,10 +264,22 @@ export async function openModule(input: {
 }): Promise<ModuleState> {
   check(PRACTICE_MODULES.includes(input.subject as (typeof PRACTICE_MODULES)[number]), 'Choose a module.')
   const modules = moduleMap(input.progress)
-  const published = await loadModuleIds(input.db, input.subject, input.paid, input.demoPool, input.demoLimit)
-  check(published.length, 'No published questions are available in this module yet.')
-  const current = modules[input.subject] ?? emptyModule()
-  const keepSession = !input.restart && current.ids.length > 0
+  const progressKey = input.progressKey || moduleProgressKey(input.subject, input.topic)
+  const published = await loadModuleIds(
+    input.db,
+    input.subject,
+    input.paid,
+    input.demoPool,
+    input.demoLimit,
+    input.topic,
+  )
+  check(published.length, input.topic ? 'No published questions are available in this topic yet.' : 'No published questions are available in this module yet.')
+  const current = modules[progressKey] ?? emptyModule()
+  const publishedSet = new Set(published)
+  const keepSession =
+    !input.restart &&
+    current.ids.length > 0 &&
+    current.ids.every((id) => publishedSet.has(id))
   const ids = keepSession ? current.ids : published
   const next: ModuleState = {
     ids,
@@ -180,7 +291,7 @@ export async function openModule(input: {
   if (typeof input.index === 'number') next.index = input.index
   next.index = Math.max(0, Math.min(ids.length - 1, next.index))
   next.index = nextEligibleIndex(ids, next.index, new Set(published), next.latest)
-  modules[input.subject] = next
+  modules[progressKey] = next
   return next
 }
 

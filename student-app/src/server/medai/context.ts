@@ -70,11 +70,11 @@ function letterFromIndex(index: number) {
 }
 
 export function attemptForQuestion(progress: Progress | undefined, questionId: string) {
-  if (!progress?.tests?.length) return undefined
+  if (!progress) return undefined
   let selectedIndex: number | null = null
   let answeredCorrectly: boolean | null = null
   let timedTestActive = false
-  for (const t of progress.tests) {
+  for (const t of progress.tests ?? []) {
     if (t.until && !t.done) timedTestActive = true
     for (const a of t.answers) {
       if (a.id === questionId) {
@@ -82,6 +82,12 @@ export function attemptForQuestion(progress: Progress | undefined, questionId: s
         answeredCorrectly = a.pick >= 0 ? a.ok : null
       }
     }
+  }
+  for (const state of Object.values(progress.modules ?? {})) {
+    const status = state.latest?.[questionId]
+    if (!status) continue
+    selectedIndex = status.pick >= 0 ? status.pick : selectedIndex
+    answeredCorrectly = status.pick >= 0 ? status.ok : answeredCorrectly
   }
   if (selectedIndex === null && !timedTestActive) return undefined
   return {

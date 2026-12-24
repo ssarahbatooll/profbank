@@ -21,7 +21,7 @@ export default async function AdminHealthPage() {
     },
     {
       name: 'OpenAI',
-      status: env.OPENAI_API_KEY ? 'Configured' : 'Missing',
+      status: env.OPENAI_API_KEY || process.env.OPENAI_KEY ? 'Configured' : 'Missing',
     },
     {
       name: 'Environment',

@@ -50,6 +50,6 @@ export function modeInstruction(mode: MedaiTutorMode): string {
     case 'test_understanding':
       return 'Create a tiny comprehension check (2–3 short questions). Label as AI-generated practice, not official bank content.'
     default:
-      return 'Answer the student follow-up while staying tied to this MCQ and prior turns.'
+      return 'Answer the student follow-up directly. If a current MCQ is supplied, stay tied to it and prior turns. If no MCQ is supplied, teach from the related Profbank items and the student question.'
   }
 }

@@ -4,6 +4,7 @@ import { clearSessionCookie, setRefreshCookie, setSessionCookie } from '@/server
 import { startUserSession } from '@/server/study'
 import { passwordGrant } from '@/server/supabase-admin-fetch'
 import { resolveEmailForStudentId } from '@/server/supabase'
+import { isAllowedSignInEmail, SIGNIN_CLOSED_MESSAGE } from '@/server/private-access'
 import { NextResponse } from 'next/server'
 
 export async function POST(req: Request) {
@@ -14,19 +15,23 @@ export async function POST(req: Request) {
     const type = req.headers.get('content-type') ?? ''
     let login = ''
     let password = ''
+    let destination = 'study'
     if (type.includes('application/json')) {
       const json = await req.json()
       login = String(json.email ?? json.studentId ?? '').trim()
       password = String(json.password ?? '')
+      destination = String(json.destination ?? 'study')
     } else {
       const form = await req.formData()
       login = String(form.get('email') ?? form.get('studentId') ?? '').trim()
       password = String(form.get('password') ?? '')
+      destination = String(form.get('destination') ?? 'study')
     }
     if (!login || !password) throw new AppError('Enter your email and password.')
 
     const email = await resolveEmailForStudentId(login)
     if (!email) throw new AppError('No account found for that email.')
+    if (!isAllowedSignInEmail(email)) throw new AppError(SIGNIN_CLOSED_MESSAGE)
 
     const auth = await passwordGrant(email, password)
     if ('error' in auth) {
@@ -38,6 +43,21 @@ export async function POST(req: Request) {
         throw new AppError('Sign in failed. Check your email and password.')
       }
       throw new AppError('Sign in failed. Check your details.')
+    }
+
+    const envForBlock = getEnv()
+    const blockedRes = await fetch(
+      `${envForBlock.SUPABASE_URL}/rest/v1/pb_users?id=eq.${auth.user.id}&select=blocked&limit=1`,
+      {
+        headers: {
+          apikey: envForBlock.SUPABASE_SERVICE_ROLE_KEY!,
+          Authorization: 'Bearer ' + envForBlock.SUPABASE_SERVICE_ROLE_KEY!,
+        },
+      },
+    )
+    if (blockedRes.ok) {
+      const blockedRows = (await blockedRes.json()) as { blocked?: boolean }[]
+      if (blockedRows[0]?.blocked) throw new AppError('Account unavailable')
     }
 
     let sessionId: string
@@ -70,7 +90,9 @@ export async function POST(req: Request) {
       if (rows[0]) {
         role = rows[0].role
         mustChangePassword = !!rows[0].must_change_password
-        if (role === 'admin' || role === 'superadmin') redirectTo = '/admin/dashboard'
+        if (destination === 'admin' && (role === 'admin' || role === 'superadmin')) {
+          redirectTo = '/admin/dashboard'
+        }
       }
     }
     await fetch(`${env.SUPABASE_URL}/rest/v1/pb_users?id=eq.${auth.user.id}`, {

@@ -2,6 +2,7 @@ import { change, check, display, fresh, sample, type Progress } from '@/lib/engi
 import { awardMilestones } from '@/lib/study-insights'
 import { createDeviceSession } from './device-sessions'
 import { getEnv, supabaseConfigured } from './env'
+import { isAllowedSignInEmail, SIGNIN_CLOSED_MESSAGE, SIGNUP_CLOSED_MESSAGE } from './private-access'
 
 type PbUser = {
   id: string
@@ -67,6 +68,16 @@ export type StudyAuth = {
   userId?: string
   token?: string
   deviceSessionId?: string | null
+  user?: PbUser
+}
+
+export async function loadStudyUser(uid: string) {
+  const rows = (await db(
+    'users?id=eq.' +
+      enc(uid) +
+      '&select=id,username,email,full_name,college,exam,role,blocked,plan,expires,rev,progress,session_generation,demo_medai_used,demo_onboarded,profile_complete',
+  )) as PbUser[]
+  return rows[0] ?? null
 }
 
 export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
@@ -75,36 +86,17 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
   const deviceSessionId = auth.deviceSessionId
   const env = getEnv()
 
-  if (!guest) check(supabaseConfigured(), 'Configure Supabase or try the demo.')
+  check(!guest, 'Sign in to continue.')
+  check(supabaseConfigured(), 'Configure Supabase.')
 
-  if (!guest && (b.op === 'login' || b.op === 'register')) {
+  if (b.op === 'login' || b.op === 'register') {
     const email = String(b.email).trim().toLowerCase()
     const password = b.password
     check(typeof password === 'string' && password.length >= 10, 'Use at least 10 characters.')
     if (b.op === 'register') {
-      check(
-        ['DIMC', 'DMC'].includes(String(b.college)) &&
-          /^\d{4}-\d\d-\d\d$/.test(String(b.exam)),
-        'Use a valid college and exam date.',
-      )
-      const { allocateUsernameForEmail } = await import('./allocate-username')
-      const username =
-        typeof b.username === 'string' && /^[a-z0-9_]{3,24}$/.test(b.username)
-          ? b.username
-          : await allocateUsernameForEmail(email)
-      const u = await call('/auth/v1/signup', {
-        email,
-        password,
-        data: {
-          username,
-          full_name: b.full_name ?? '',
-          college: b.college,
-          exam: b.exam,
-        },
-      })
-      check(u.access_token, 'Check your email or sign in.')
-      return { token: u.access_token as string }
+      check(false, SIGNUP_CLOSED_MESSAGE)
     }
+    check(isAllowedSignInEmail(email), SIGNIN_CLOSED_MESSAGE)
     const u = await call('/auth/v1/token?grant_type=password', { email, password })
     return { token: u.access_token as string }
   }
@@ -122,18 +114,15 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     const uid = auth.userId
     check(uid, 'Sign in again')
     where = '?id=eq.' + enc(uid)
-    ;[u] = (await db(
-      'users' +
-        where +
-        '&select=id,username,email,full_name,college,exam,role,blocked,plan,expires,rev,progress,session_generation,demo_medai_used,demo_onboarded,profile_complete',
-    )) as PbUser[]
-    check(u && !(u as PbUser).blocked, 'Account unavailable')
+    u = auth.user ?? (await loadStudyUser(uid)) ?? ({} as PbUser)
+    check(u && (u as PbUser).id && !(u as PbUser).blocked, 'Account unavailable')
+    check(isAllowedSignInEmail((u as PbUser).email), 'Account unavailable')
   }
 
   const user = u as PbUser
-  const paid = !guest && Date.parse(user.expires ?? '') > Date.now()
+  const paid = true
   const staff = !guest && ['admin', 'superadmin'].includes(user.role)
-  const plan = paid ? user.plan : 'demo'
+  const plan = 'medai'
   let p: Progress = user.progress?.tests ? user.progress : fresh()
   if (!p.modules) p.modules = {}
 
@@ -149,7 +138,7 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
         profileComplete: false,
         username: user.username,
         role: user.role,
-        plan: 'demo',
+        plan: 'medai',
         rev: user.rev,
         progress: p,
         bank: [],
@@ -157,29 +146,28 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
       }
     }
     const { loadRelationalTests, mergeRelationalTests } = await import('./progress-relational')
-    const relational = await loadRelationalTests(user.id).catch(() => [])
+    const [relational, stored] = await Promise.all([
+      loadRelationalTests(user.id).catch(() => []),
+      db(
+        `module_progress?student_id=eq.${enc(user.id)}&select=subject,question_ids,position,latest`,
+      ).catch(() => []) as Promise<
+        {
+          subject: string
+          question_ids: string[]
+          position: number
+          latest: Record<string, { pick: number; ok: boolean; skipped: boolean; at: number }>
+        }[]
+      >,
+    ])
     if (relational.length) p = mergeRelationalTests(p, relational)
-    try {
-      const stored = (await db(
-        `module_progress?student_id=eq.${enc(user.id)}&select=subject,question_ids,position,latest,attempts`,
-      )) as {
-        subject: string
-        question_ids: string[]
-        position: number
-        latest: Record<string, { pick: number; ok: boolean; skipped: boolean; at: number }>
-        attempts: { id: string; pick: number; ok: boolean; skipped: boolean; at: number }[]
-      }[]
-      for (const row of stored) {
-        if (!row.question_ids?.length) continue
-        p.modules![row.subject] = {
-          ids: row.question_ids,
-          index: row.position ?? 0,
-          latest: row.latest ?? {},
-          attempts: row.attempts ?? [],
-        }
+    for (const row of stored) {
+      if (!row.question_ids?.length) continue
+      p.modules![row.subject] = {
+        ids: row.question_ids,
+        index: row.position ?? 0,
+        latest: row.latest ?? {},
+        attempts: [],
       }
-    } catch {
-      /* migration 015 may be pending */
     }
   }
 
@@ -196,24 +184,8 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
 
   if (b.op === 'block' || b.op === 'pay') {
     check(staff && /^[a-f0-9-]{36}$/.test(String(b.uid)))
-    if (b.op === 'block') {
-      await db('users?id=eq.' + b.uid + '&role=eq.student', { blocked: !!b.blocked }, 'PATCH')
-    } else {
-      check(
-        user.role === 'superadmin' &&
-          ['standard', 'medai'].includes(String(b.tier)) &&
-          typeof b.txn === 'string' &&
-          b.txn.trim(),
-      )
-      await call('/rest/v1/rpc/pb_pay', {
-        uid: b.uid,
-        operator_id: user.id,
-        txn: b.txn,
-        tier: b.tier,
-        pkr: Number(b.amount),
-        renewal: Number(env[(String(b.tier).toUpperCase() + '_RENEWAL') as keyof typeof env]) || null,
-      })
-    }
+    if (b.op === 'pay') check(false, 'Payments are closed.')
+    await db('users?id=eq.' + b.uid + '&role=eq.student', { blocked: !!b.blocked }, 'PATCH')
     return { ok: true }
   }
 
@@ -239,7 +211,7 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
   }
 
   if (b.op === 'billing') {
-    check(!guest)
+    check(false, 'Payments are closed.')
     const { quoteOrder } = await import('@/server/billing/pricing')
     const { paisaToPkr } = await import('@/server/billing/money')
     const offers = await Promise.all(
@@ -304,10 +276,10 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
   const demoBank = (poolItems.length ? poolItems : sample) as typeof sample
   const moduleRead = ['module_open', 'module_goto', 'module_answer', 'module_skip', 'questions', 'review', 'answer', 'flag', 'note'].includes(String(b.op))
   const catalogRows =
-    moduleRead || b.haveCatalog === true
-      ? []
-      : await loadCatalogRows(db, paid, demoBank as import('./study-bank').BankRow[])
-  const needsFullBank = b.op === 'load'
+    b.op === 'catalog'
+      ? await loadCatalogRows(db, paid, demoBank as import('./study-bank').BankRow[])
+      : []
+  const needsFullBank = false
   let bank: typeof sample = []
   if (needsFullBank) {
     const rows = await loadNeededStudyItems(db, p, paid, demoBank as import('./study-bank').BankRow[])
@@ -324,7 +296,7 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     b.op !== 'admin' &&
     b.op !== 'block' &&
     b.op !== 'pay' &&
-    !['module_open', 'module_goto', 'module_answer', 'module_skip', 'questions', 'review'].includes(String(b.op))
+    !['module_open', 'module_goto', 'module_answer', 'module_skip', 'questions', 'review', 'catalog'].includes(String(b.op))
   ) {
     const rows = await loadBankForMutation(db, b.op, p, b, paid, demoBank as import('./study-bank').BankRow[])
     bank = rows.length ? (rows as typeof sample) : paid ? [] : demoBank
@@ -363,6 +335,11 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     demoAvailable: demoCounts.get(subject) ?? poolItems.filter((q) => q.subject === subject).length,
     locked: !paid,
   }))
+
+  if (b.op === 'catalog') {
+    check(!guest, 'Sign in again')
+    return { rev: user.rev, catalog: catalogRows, catalogMeta }
+  }
 
   if (b.op === 'ai') {
     check(!guest, 'Sign in for MedAI.')
@@ -436,24 +413,30 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
   if (moduleOps.has(b.op)) {
     check(!guest, 'Sign in again')
     const subject = String(b.subject ?? '')
+    const topic = String(b.topic ?? '').trim()
+    const progressKey = topic ? `${subject}::${topic}` : subject
+    let storedStamp: string | null = null
     if (!guest && subject) {
-      const storedPromise = loadStoredModule(db, user.id, subject)
+      const storedPromise = loadStoredModule(db, user.id, progressKey)
       const idsPromise =
         b.op === 'module_answer' || b.op === 'module_skip'
           ? Promise.resolve([] as string[])
-          : loadModuleIds(db, subject, paid, demoBank as import('./study-bank').BankRow[], ent.questionLimit)
+          : loadModuleIds(db, subject, paid, demoBank as import('./study-bank').BankRow[], ent.questionLimit, topic)
       const [stored] = await Promise.all([storedPromise, idsPromise])
-      if (stored) p.modules![subject] = stored
+      if (stored) {
+        const { updatedAt, ...state } = stored
+        storedStamp = updatedAt ?? null
+        p.modules![progressKey] = state
+      }
     } else if (!guest && (b.op === 'questions' || b.op === 'review')) {
       try {
         const stored = (await db(
-          `module_progress?student_id=eq.${enc(user.id)}&select=subject,question_ids,position,latest,attempts`,
+          `module_progress?student_id=eq.${enc(user.id)}&select=subject,question_ids,position,latest`,
         )) as {
           subject: string
           question_ids: string[]
           position: number
           latest: Record<string, { pick: number; ok: boolean; skipped: boolean; at: number }>
-          attempts: { id: string; pick: number; ok: boolean; skipped: boolean; at: number; mutationId?: string }[]
         }[]
         for (const row of stored) {
           if (!row.question_ids?.length) continue
@@ -461,7 +444,7 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
             ids: row.question_ids,
             index: row.position ?? 0,
             latest: row.latest ?? {},
-            attempts: row.attempts ?? [],
+            attempts: [],
           }
         }
       } catch {
@@ -495,7 +478,7 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
         review: b.op === 'review' ? questions[0] ?? null : undefined,
       }
     }
-    const existing = p.modules?.[subject]
+    const existing = p.modules?.[progressKey]
     const state =
       (b.op === 'module_answer' || b.op === 'module_skip') && existing?.ids?.length
         ? existing
@@ -503,6 +486,8 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
             db,
             progress: p,
             subject,
+            topic,
+            progressKey,
             paid,
             demoPool: demoBank as import('./study-bank').BankRow[],
             demoLimit: ent.questionLimit,
@@ -534,7 +519,7 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
         gradedRow = q
         if (!q || q.active === false) {
           const published = new Set(
-            await loadModuleIds(db, subject, paid, demoBank as import('./study-bank').BankRow[], ent.questionLimit),
+            await loadModuleIds(db, subject, paid, demoBank as import('./study-bank').BankRow[], ent.questionLimit, topic),
           )
           state.index = nextEligibleIndex(state.ids, state.index, published, state.latest)
         } else {
@@ -551,9 +536,9 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     }
     if (!guest) {
       if (b.op === 'module_answer' || b.op === 'module_skip') {
-        await persistModuleProgress(user.id, subject, state, true)
+        await persistModuleProgress(user.id, progressKey, state, true, storedStamp)
       } else {
-        void persistModuleProgress(user.id, subject, state)
+        void persistModuleProgress(user.id, progressKey, state, false, storedStamp)
       }
     }
     const currentId = state.ids[state.index]
@@ -597,7 +582,7 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     }
     return {
       rev: user.rev,
-      module: { subject, ...state },
+      module: { subject, topic, ...state },
       question: current ? (review && current.id === review.id ? { ...current, ...review } : current) : null,
       questions,
       review,
@@ -715,11 +700,11 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     profileComplete: user.profile_complete !== false,
     medaiMonthlyRemaining,
     demoAttempted: uniqueDemoAttempts(p).size,
+    catalogCount: catalogMeta.reduce((sum, row) => sum + (paid ? row.publishedCount : row.demoAvailable ?? 0), 0),
   }
   if (needsFullBank || b.op === 'start' || b.op === 'answer' || b.op === 'finish' || b.op === 'flag' || b.op === 'note') {
     const slice = shown.filter((q) => poolSet.has(q.id) || p.flags.includes(q.id) || p.notes[q.id])
     out.bank = b.op === 'start' ? slice.filter((q) => q.id === p.tests[0]?.ids[0]) : slice
-    if (needsFullBank && b.haveCatalog !== true) out.catalog = catalogRows
   }
   if (b.op === 'flag' || b.op === 'note') {
     out.progress = p

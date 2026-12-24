@@ -68,8 +68,11 @@ export function moduleStats(
   subject: string,
   catalog: { id: string; subject: string }[],
   p: Progress,
+  publishedCount?: number,
 ) {
-  const ids = catalog.filter((q) => q.subject === subject).map((q) => q.id)
+  const ids = catalog.length
+    ? catalog.filter((q) => q.subject === subject).map((q) => q.id)
+    : Object.keys(p.modules?.[subject]?.latest ?? {})
   const latest = latestByQuestion(p)
   let attempted = 0
   let correct = 0
@@ -83,7 +86,7 @@ export function moduleStats(
       if (status.ok) correct++
     }
   }
-  const total = ids.length
+  const total = publishedCount ?? (catalog.length ? ids.length : Math.max(ids.length, attempted))
   return {
     published: total,
     attempted,
@@ -91,7 +94,11 @@ export function moduleStats(
     accuracy: answered ? Math.round((100 * correct) / answered) : null,
     completion: total ? Math.round((100 * attempted) / total) : 0,
     resumeIndex: p.modules?.[subject]?.index ?? 0,
-    started: Boolean(p.modules?.[subject]?.ids.length),
+    started: Object.entries(p.modules ?? {}).some(
+      ([key, state]) =>
+        (key === subject || key.startsWith(`${subject}::`)) &&
+        Boolean(state.ids.length || Object.keys(state.latest ?? {}).length),
+    ),
   }
 }
 

@@ -1,9 +1,8 @@
 'use client'
 
-import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton'
 import { useState } from 'react'
 
-export function LoginForm() {
+export function LoginForm({ destination = 'study' }: { destination?: 'study' | 'admin' }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -17,7 +16,11 @@ export function LoginForm() {
       const r = await fetch('/api/auth/sign-in', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ email: fd.get('email'), password: fd.get('password') }),
+        body: JSON.stringify({
+          email: fd.get('email'),
+          password: fd.get('password'),
+          destination,
+        }),
       })
       const d = await r.json()
       if (!r.ok || !d.token) { setError(d.error || 'Could not sign in. Try again.'); return }
@@ -56,10 +59,6 @@ export function LoginForm() {
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
-      <p className="pb-helper" style={{ textAlign: 'center', margin: '12px 0' }}>
-        or
-      </p>
-      <GoogleSignInButton />
       {error && (
         <p className="pb-alert" role="alert">
           {error}

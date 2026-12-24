@@ -4,7 +4,7 @@ import {
   Activity, ArrowRight, Baby, BookOpen, Bookmark, CalendarClock, CalendarDays, ChartNoAxesCombined,
   ChevronRight, ClipboardList, Clock, Cross, CreditCard, Ellipsis, Flame, HeartHandshake, History,
   Layers, LayoutDashboard, LockKeyhole, MessagesSquare, NotebookPen, RotateCcw, Scissors,
-  ShieldCheck, Stethoscope, Target, Trophy, UserRound, Venus, X,
+  ShieldCheck, Sparkles, Stethoscope, Target, Trophy, UserRound, Venus, X,
   type LucideIcon,
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
@@ -26,6 +26,7 @@ export const icons: Record<string, LucideIcon> = {
   Discussion: MessagesSquare,
   Plans: CreditCard,
   Account: UserRound,
+  MedAI: Sparkles,
   Admin: ShieldCheck,
   Achievements: Trophy,
 }
@@ -196,20 +197,24 @@ export function ActivityCalendar({ insights, length = 28 }: { insights: ReturnTy
   )
 }
 
-export function StudyOverview({ name, guest, exam, catalog, meta, progress, mode, limit, onGo, onPractice, onModule }: {
+export function StudyOverview({ name, guest, exam, catalog, catalogCount, meta, progress, mode, limit, onGo, onPractice, onModule }: {
   name?: string; guest: boolean; exam?: string; catalog: CatalogItem[];
-  meta?: { subject: string; publishedCount: number }[]; progress: Progress;
+  meta?: { subject: string; publishedCount: number; demoAvailable?: number }[]; progress: Progress;
+  catalogCount?: number;
   mode: 'home' | 'performance'; limit?: number;
   onGo: (view: string) => void; onPractice: (filters?: { subject?: string; pool?: string }) => void;
   onModule?: (subject: string) => void;
 }) {
   const s = studyInsights(progress, catalog)
+  const bankSize = catalog.length || catalogCount || (meta ?? []).reduce((sum, row) => sum + (row.publishedCount || 0), 0)
   const test = progress.tests[0]
   const active = test && !test.done
   const target = examDays(exam)
-  const availableIds = new Set(catalog.map((q) => q.id))
-  const incorrect = [...s.latest].filter(([id, ok]) => !ok && availableIds.has(id)).length
-  const availableBookmarks = catalog.filter((q) => progress.flags.includes(q.id)).length
+  const availableIds = catalog.length ? new Set(catalog.map((q) => q.id)) : null
+  const incorrect = [...s.latest].filter(([id, ok]) => !ok && (!availableIds || availableIds.has(id))).length
+  const availableBookmarks = catalog.length
+    ? catalog.filter((q) => progress.flags.includes(q.id)).length
+    : progress.flags.length
   const due = progress.tasks.filter((item) => !item.done && item.detail <= s.today).length
   const unlearned = progress.cards.filter((card) => !card.done).length
   const subjects = [...new Set([...(meta ?? []).map((q) => q.subject), ...catalog.map((q) => q.subject)])]
@@ -243,7 +248,7 @@ export function StudyOverview({ name, guest, exam, catalog, meta, progress, mode
       {!s.answered ? <EmptyState icon={Target} title="Your progress starts here" description="Answer a few questions to see your accuracy, coverage, and study patterns."><button className="pb-button-primary" onClick={() => onPractice()}>Start practicing</button></EmptyState> :
         <div className="pb-two-col">
           <section className="pb-panel pb-ring-card"><ScoreRing value={s.accuracy} label="Answer accuracy" /><div><h2>Answer accuracy</h2><p>{s.correct} correct · {Math.max(0, s.answered - s.correct)} incorrect</p><p className="pb-helper">All submitted answers, including repeats.</p></div></section>
-          <section className="pb-panel pb-ring-card"><ScoreRing value={s.coverage} label="Bank coverage" /><div><h2>Bank coverage</h2><p>{s.covered} of {catalog.length} available questions</p><p className="pb-helper">Unique questions only.</p></div></section>
+          <section className="pb-panel pb-ring-card"><ScoreRing value={bankSize ? Math.round((100 * s.covered) / bankSize) : s.coverage} label="Bank coverage" /><div><h2>Bank coverage</h2><p>{s.covered} of {bankSize} available questions</p><p className="pb-helper">Unique questions only.</p></div></section>
         </div>}
       <ActivityCalendar insights={s} />
       <div className="pb-two-col">
@@ -279,23 +284,29 @@ export function StudyOverview({ name, guest, exam, catalog, meta, progress, mode
       <div className="pb-section-title"><h2>Study snapshot</h2><button className="pb-link" onClick={() => onGo('Performance')}>View progress <ChevronRight aria-hidden="true" /></button></div>
       <dl className="pb-stats">
         {([[BookOpen, s.unique.size.toLocaleString(), 'Questions answered'], [Target, s.accuracy === null ? '—' : `${s.accuracy}%`, 'Accuracy'],
-          [Activity, s.coverage === null ? '—' : `${s.coverage}%`, 'Available bank covered'], [Flame, `${s.current}d`, 'Current streak'],
+          [Activity, bankSize ? `${Math.round((100 * s.unique.size) / bankSize)}%` : s.coverage === null ? '—' : `${s.coverage}%`, 'Available bank covered'], [Flame, `${s.current}d`, 'Current streak'],
           [ClipboardList, s.completed, 'Tests completed'], [Clock, studyTime(s.seconds), 'Est. answering time']] as const).map(([Icon, value, label]) =>
           <div key={label}><dt><Icon aria-hidden="true" />{label}</dt><dd>{value}</dd></div>)}
       </dl>
     </section>
     <section className="pb-recommend"><span className="pb-icon-tile"><RotateCcw aria-hidden="true" /></span><div><p className="pb-eyebrow">Recommended for you</p><h2>{next[0]}</h2><p>{next[1]}</p></div><button className="pb-button-ghost" onClick={next[2]} aria-label={next[0]}>Open <ArrowRight aria-hidden="true" /></button></section>
-    <div className="pb-section-title pb-subject-heading"><h2>Question banks</h2><span className="pb-helper">{limit == null ? `${catalog.length.toLocaleString()} available` : `${limit} free demo questions per module`}</span></div>
+    <div className="pb-section-title pb-subject-heading"><h2>Question banks</h2><span className="pb-helper">{limit == null ? `${bankSize.toLocaleString()} available` : `${limit} free demo questions per module`}</span></div>
     <div className="pb-subject-grid">
       {subjects.map((name) => {
         const rows = catalog.filter((q) => q.subject === name)
-        const done = rows.filter((q) => s.unique.has(q.id)).length
+        const published = meta?.find((row) => row.subject === name)?.publishedCount ?? rows.length
+        const done = rows.length
+          ? rows.filter((q) => s.unique.has(q.id)).length
+          : Object.entries(progress.modules ?? {})
+              .filter(([key]) => key === name || key.startsWith(`${name}::`))
+              .reduce((sum, [, state]) => sum + Object.keys(state.latest ?? {}).length, 0)
+        const total = rows.length || published
         const [Icon, bg, color] = subjectStyle[name] ?? [BookOpen, '#e3f1e9', '#016e5e']
-        const locked = !rows.length
+        const locked = !total
         return <button key={name} className="pb-subject-card" onClick={() => locked ? onGo('Plans') : onModule ? onModule(name) : onPractice({ subject: name })}>
           <span className="pb-subject-card__icon" style={{ background: bg, color }}><Icon aria-hidden="true" /></span>
-          <span className="pb-subject-card__body"><strong>{name}</strong><span className="pb-subject-card__meta">{locked ? 'Not included in this preview' : `${done} of ${rows.length} practiced`}</span>
-          {!locked && <progress aria-label={`${name} coverage`} value={done} max={rows.length} />}</span>
+          <span className="pb-subject-card__body"><strong>{name}</strong><span className="pb-subject-card__meta">{locked ? 'Not included in this preview' : `${done} of ${total} practiced`}</span>
+          {!locked && <progress aria-label={`${name} coverage`} value={done} max={total} />}</span>
           {locked ? <LockKeyhole size={15} aria-hidden="true" /> : <ChevronRight size={17} aria-hidden="true" />}
         </button>
       })}

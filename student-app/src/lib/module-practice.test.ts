@@ -31,4 +31,19 @@ describe('module practice stats', () => {
     expect(latestByQuestion(p).get('a')?.ok).toBe(true)
     expect(filterPool(['a', 'b', 'c'], 'Incorrect', p)).toEqual(['b'])
   })
+
+  it('treats topic sessions as a started module', () => {
+    const p = fresh()
+    p.modules = {
+      'Paediatrics::Nutrition': {
+        ids: ['n1'],
+        index: 0,
+        latest: { n1: { pick: 0, ok: true, skipped: false, at: 1 } },
+        attempts: [],
+      },
+    }
+    const stats = moduleStats('Paediatrics', [{ id: 'n1', subject: 'Paediatrics' }], p)
+    expect(stats.started).toBe(true)
+    expect(stats.attempted).toBe(1)
+  })
 })

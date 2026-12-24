@@ -43,7 +43,7 @@ export default async function VerifyAccountPage({ searchParams }: Props) {
               Back to sign in
             </Link>
             <Link href="/register" className="pb-button-ghost">
-              Create account
+              Registration is closed
             </Link>
           </div>
         </div>

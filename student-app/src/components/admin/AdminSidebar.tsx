@@ -30,18 +30,8 @@ const SECTIONS: { title: string; items: NavItem[] }[] = [
       { href: '/admin/questions/review', label: 'Question Review', permission: 'academics.questions' },
       { href: '/admin/reports', label: 'Reported Questions', permission: 'academics.questions' },
       { href: '/admin/questions/import', label: 'Import Questions', permission: 'academics.import' },
-      { href: '/admin/demo', label: 'Demo experience', permission: 'academics.questions' },
       { href: '/admin/subjects', label: 'Subjects', permission: 'academics.questions' },
       { href: '/admin/topics', label: 'Topics', permission: 'academics.questions' },
-    ],
-  },
-  {
-    title: 'Business',
-    items: [
-      { href: '/admin/subscriptions', label: 'Subscriptions', permission: 'business.subscriptions' },
-      { href: '/admin/billing', label: 'Billing overview', permission: 'business.payments' },
-      { href: '/admin/payments', label: 'Payments', permission: 'business.payments' },
-      { href: '/admin/pricing', label: 'Pricing', permission: 'business.pricing' },
     ],
   },
   {

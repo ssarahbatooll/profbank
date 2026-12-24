@@ -5,3 +5,9 @@ private/**
 !**/.env.example
 db/approved.csv
 **/node_modules/**
+**/.next/**
+**/.next-e2e/**
+Profbank-Published-MCQs-Audit.csv
+Profbank-Unpublished-MCQs.csv
+Profbank-MCQ-Export-Reconciliation.json
+Profbank-MCQ-Export-Reconciliation.txt

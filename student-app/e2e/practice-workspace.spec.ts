@@ -17,7 +17,9 @@ test.describe('student question workspace', () => {
     const medicine = page.locator('.pb-module-card').filter({
       has: page.getByRole('heading', { name: 'Medicine I', exact: true }),
     })
-    await medicine.getByRole('button', { name: /Continue|Start/ }).click()
+    await medicine.getByRole('button', { name: /Continue|Choose topic|Start/ }).click()
+    await expect(page.getByRole('heading', { name: 'Choose a topic' })).toBeVisible({ timeout: 20_000 })
+    await page.locator('.pb-topic-card').first().click()
     await expect(page.getByRole('heading', { name: /Question \d+ of \d+/ })).toBeVisible({ timeout: 20_000 })
     if (await page.locator('input[type=radio]').count()) {
       await page.locator('input[type=radio]').first().check()

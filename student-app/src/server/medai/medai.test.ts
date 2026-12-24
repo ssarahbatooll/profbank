@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { attemptForQuestion, buildMedaiInputPayload } from './context'
+import { medaiSearchTerms } from './retrieve'
 import { resolveMedaiAccess } from './entitlements'
 import { fresh } from '@/lib/engine'
 
@@ -12,7 +13,7 @@ describe('medai entitlements', () => {
     max_output_tokens: 1200,
   }
 
-  it('demo allows 3 lifetime requests', () => {
+  it('gives signed-in users MedAI without a commercial plan', () => {
     const a = resolveMedaiAccess({
       plan: 'demo',
       expires: null,
@@ -20,25 +21,14 @@ describe('medai entitlements', () => {
       settings,
     })
     expect(a.allowed).toBe(true)
-    expect(a.tier).toBe('demo')
-    const blocked = resolveMedaiAccess({
-      plan: 'demo',
+    expect(a.tier).toBe('medai_paid')
+    const later = resolveMedaiAccess({
+      plan: 'standard',
       expires: null,
       demoMedaiUsed: 3,
       settings,
     })
-    expect(blocked.allowed).toBe(false)
-  })
-
-  it('standard paid has no medai', () => {
-    const future = new Date(Date.now() + 86400000).toISOString()
-    const a = resolveMedaiAccess({
-      plan: 'standard',
-      expires: future,
-      demoMedaiUsed: 0,
-      settings,
-    })
-    expect(a.allowed).toBe(false)
+    expect(later.allowed).toBe(true)
   })
 })
 
@@ -80,5 +70,29 @@ describe('medai context', () => {
     )
     expect(payload.question.id).toBe('q1')
     expect(payload.student_message).toBe('Explain')
+  })
+
+  it('reads a module attempt when explaining a question', () => {
+    const p = fresh()
+    p.modules = {
+      'Paediatrics::Nutrition': {
+        ids: ['q1'],
+        index: 0,
+        latest: { q1: { pick: 3, ok: true, skipped: false, at: 1 } },
+        attempts: [],
+      },
+    }
+    expect(attemptForQuestion(p, 'q1')?.selectedIndex).toBe(3)
+  })
+})
+
+describe('medai retrieval terms', () => {
+  it('keeps clinical keywords from a student question', () => {
+    expect(medaiSearchTerms('Explain breastfeeding initiation within 1 hour')).toEqual([
+      'breastfeeding',
+      'initiation',
+      'within',
+      'hour',
+    ])
   })
 })

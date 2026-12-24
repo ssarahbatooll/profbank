@@ -3,6 +3,7 @@
   "framework": "nextjs",
   "buildCommand": "npm run build:vercel",
   "installCommand": "npm install",
+  "regions": ["dub1"],
   "headers": [
     {
       "source": "/(.*)",

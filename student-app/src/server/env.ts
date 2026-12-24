@@ -16,7 +16,10 @@ const schema = z.object({
 export type ServerEnv = z.infer<typeof schema>
 
 export function getEnv(): ServerEnv {
-  return schema.parse(process.env)
+  return schema.parse({
+    ...process.env,
+    OPENAI_API_KEY: process.env.OPENAI_API_KEY || process.env.OPENAI_KEY,
+  })
 }
 
 export function supabaseConfigured(env = getEnv()) {

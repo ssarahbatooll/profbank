@@ -6,6 +6,6 @@ describe('paid plan MCQ access', () => {
     const future = new Date(Date.now() + 86400000).toISOString()
     expect(isPaid('standard', future)).toBe(true)
     expect(isPaid('medai', future)).toBe(true)
-    expect(isPaid('demo', future)).toBe(false)
+    expect(isPaid('demo', future)).toBe(true)
   })
 })

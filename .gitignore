@@ -12,3 +12,4 @@ student-app/.next/
 .vercel/
 docs/reference-screenshots/
 student-app/.env.local
+.vercel

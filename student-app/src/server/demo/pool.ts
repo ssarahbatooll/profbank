@@ -1,6 +1,8 @@
 import { sample } from '@/lib/engine'
+import { PRACTICE_MODULES } from '@/lib/module-practice'
 import { getSetting } from '../admin/queries'
 import { adminRest } from '../admin/rest'
+import { getEnv } from '../env'
 import { readStudyCache, writeStudyCache } from '../study-cache'
 import type { DemoConfig } from '@/lib/demo-entitlements'
 
@@ -61,22 +63,51 @@ function fallbackPool(): PoolItem[] {
   return sample.map((q) => ({ ...q, demo: true }))
 }
 
+async function countActiveSubject(subject: string) {
+  const env = getEnv()
+  const key = env.SUPABASE_SERVICE_ROLE_KEY!
+  const response = await fetch(
+    `${env.SUPABASE_URL}/rest/v1/pb_items?active=eq.true&subject=eq.${encodeURIComponent(subject)}&select=id`,
+    {
+      method: 'HEAD',
+      headers: {
+        apikey: key,
+        Authorization: 'Bearer ' + key,
+        Prefer: 'count=exact',
+        Range: '0-0',
+      },
+    },
+  )
+  if (!response.ok) throw new Error('Could not count published questions.')
+  const range = response.headers.get('content-range') ?? ''
+  const total = Number(range.split('/')[1])
+  return Number.isFinite(total) ? total : 0
+}
+
 export async function publishedCountsBySubject(): Promise<Map<string, number>> {
   const cached = readStudyCache<[string, number][]>('published-counts')
   if (cached) return new Map(cached)
   const map = new Map<string, number>()
   try {
-    for (let offset = 0; offset < 20000; offset += 1000) {
-      const rows = await adminRest<{ subject: string }[]>(
-        `pb_items?active=eq.true&select=subject&order=id&limit=1000&offset=${offset}`,
-      )
-      if (!rows.length) break
-      for (const r of rows) map.set(r.subject, (map.get(r.subject) ?? 0) + 1)
-      if (rows.length < 1000) break
-    }
+    const counts = await Promise.all(
+      PRACTICE_MODULES.map(async (subject) => [subject, await countActiveSubject(subject)] as const),
+    )
+    for (const [subject, count] of counts) map.set(subject, count)
     writeStudyCache('published-counts', [...map.entries()])
   } catch {
-    /* empty */
+    try {
+      for (let offset = 0; offset < 20000; offset += 1000) {
+        const rows = await adminRest<{ subject: string }[]>(
+          `pb_items?active=eq.true&select=subject&order=id&limit=1000&offset=${offset}`,
+        )
+        if (!rows.length) break
+        for (const r of rows) map.set(r.subject, (map.get(r.subject) ?? 0) + 1)
+        if (rows.length < 1000) break
+      }
+      writeStudyCache('published-counts', [...map.entries()])
+    } catch {
+      /* empty */
+    }
   }
   return map
 }

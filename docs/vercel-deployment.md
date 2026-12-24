@@ -16,6 +16,7 @@ If `https://your-app.vercel.app/` shows Vercel’s **black** “This page doesn�
 | **Build Command** | Override **off**, or `npm run build:vercel` |
 | **Install Command** | `npm install` |
 | **Node.js** | **22.x** |
+| **Function region** | **`dub1` (Dublin)** — matches the Supabase Free project in `eu-west-1`. Hobby allows one function region. |
 
 Then **Deployments → … → Redeploy** (use **Clear build cache** once).
 

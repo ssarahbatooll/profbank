@@ -1,5 +1,6 @@
 import { getEnv, supabaseConfigured } from '@/server/env'
 import { resolveEmailForStudentId } from '@/server/supabase'
+import { isAllowedSignInEmail } from '@/server/private-access'
 import { NextResponse } from 'next/server'
 
 export async function POST(req: Request) {
@@ -8,7 +9,7 @@ export async function POST(req: Request) {
   }
   const body = (await req.json()) as { email?: string; studentId?: string }
   const email = await resolveEmailForStudentId(String(body.email ?? body.studentId ?? ''))
-  if (!email) {
+  if (!email || !isAllowedSignInEmail(email)) {
     return NextResponse.json({ ok: true })
   }
   const env = getEnv()

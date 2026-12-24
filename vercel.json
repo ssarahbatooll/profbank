@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "installCommand": "npm install --prefix student-app",
-  "buildCommand": "npm run build:vercel --prefix student-app"
+  "buildCommand": "npm run build:vercel --prefix student-app",
+  "regions": ["dub1"]
 }

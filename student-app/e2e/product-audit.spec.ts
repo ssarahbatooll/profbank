@@ -85,7 +85,7 @@ async function fixture(page: Page, options: { remaining?: number; expired?: bool
       const revealed = latest ? { ...q } : (({ answer, why, ref, ...rest }) => rest)(q)
       return route.fulfill({
         json: {
-          username: 'student', role: 'student', plan: 'demo', progress, rev,
+          username: 'student', role: 'student', plan: 'medai', progress, rev,
           entitlements: resolveEntitlements({ guest: false, plan: 'demo', expires: null, demoMedaiUsed: 5 - remaining }),
           module: { subject, ...current },
           question: revealed,
@@ -102,7 +102,7 @@ async function fixture(page: Page, options: { remaining?: number; expired?: bool
     const entitlements = resolveEntitlements({ guest: false, plan: 'demo', expires: null, demoMedaiUsed: 5 - remaining })
     return route.fulfill({ json: {
       username: 'student', fullName: 'Sarah-Alexandra-Catherine-Wellington-Batool', college: 'DIMC', exam: '2030-07-14',
-      role: 'student', plan: 'demo', expires: options.expired ? '2021-12-01T04:00:00Z' : null,
+      role: 'student', plan: 'medai', expires: options.expired ? '2021-12-01T04:00:00Z' : null,
       progress, rev, entitlements, demoOnboarded: onboarded,
       bank: display(progress, bank), catalog: bank.map(({ id, subject, topic }) => ({ id, subject, topic })),
       demoAttempted: new Set(progress.tests.flatMap((t) => t.answers.filter((a) => a.pick >= 0).map((a) => a.id))).size,
@@ -125,7 +125,7 @@ async function nav(page: Page, name: string) {
     Bookmarks: ['Bookmarks', 'Saved'],
   }
   const names = aliases[name] ?? [name]
-  if (name === 'Plans') {
+  if (name === 'Account') {
     const more = page.getByRole('button', { name: 'More', exact: true })
     if (await more.isVisible()) await more.click()
   }
@@ -148,18 +148,10 @@ async function assertNoOverflow(page: Page) {
 
 for (const width of [1440, 390]) test(`registration through revision at ${width}px`, async ({ page }, info) => {
   await page.setViewportSize({ width, height: 900 })
-  const f = await fixture(page, { authenticated: false })
   await page.goto('/register')
-  await page.getByLabel('Full name').fill('Sarah Alexandra')
-  await page.getByLabel('Email').fill('student@example.test')
-  await page.getByLabel('Password', { exact: true }).fill('example-password')
-  await page.getByLabel('Confirm password').fill('example-password')
-  await page.getByLabel('College').selectOption('DMC')
-  await page.getByLabel('Expected exam date').fill('2030-07-14')
-  await page.getByRole('button', { name: 'Create my account' }).click()
-  await expect(page.getByRole('heading', { name: /welcome to profbank, sarah/i })).toBeVisible()
-  await page.screenshot({ path: info.outputPath('welcome.png') })
-  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Registration is closed' })).toBeVisible()
+  const f = await fixture(page)
+  await page.goto('/study')
   await expect(page.getByRole('heading', { name: /good (morning|afternoon|evening)/i })).toBeVisible()
   await assertNoOverflow(page)
   await page.screenshot({ path: info.outputPath('home.png'), fullPage: true })
@@ -193,7 +185,6 @@ for (const width of [1440, 390]) test(`registration through revision at ${width}
   const panel = page.getByRole('dialog', { name: 'MedAI' })
   await panel.getByRole('button', { name: 'What clue did I miss?' }).click()
   await panel.getByRole('button', { name: 'Ask MedAI', exact: true }).click()
-  await expect(panel.getByText('4 free requests remaining')).toBeVisible()
   await expect(panel.getByRole('heading', { name: 'Takeaway' })).toBeVisible()
   await expect(panel.getByRole('table')).toBeVisible()
   await page.screenshot({ path: info.outputPath('medai.png') })
@@ -225,10 +216,9 @@ for (const width of [1440, 390]) test(`registration through revision at ${width}
   await expect(page.getByLabel('Answer accuracy: 50%')).toBeVisible()
   await expect(page.getByText(/1 day current streak/)).toBeVisible()
   await page.screenshot({ path: info.outputPath('performance.png'), fullPage: true })
-  await nav(page, 'Plans')
-  await page.getByRole('link', { name: 'Subscribe' }).first().click()
-  await expect(page).toHaveURL(/\/checkout/)
-  await expect(page.getByRole('heading', { name: 'Review order' })).toBeVisible({ timeout: 20_000 })
+  await nav(page, 'Account')
+  await expect(page.getByRole('heading', { name: 'Your account' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Plans & billing' })).toHaveCount(0)
 })
 
 test('width matrix: real browser layout and controls', async ({ page }, info) => {
@@ -246,8 +236,8 @@ test('width matrix: real browser layout and controls', async ({ page }, info) =>
     await assertNoOverflow(page)
   }
   await page.setViewportSize({ width: 430, height: 340 })
-  await nav(page, 'Plans')
-  await expect(page.getByText(/previous access ended/i)).toBeVisible()
+  await nav(page, 'Account')
+  await expect(page.getByRole('heading', { name: 'Your account' })).toBeVisible()
   await assertNoOverflow(page)
   await page.screenshot({ path: info.outputPath('landscape.png'), fullPage: true })
   await page.setViewportSize({ width: 320, height: 720 })
@@ -279,7 +269,7 @@ test('timed finish, substantive results, reduced motion and once-only celebratio
   await expect(page.locator('.pb-confetti')).toBeHidden()
   await page.screenshot({ path: info.outputPath('results-reduced-motion.png') })
   await page.getByRole('button', { name: 'Need MedAI help?' }).first().click()
-  await expect(page.getByText(/used your free requests/i)).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'MedAI' })).toBeVisible()
   await page.keyboard.press('Escape')
   await nav(page, 'Achievements')
   await expect(page.getByText('1 outstanding round')).toBeVisible()
@@ -303,8 +293,8 @@ test('initial load recovers without discarding session', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Study snapshot' })).toBeVisible()
 })
 
-test('guest completes three questions, reloads local progress, and reaches registration', async () => {
-  test.skip(true, 'Guest demo removed — free tier is signed-in only (15 per module).')
+test('guest completes three questions, reloads local progress, and reaches registration', async ({ page }, info) => {
+  test.skip(true, 'Guest demo and public registration are closed.')
   await page.setViewportSize({ width: 360, height: 800 })
   await page.goto('/demo')
   await expect(page.getByText('3 demo questions remaining')).toBeVisible()

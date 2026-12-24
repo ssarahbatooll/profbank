@@ -24,7 +24,7 @@ const DEFAULTS: Required<
   global_budget_usd_micro: 5_000_000,
   per_user_monthly_requests: 300,
   per_user_daily_requests: 50,
-  max_output_tokens: 1200,
+  max_output_tokens: 1800,
   demo_lifetime_requests: 3,
 }
 
@@ -37,5 +37,5 @@ export function medaiEnabledInEnv(): boolean {
   const env = getEnv()
   const flag = process.env.MEDAI_ENABLED
   if (flag === 'false' || flag === '0') return false
-  return Boolean(env.OPENAI_API_KEY)
+  return Boolean(env.OPENAI_API_KEY || process.env.OPENAI_KEY)
 }

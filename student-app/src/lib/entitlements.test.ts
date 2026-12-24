@@ -2,17 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { canUseMedAi, introPricePkr, isPaid } from './entitlements'
 
 describe('entitlements', () => {
-  it('demo is not paid', () => {
-    expect(isPaid('demo', null)).toBe(false)
+  it('signed-in study access does not depend on a paid plan', () => {
+    expect(isPaid('demo', null)).toBe(true)
+    expect(canUseMedAi('demo', null)).toBe(true)
+    expect(canUseMedAi('standard', null)).toBe(true)
   })
-  it('medai requires active expiry', () => {
-    const future = new Date(Date.now() + 86400000).toISOString()
-    expect(canUseMedAi('medai', future)).toBe(true)
-    expect(canUseMedAi('standard', future)).toBe(false)
-  })
-  it('intro pricing', () => {
-    expect(introPricePkr('standard', true)).toBe(1000)
-    expect(introPricePkr('medai', true)).toBe(2500)
-    expect(introPricePkr('standard', false)).toBe(null)
+  it('does not quote commercial prices', () => {
+    expect(introPricePkr('standard', true)).toBe(null)
+    expect(introPricePkr('medai', true)).toBe(null)
   })
 })

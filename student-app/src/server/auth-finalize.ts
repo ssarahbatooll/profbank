@@ -29,6 +29,8 @@ export async function loadPbProfile(userId: string): Promise<PbProfileRow | null
 export async function ensurePbUserAfterOAuth(userId: string, email: string | undefined) {
   let profile = await loadPbProfile(userId)
   if (profile) return profile
+  const { isAllowedSignInEmail, SIGNUP_CLOSED_MESSAGE } = await import('./private-access')
+  if (!isAllowedSignInEmail(email)) throw new Error(SIGNUP_CLOSED_MESSAGE)
 
   const authUser = await adminGetUser(userId)
   const name =
@@ -65,7 +67,6 @@ export async function ensurePbUserAfterOAuth(userId: string, email: string | und
 export function redirectAfterAuth(profile: PbProfileRow): string {
   if (profile.blocked) throw new Error('Account unavailable')
   if (profile.profile_complete === false) return '/complete-profile'
-  if (profile.role === 'admin' || profile.role === 'superadmin') return '/admin/dashboard'
   if (!profile.demo_onboarded) return '/onboarding'
   return '/study'
 }

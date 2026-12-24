@@ -21,10 +21,10 @@ export default async function AdminLoginPage() {
             Sign in with your <strong>email</strong> or <strong>Student ID</strong> (username on
             your profile) and password. Staff roles open the admin dashboard after sign-in.
           </p>
-          <LoginForm />
+          <LoginForm destination="admin" />
           <p className="pb-helper" style={{ marginTop: 24, textAlign: 'center' }}>
             <Link href="/" className="pb-link">
-              Student login
+              Sign in
             </Link>
           </p>
         </div>

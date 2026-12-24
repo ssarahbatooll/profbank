@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowRight, BookOpen, RotateCcw } from 'lucide-react'
+import { ArrowRight, BookOpen } from 'lucide-react'
 import { PRACTICE_MODULES, moduleStats } from '@/lib/module-practice'
 import type { Progress } from '@/lib/engine'
 import type { CatalogItem } from '@/lib/study-insights'
@@ -30,7 +30,7 @@ export function PracticeHub({
       <PageIntro
         label="Practice"
         title="Choose how you want to study"
-        description="Open a module and work through its questions, create a custom test, or revise missed items."
+        description="Open a module, choose a topic, and work through its questions, create a custom test, or revise missed items."
       />
       <div className="pb-actions" style={{ marginBottom: 16 }}>
         <button type="button" className="pb-button-primary" onClick={onCustom}>
@@ -43,7 +43,7 @@ export function PracticeHub({
       <div className="pb-module-grid">
         {PRACTICE_MODULES.map((subject) => {
           const info = meta?.find((m) => m.subject === subject)
-          const stats = moduleStats(subject, catalog, progress)
+          const stats = moduleStats(subject, catalog, progress, paid ? info?.publishedCount : info?.demoAvailable)
           const available = paid ? stats.published || info?.publishedCount || 0 : info?.demoAvailable ?? Math.min(demoLimit, stats.published)
           const locked = !paid && available === 0
           return (
@@ -65,13 +65,8 @@ export function PracticeHub({
                   disabled={locked}
                   onClick={() => onModule(subject)}
                 >
-                  {stats.started ? 'Continue' : 'Start'} <ArrowRight aria-hidden="true" />
+                  {stats.started ? 'Continue' : 'Choose topic'} <ArrowRight aria-hidden="true" />
                 </button>
-                {stats.started && (
-                  <button type="button" className="pb-button-ghost" onClick={() => onModule(subject, true)}>
-                    <RotateCcw aria-hidden="true" /> Repeat module
-                  </button>
-                )}
               </div>
               {locked && <p className="pb-helper">This demo module is not available yet.</p>}
             </section>

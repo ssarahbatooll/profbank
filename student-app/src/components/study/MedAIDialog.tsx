@@ -2,7 +2,6 @@
 
 import { BookmarkPlus, Copy, Layers, Send, Sparkles, X } from 'lucide-react'
 import { useState } from 'react'
-import Link from 'next/link'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { Dialog } from '@/components/ui/Dialog'
@@ -116,7 +115,7 @@ export function MedAIDialog({
             remaining === 0 ? plan === 'medai' ? 'You’ve reached your rolling request limit. Requests become available as earlier usage leaves the 30-day window.' :
               'You’ve used your free requests. Profbank + MedAI includes continued access.' :
               'Live explanations are not available with your current access.'}</p>
-            <Link href={guest ? '/register' : '/pricing'} className="pb-link">{guest ? 'Create a free account' : 'Explore plans'}</Link></div>}
+            </div>}
           {entitled && !chat.length && (
             <>
               <div className="pb-medai-prompts">

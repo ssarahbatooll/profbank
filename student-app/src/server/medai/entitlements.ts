@@ -1,4 +1,3 @@
-import { isPaid, type Plan } from '@/lib/entitlements'
 import type { MedaiPlatformSettings } from './config'
 
 export type MedaiAccess = {
@@ -16,33 +15,8 @@ export function resolveMedaiAccess(input: {
   demoMedaiUsed: number
   settings: MedaiPlatformSettings & { per_user_monthly_requests: number; per_user_daily_requests: number; demo_lifetime_requests: number }
 }): MedaiAccess {
-  const paid = isPaid(input.plan as Plan, input.expires)
-  const demoLimit = input.settings.demo_lifetime_requests ?? 3
   const monthlyLimit = input.settings.per_user_monthly_requests ?? 300
   const dailyLimit = input.settings.per_user_daily_requests ?? 50
-
-  if (!paid) {
-    const remaining = Math.max(0, demoLimit - (input.demoMedaiUsed ?? 0))
-    return {
-      allowed: remaining > 0,
-      reason: remaining > 0 ? undefined : 'You have used your demo MedAI allowance. Upgrade for full tutoring.',
-      tier: 'demo',
-      monthlyLimit: 0,
-      dailyLimit: demoLimit,
-      demoLifetimeLimit: demoLimit,
-    }
-  }
-
-  if (input.plan !== 'medai') {
-    return {
-      allowed: false,
-      reason: 'Question-specific MedAI is included with Profbank + MedAI.',
-      tier: 'none',
-      monthlyLimit: 0,
-      dailyLimit: 0,
-      demoLifetimeLimit: 0,
-    }
-  }
 
   return {
     allowed: true,

@@ -17,7 +17,7 @@ export default function OnboardingPage() {
     void (async () => {
       const session = await fetch('/api/auth/session', { credentials: 'include' }).then((r) => r.json())
       if (!session.ok) {
-        window.location.replace('/register')
+        window.location.replace('/')
         return
       }
       if (session.accessToken) sessionStorage.setItem('pb', session.accessToken)

@@ -82,9 +82,7 @@ export async function POST(req: Request) {
       }),
     }).catch(() => null)
 
-    const role = profile.role
-    const redirectTo =
-      role === 'admin' || role === 'superadmin' ? '/admin/dashboard' : '/onboarding'
+    const redirectTo = '/onboarding'
 
     return NextResponse.json({ ok: true, redirectTo })
   } catch (e) {

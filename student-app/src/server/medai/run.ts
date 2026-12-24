@@ -2,6 +2,7 @@ import { AppError, check } from '@/lib/engine'
 import type { Progress } from '@/lib/engine'
 import { getEnv } from '../env'
 import { buildMedaiInputPayload, loadMedaiQuestionContext } from './context'
+import { retrieveMedaiBankContext } from './retrieve'
 import { loadMedaiSettings, medaiEnabledInEnv } from './config'
 import { countMedaiUsage, countMedaiUsageToday, resolveMedaiAccess } from './entitlements'
 import { medaiSystemInstructions, medaiTurnInstructions } from './instructions'
@@ -67,7 +68,7 @@ async function bumpDemoMedaiUsed(userId: string, used: number) {
 
 export type MedaiChatInput = {
   user: PbUser
-  questionId: string
+  questionId?: string | null
   message: string
   mode?: MedaiTutorMode
   progress?: Progress
@@ -107,19 +108,30 @@ export async function runMedaiChat(input: MedaiChatInput): Promise<MedaiChatResu
   const message = input.message.trim()
   check(message.length >= 1 && message.length <= 2000, 'Keep your question under 2000 characters.')
 
-  const { assertMedaiQuestionAccess } = await import('./access')
-  await assertMedaiQuestionAccess({
-    userId: input.user.id,
-    questionId: input.questionId,
-    plan: input.user.plan,
-    expires: input.user.expires,
-  })
+  const timed = input.progress?.tests[0]
+  const timedActive = Boolean(timed && !timed.done && timed.until)
+  const hideIds = new Set<string>()
+  if (timedActive && timed) {
+    const answered = new Set(timed.answers.map((answer) => answer.id))
+    for (const id of timed.ids) if (!answered.has(id)) hideIds.add(id)
+  }
 
-  const ctx = await loadMedaiQuestionContext(input.questionId, input.progress)
-  check(ctx, 'Question not found or not available.')
-
-  if (ctx.attempt?.timedTestActive && ctx.attempt.answeredCorrectly === null) {
-    throw new AppError('Finish or submit this timed question before using MedAI.')
+  let ctx = null as Awaited<ReturnType<typeof loadMedaiQuestionContext>>
+  if (input.questionId) {
+    const { assertMedaiQuestionAccess } = await import('./access')
+    await assertMedaiQuestionAccess({
+      userId: input.user.id,
+      questionId: input.questionId,
+      plan: input.user.plan,
+      expires: input.user.expires,
+    })
+    ctx = await loadMedaiQuestionContext(input.questionId, input.progress)
+    check(ctx, 'Question not found or not available.')
+    if (ctx.attempt?.timedTestActive && ctx.attempt.answeredCorrectly === null) {
+      throw new AppError('Finish or submit this timed question before using MedAI.')
+    }
+  } else if (timedActive) {
+    throw new AppError('Finish or submit the timed test before using open MedAI chat.')
   }
 
   const history = (input.history ?? []).filter(
@@ -129,7 +141,21 @@ export async function runMedaiChat(input: MedaiChatInput): Promise<MedaiChatResu
       t.content.length <= 4000,
   )
   const mode: MedaiTutorMode = input.mode ?? 'follow_up'
-  const payload = buildMedaiInputPayload(ctx, message, history)
+  const related = await retrieveMedaiBankContext({
+    message: `${ctx?.stem ?? ''} ${message}`,
+    questionId: ctx?.id,
+    subject: ctx?.subject,
+    topic: ctx?.topic,
+    hideIds,
+  })
+  const payload = ctx
+    ? { ...buildMedaiInputPayload(ctx, message, history), related_bank_items: related }
+    : {
+        question: null,
+        related_bank_items: related,
+        conversation_history: history.slice(-8),
+        student_message: message,
+      }
 
   const ticket = await reserveTicket(input.user.id)
   check(ticket, 'Rate, account, or pilot budget limit reached.')

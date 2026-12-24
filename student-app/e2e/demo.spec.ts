@@ -1,20 +1,24 @@
 import { test, expect } from '@playwright/test'
 
-test('demo route sends users to free account registration', async ({ page }) => {
+test('demo route sends users back to sign in', async ({ page }) => {
   await page.goto('/demo')
-  await expect(page).toHaveURL(/\/register/, { timeout: 15_000 })
+  await expect(page).toHaveURL(/\/$/, { timeout: 15_000 })
 })
 
-test('login page links to free demo registration', async ({ page }) => {
+test('login page has no public signup or demo links', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Student login' })).toBeVisible()
-  await expect(page.getByRole('link', { name: /Start free demo/i })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Start free demo/i })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /Create account/i })).toHaveCount(0)
 })
 
-test('pricing shows both plans', async ({ page }) => {
+test('pricing is closed', async ({ page }) => {
   await page.goto('/pricing')
-  await expect(page.getByRole('heading', { name: 'Pricing' })).toBeVisible()
-  await expect(page.getByText('Rs. 1,000')).toBeVisible()
-  await expect(page.getByText('Rs. 2,500')).toBeVisible()
-  await expect(page.getByRole('link', { name: /Unlock Profbank \+ MedAI/i })).toBeVisible()
+  await expect(page).toHaveURL(/\/$/, { timeout: 15_000 })
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+})
+
+test('registration is closed', async ({ page }) => {
+  await page.goto('/register')
+  await expect(page.getByRole('heading', { name: 'Registration is closed' })).toBeVisible()
 })

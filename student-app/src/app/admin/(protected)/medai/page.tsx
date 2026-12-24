@@ -20,7 +20,7 @@ export default async function AdminMedaiPage() {
       </div>
       <p className="pb-helper">
         OpenAI key status ·{' '}
-        {process.env.OPENAI_API_KEY ? 'Configured (value hidden)' : 'Missing'}
+        {process.env.OPENAI_API_KEY || process.env.OPENAI_KEY ? 'Configured (value hidden)' : 'Missing'}
       </p>
       <MedaiAdminControls paused={stats.medai.paused} />
     </>
