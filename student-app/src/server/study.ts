@@ -122,21 +122,12 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     const uid = auth.userId
     check(uid, 'Sign in again')
     where = '?id=eq.' + enc(uid)
-    ;[u] = (await db('users' + where + '&select=*')) as PbUser[]
+    ;[u] = (await db(
+      'users' +
+        where +
+        '&select=id,username,email,full_name,college,exam,role,blocked,plan,expires,rev,progress,session_generation,demo_medai_used,demo_onboarded,profile_complete',
+    )) as PbUser[]
     check(u && !(u as PbUser).blocked, 'Account unavailable')
-    if (deviceSessionId) {
-      const { assertActiveDeviceSession, SessionRevokedError } = await import('./require-session')
-      try {
-        await assertActiveDeviceSession(uid, deviceSessionId)
-      } catch (e) {
-        if (e instanceof SessionRevokedError) throw e
-        check(false, 'Sign in again.')
-      }
-    }
-    if (token) {
-      const who = await call('/auth/v1/user', undefined, 'GET', token).catch(() => null)
-      if (who?.id && who.id !== uid) check(false, 'Session mismatch. Sign in again.')
-    }
   }
 
   const user = u as PbUser
@@ -168,6 +159,28 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     const { loadRelationalTests, mergeRelationalTests } = await import('./progress-relational')
     const relational = await loadRelationalTests(user.id).catch(() => [])
     if (relational.length) p = mergeRelationalTests(p, relational)
+    try {
+      const stored = (await db(
+        `module_progress?student_id=eq.${enc(user.id)}&select=subject,question_ids,position,latest,attempts`,
+      )) as {
+        subject: string
+        question_ids: string[]
+        position: number
+        latest: Record<string, { pick: number; ok: boolean; skipped: boolean; at: number }>
+        attempts: { id: string; pick: number; ok: boolean; skipped: boolean; at: number }[]
+      }[]
+      for (const row of stored) {
+        if (!row.question_ids?.length) continue
+        p.modules![row.subject] = {
+          ids: row.question_ids,
+          index: row.position ?? 0,
+          latest: row.latest ?? {},
+          attempts: row.attempts ?? [],
+        }
+      }
+    } catch {
+      /* migration 015 may be pending */
+    }
   }
 
   if (b.op === 'admin') {
@@ -264,7 +277,7 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
   const { assertDemoMutation } = await import('./demo/limits')
   const { logDemoEvent } = await import('./demo/events')
 
-  const demoConfig = await getDemoConfig()
+  const demoConfig = paid ? {} : await getDemoConfig()
   if (!paid) check(demoConfig.enabled !== false, 'The demonstration is temporarily unavailable.')
 
   const entPreview = resolveEntitlements({
@@ -275,25 +288,44 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     demoConfig,
   })
   const perModule = entPreview.questionLimit
-  const poolItems = await loadDemoPoolItems(perModule)
+  const poolItems = paid ? [] : await loadDemoPoolItems(perModule)
   const { loadBankForMutation, loadNeededStudyItems } = await import('./study-bank')
   const {
     loadCatalogRows,
+    loadModuleIds,
     loadPublicQuestions,
+    loadStoredModule,
     openModule,
     persistModuleProgress,
     recordModuleAttempt,
     reviewForAnswer,
   } = await import('./practice')
+  const { nextEligibleIndex } = await import('@/lib/module-resume')
   const demoBank = (poolItems.length ? poolItems : sample) as typeof sample
   const moduleRead = ['module_open', 'module_goto', 'module_answer', 'module_skip', 'questions', 'review', 'answer', 'flag', 'note'].includes(String(b.op))
-  const catalogRows = moduleRead ? [] : await loadCatalogRows(db, paid, demoBank as import('./study-bank').BankRow[])
+  const catalogRows =
+    moduleRead || b.haveCatalog === true
+      ? []
+      : await loadCatalogRows(db, paid, demoBank as import('./study-bank').BankRow[])
   const needsFullBank = b.op === 'load'
   let bank: typeof sample = []
   if (needsFullBank) {
     const rows = await loadNeededStudyItems(db, p, paid, demoBank as import('./study-bank').BankRow[])
     bank = rows.length ? (rows as typeof sample) : paid ? [] : demoBank
-  } else if (b.op !== 'ai' && b.op !== 'report' && b.op !== 'medai_example' && b.op !== 'forum' && b.op !== 'post' && b.op !== 'delete' && b.op !== 'billing' && b.op !== 'onboard' && b.op !== 'admin' && b.op !== 'block' && b.op !== 'pay') {
+  } else if (
+    b.op !== 'ai' &&
+    b.op !== 'report' &&
+    b.op !== 'medai_example' &&
+    b.op !== 'forum' &&
+    b.op !== 'post' &&
+    b.op !== 'delete' &&
+    b.op !== 'billing' &&
+    b.op !== 'onboard' &&
+    b.op !== 'admin' &&
+    b.op !== 'block' &&
+    b.op !== 'pay' &&
+    !['module_open', 'module_goto', 'module_answer', 'module_skip', 'questions', 'review'].includes(String(b.op))
+  ) {
     const rows = await loadBankForMutation(db, b.op, p, b, paid, demoBank as import('./study-bank').BankRow[])
     bank = rows.length ? (rows as typeof sample) : paid ? [] : demoBank
   }
@@ -309,8 +341,13 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     demoConfig,
   })
 
-  const pubCounts = await publishedCountsBySubject()
-  const demoCounts = await demoCountsBySubject(poolItems)
+  const pubCounts =
+    moduleRead && paid
+      ? new Map<string, number>()
+      : catalogRows.length
+        ? catalogRows.reduce((map, row) => map.set(row.subject, (map.get(row.subject) ?? 0) + 1), new Map<string, number>())
+        : await publishedCountsBySubject()
+  const demoCounts = paid ? new Map<string, number>() : await demoCountsBySubject(poolItems)
   const subjectOrder = [
     'Medicine I',
     'Medicine II',
@@ -397,8 +434,40 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
 
   const moduleOps = new Set(['module_open', 'module_goto', 'module_answer', 'module_skip', 'questions', 'review'])
   if (moduleOps.has(b.op)) {
-    check(!guest && b.rev === user.rev, 'Progress changed on another device. Refresh.')
+    check(!guest, 'Sign in again')
     const subject = String(b.subject ?? '')
+    if (!guest && subject) {
+      const storedPromise = loadStoredModule(db, user.id, subject)
+      const idsPromise =
+        b.op === 'module_answer' || b.op === 'module_skip'
+          ? Promise.resolve([] as string[])
+          : loadModuleIds(db, subject, paid, demoBank as import('./study-bank').BankRow[], ent.questionLimit)
+      const [stored] = await Promise.all([storedPromise, idsPromise])
+      if (stored) p.modules![subject] = stored
+    } else if (!guest && (b.op === 'questions' || b.op === 'review')) {
+      try {
+        const stored = (await db(
+          `module_progress?student_id=eq.${enc(user.id)}&select=subject,question_ids,position,latest,attempts`,
+        )) as {
+          subject: string
+          question_ids: string[]
+          position: number
+          latest: Record<string, { pick: number; ok: boolean; skipped: boolean; at: number }>
+          attempts: { id: string; pick: number; ok: boolean; skipped: boolean; at: number; mutationId?: string }[]
+        }[]
+        for (const row of stored) {
+          if (!row.question_ids?.length) continue
+          p.modules![row.subject] = {
+            ids: row.question_ids,
+            index: row.position ?? 0,
+            latest: row.latest ?? {},
+            attempts: row.attempts ?? [],
+          }
+        }
+      } catch {
+        /* table may be pending */
+      }
+    }
     if (b.op === 'questions' || b.op === 'review') {
       const ids = Array.isArray(b.ids) ? (b.ids as string[]) : [String(b.id ?? '')]
       const reveal = new Set<string>()
@@ -422,26 +491,36 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
       )
       return {
         rev: user.rev,
-        progress: p,
         questions,
         review: b.op === 'review' ? questions[0] ?? null : undefined,
       }
     }
-    const state = await openModule({
-      db,
-      progress: p,
-      subject,
-      paid,
-      demoPool: demoBank as import('./study-bank').BankRow[],
-      demoLimit: ent.questionLimit,
-      restart: b.restart === true,
-      index: b.op === 'module_goto' ? Number(b.index) : undefined,
-    })
+    const existing = p.modules?.[subject]
+    const state =
+      (b.op === 'module_answer' || b.op === 'module_skip') && existing?.ids?.length
+        ? existing
+        : await openModule({
+            db,
+            progress: p,
+            subject,
+            paid,
+            demoPool: demoBank as import('./study-bank').BankRow[],
+            demoLimit: ent.questionLimit,
+            restart: b.restart === true,
+            index: b.op === 'module_goto' ? Number(b.index) : undefined,
+          })
+    let gradedRow: import('./study-bank').BankRow | undefined
     if (b.op === 'module_answer' || b.op === 'module_skip') {
       const id = String(b.id ?? state.ids[state.index])
       check(state.ids[state.index] === id || state.ids.includes(id), 'Question changed. Refresh.')
-      if (b.op === 'module_answer' && b.mutationId && state.latest[id] && state.attempts.at(-1)?.id === id) {
-        /* idempotent retry of the latest attempt */
+      const mutationId = typeof b.mutationId === 'string' ? b.mutationId : ''
+      const prior = mutationId
+        ? state.attempts.find((attempt) => attempt.mutationId === mutationId)
+        : undefined
+      if (prior) {
+        /* idempotent retry */
+      } else if (b.op === 'module_answer' && mutationId && state.latest[id] && state.attempts.at(-1)?.id === id && state.attempts.at(-1)?.pick === Number(b.pick)) {
+        /* duplicate submit of the same recorded answer */
       } else {
         const rows = await loadBankForMutation(
           db,
@@ -452,56 +531,77 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
           demoBank as import('./study-bank').BankRow[],
         )
         const q = rows[0]
-        check(q, 'This question is no longer available.')
-        const pick = b.op === 'module_skip' ? -1 : Number(b.pick)
-        check(Number.isInteger(pick) && pick >= -1 && pick < q.choices.length)
-        if (!paid) {
-          const attempted = uniqueDemoAttempts(p).size
-          const already = Boolean(state.latest[id])
-          check(already || attempted < ent.questionLimit, 'You have used all demo questions in this module.')
+        gradedRow = q
+        if (!q || q.active === false) {
+          const published = new Set(
+            await loadModuleIds(db, subject, paid, demoBank as import('./study-bank').BankRow[], ent.questionLimit),
+          )
+          state.index = nextEligibleIndex(state.ids, state.index, published, state.latest)
+        } else {
+          const pick = b.op === 'module_skip' ? -1 : Number(b.pick)
+          check(Number.isInteger(pick) && pick >= -1 && pick < q.choices.length)
+          if (!paid) {
+            const attempted = uniqueDemoAttempts(p).size
+            const already = Boolean(state.latest[id])
+            check(already || attempted < ent.questionLimit, 'You have used all demo questions in this module.')
+          }
+          recordModuleAttempt(state, id, pick, pick === q.answer, mutationId || undefined)
         }
-        recordModuleAttempt(state, id, pick, pick === q.answer)
       }
     }
     if (!guest) {
-      const saved = (await db('users' + where + '&rev=eq.' + user.rev, {
-        progress: p,
-        rev: user.rev + 1,
-      }, 'PATCH')) as unknown[]
-      check(saved.length, 'Progress changed. Refresh.')
-      user.rev++
-      void persistModuleProgress(user.id, subject, state)
+      if (b.op === 'module_answer' || b.op === 'module_skip') {
+        await persistModuleProgress(user.id, subject, state, true)
+      } else {
+        void persistModuleProgress(user.id, subject, state)
+      }
     }
     const currentId = state.ids[state.index]
-    const nearby = state.ids.slice(state.index, state.index + 3)
-    const reveal = new Set(Object.keys(state.latest))
-    const questions = await loadPublicQuestions(
-      db,
-      nearby,
-      paid,
-      demoBank as import('./study-bank').BankRow[],
-      reveal,
+    const nearby =
+      b.op === 'module_answer' || b.op === 'module_skip'
+        ? [currentId].filter(Boolean)
+        : state.ids.slice(Math.max(0, state.index - 1), state.index + 5)
+    const reveal = new Set(
+      nearby.filter((id) => state.latest[id]),
     )
-    const current = questions.find((q) => q.id === currentId) ?? questions[0]
-    const review =
-      current && state.latest[current.id]
-        ? current.answer !== undefined
+    const questions =
+      (b.op === 'module_answer' || b.op === 'module_skip') && currentId
+        ? []
+        : await loadPublicQuestions(
+            db,
+            nearby,
+            paid,
+            demoBank as import('./study-bank').BankRow[],
+            reveal,
+          )
+    let current = questions.find((q) => q.id === currentId) ?? null
+    let review = null as ReturnType<typeof reviewForAnswer>
+    if ((b.op === 'module_answer' || b.op === 'module_skip') && currentId && state.latest[currentId]) {
+      const graded =
+        gradedRow ??
+        (
+          await loadBankForMutation(db, 'answer', p, { id: currentId }, paid, demoBank as import('./study-bank').BankRow[])
+        )[0]
+      review = reviewForAnswer(graded, false)
+      current = graded
+        ? { ...graded, answer: graded.answer, why: graded.why, ref: graded.ref }
+        : current
+    } else if (current && state.latest[current.id]) {
+      review =
+        current.answer !== undefined
           ? reviewForAnswer(current as import('./study-bank').BankRow, false)
           : reviewForAnswer(
               (await loadBankForMutation(db, 'answer', p, { id: current.id }, paid, demoBank as import('./study-bank').BankRow[]))[0],
               false,
             )
-        : null
+    }
     return {
-      username: user.username,
       rev: user.rev,
-      progress: p,
-      entitlements: ent,
-      catalogMeta,
       module: { subject, ...state },
       question: current ? (review && current.id === review.id ? { ...current, ...review } : current) : null,
       questions,
       review,
+      unavailable: !current,
       attempt: current && state.latest[current.id]
         ? { mutationId: b.mutationId ?? null, id: current.id, ...state.latest[current.id] }
         : null,
@@ -597,14 +697,7 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     demoMedaiUsed: user.demo_medai_used ?? 0,
     demoConfig,
   })
-  let medaiMonthlyRemaining: number | undefined
-  if (b.op === 'load' && paid && plan === 'medai') {
-    const { loadMedaiSettings } = await import('./medai/config')
-    const { countMedaiUsage } = await import('./medai/entitlements')
-    const medaiSettings = await loadMedaiSettings()
-    const used = await countMedaiUsage(user.id, 30)
-    medaiMonthlyRemaining = Math.max(0, (medaiSettings.per_user_monthly_requests ?? 300) - used)
-  }
+  const medaiMonthlyRemaining: number | undefined = undefined
   const out: Record<string, unknown> = {
     username: user.username,
     email: user.email ?? undefined,
@@ -626,7 +719,10 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
   if (needsFullBank || b.op === 'start' || b.op === 'answer' || b.op === 'finish' || b.op === 'flag' || b.op === 'note') {
     const slice = shown.filter((q) => poolSet.has(q.id) || p.flags.includes(q.id) || p.notes[q.id])
     out.bank = b.op === 'start' ? slice.filter((q) => q.id === p.tests[0]?.ids[0]) : slice
-    if (needsFullBank) out.catalog = catalogRows
+    if (needsFullBank && b.haveCatalog !== true) out.catalog = catalogRows
+  }
+  if (b.op === 'flag' || b.op === 'note') {
+    out.progress = p
   }
   if (b.op === 'start' && p.tests[0]) {
     const firstId = p.tests[0].ids[0]
@@ -642,6 +738,7 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
       ? { mutationId: b.mutationId ?? null, id: last.id, pick: last.pick, ok: last.ok, at: last.at }
       : null
     out.review = last ? reviewForAnswer(row, timedLocked) : null
+    out.progress = p
     const nextId = active && !active.done ? active.ids[active.answers.length] : null
     if (nextId) {
       const nextRows = await loadPublicQuestions(

@@ -95,15 +95,18 @@ export function QuestionWorkspace({
   if (!q) {
     return (
       <section className="pb-panel pb-flow">
-        <h1>Question unavailable</h1>
-        <p>This question could not be loaded. Your saved answers are unchanged.</p>
+        <h1>Question {index + 1} of {total}</h1>
+        <p>This question is no longer in the published bank. Your saved answers and scores are unchanged.</p>
         {onRetryReview && (
           <button type="button" className="pb-button-primary" onClick={onRetryReview}>
             Retry
           </button>
         )}
-        <button type="button" className="pb-button-ghost" onClick={onNext}>
-          Next question
+        <button type="button" className="pb-button-ghost" onClick={onPrev}>
+          Previous question
+        </button>
+        <button type="button" className="pb-button-primary" onClick={onNext}>
+          Continue to next question
         </button>
       </section>
     )
@@ -190,11 +193,11 @@ export function QuestionWorkspace({
           </div>
         )}
         <div className="pb-actions">
-          <button type="button" className="pb-button-ghost" disabled={index <= 0 || busy} onClick={onPrev}>
+          <button type="button" className="pb-button-ghost" disabled={index <= 0} onClick={onPrev}>
             <ArrowLeft aria-hidden="true" /> Previous
           </button>
           {!reviewing && (
-            <button type="button" className="pb-button-ghost" disabled={busy} onClick={() => onBookmark(q.id)}>
+            <button type="button" className="pb-button-ghost" onClick={() => onBookmark(q.id)}>
               <Bookmark aria-hidden="true" /> Bookmark
             </button>
           )}
@@ -204,7 +207,7 @@ export function QuestionWorkspace({
             </button>
           )}
           {!reviewing && (
-            <button type="button" className="pb-button-ghost" disabled={index + 1 >= total || busy} onClick={onNext}>
+            <button type="button" className="pb-button-ghost" disabled={index + 1 >= total} onClick={onNext}>
               Next <ArrowRight aria-hidden="true" />
             </button>
           )}

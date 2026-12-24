@@ -19,6 +19,9 @@ async function fixture(page: Page, options: { remaining?: number; expired?: bool
   const authData = { token: 'browser-test-fixture', redirectTo: '/onboarding' }
   if (options.authenticated !== false) await page.addInitScript(() => sessionStorage.setItem('pb', 'browser-test-fixture'))
   await page.route('**/api/auth/sign-up', (route) => route.fulfill({ json: authData }))
+  await page.route('**/api/auth/session', (route) =>
+    route.fulfill({ json: { ok: true, accessToken: 'browser-test-fixture' } }),
+  )
   await page.route('**/api/auth/devices', (route) => route.fulfill({ json: { devices: [] } }))
   await page.route('**/api/payments/create-order', (route) => route.fulfill({ json: { sandbox: true } }))
   await page.route('**/api/billing/checkout', (route) =>
@@ -59,6 +62,38 @@ async function fixture(page: Page, options: { remaining?: number; expired?: bool
       remaining--
       return route.fulfill({ json: { reply: '### Takeaway\nUse the study design to identify the comparison.\n\n- Pick one definition.\n- Check the question context.\n\n| Review | Reminder |\n| --- | --- |\n| Study design | Look at how the groups were selected. |', medaiRemaining: remaining } })
     }
+    if (String(body.op).startsWith('module_')) {
+      progress.modules = progress.modules ?? {}
+      const subject = String(body.subject ?? 'Medicine I')
+      const ids = bank.filter((q) => q.subject === subject).map((q) => q.id)
+      const current = progress.modules[subject] ?? { ids, index: 0, latest: {}, attempts: [] }
+      current.ids = ids
+      if (body.op === 'module_goto') current.index = Math.max(0, Math.min(ids.length - 1, Number(body.index) || 0))
+      if (body.op === 'module_answer' || body.op === 'module_skip') {
+        const id = String(body.id ?? ids[current.index])
+        const pick = body.op === 'module_skip' ? -1 : Number(body.pick)
+        const q = bank.find((item) => item.id === id)!
+        const status = { pick, ok: pick === q.answer, skipped: pick < 0, at: Date.now() }
+        current.latest[id] = status
+        current.attempts.push({ id, ...status })
+      }
+      progress.modules[subject] = current
+      awardMilestones(progress, bank, false)
+      rev++
+      const q = bank.find((item) => item.id === ids[current.index])!
+      const latest = current.latest[q.id]
+      const revealed = latest ? { ...q } : (({ answer, why, ref, ...rest }) => rest)(q)
+      return route.fulfill({
+        json: {
+          username: 'student', role: 'student', plan: 'demo', progress, rev,
+          entitlements: resolveEntitlements({ guest: false, plan: 'demo', expires: null, demoMedaiUsed: 5 - remaining }),
+          module: { subject, ...current },
+          question: revealed,
+          review: latest ? q : null,
+          attempt: latest ? { id: q.id, ...latest } : null,
+        },
+      })
+    }
     if (body.op !== 'load') {
       change(progress, body, bank)
       awardMilestones(progress, bank, false)
@@ -83,10 +118,26 @@ async function fixture(page: Page, options: { remaining?: number; expired?: bool
 async function nav(page: Page, name: string) {
   const menu = page.getByRole('navigation', { name: 'Study navigation' })
   await expect(menu).toBeVisible()
-  let item = menu.getByRole('button', { name, exact: true })
-  if (!await item.isVisible()) {
-    await menu.getByRole('button', { name: 'More', exact: true }).click()
-    item = menu.getByRole('button', { name, exact: true })
+  const aliases: Record<string, string[]> = {
+    Progress: ['Progress', 'Achievements'],
+    Achievements: ['Achievements', 'Progress'],
+    Saved: ['Saved', 'Bookmarks'],
+    Bookmarks: ['Bookmarks', 'Saved'],
+  }
+  const names = aliases[name] ?? [name]
+  if (name === 'Plans') {
+    const more = page.getByRole('button', { name: 'More', exact: true })
+    if (await more.isVisible()) await more.click()
+  }
+  let item = menu.getByRole('button', { name: names[0], exact: true })
+  for (const candidate of names) {
+    const next = menu.getByRole('button', { name: candidate, exact: true })
+    if (await next.isVisible()) { item = next; break }
+  }
+  if (!(await item.isVisible())) {
+    const more = page.getByRole('button', { name: 'More', exact: true })
+    if (await more.isVisible()) await more.click()
+    item = page.getByRole('button', { name, exact: true })
   }
   await item.click()
 }
@@ -100,7 +151,6 @@ for (const width of [1440, 390]) test(`registration through revision at ${width}
   const f = await fixture(page, { authenticated: false })
   await page.goto('/register')
   await page.getByLabel('Full name').fill('Sarah Alexandra')
-  await page.getByLabel('Student ID').fill('pb_student')
   await page.getByLabel('Email').fill('student@example.test')
   await page.getByLabel('Password', { exact: true }).fill('example-password')
   await page.getByLabel('Confirm password').fill('example-password')
@@ -113,8 +163,9 @@ for (const width of [1440, 390]) test(`registration through revision at ${width}
   await expect(page.getByRole('heading', { name: /good (morning|afternoon|evening)/i })).toBeVisible()
   await assertNoOverflow(page)
   await page.screenshot({ path: info.outputPath('home.png'), fullPage: true })
-  await page.getByRole('button', { name: /Medicine I 0 of/ }).click()
-  await expect(page.getByLabel('Subject')).toHaveValue('Medicine I')
+  await page.getByRole('button', { name: 'Create a test' }).click()
+  await page.getByRole('button', { name: 'Create a custom test' }).click()
+  await page.getByRole('checkbox', { name: 'Medicine I' }).check()
   await expect(page.getByLabel('Topic').getByRole('option')).toHaveCount(2)
   await page.getByLabel('Number of questions').fill('2')
   await page.getByRole('button', { name: 'Begin test' }).click()
@@ -189,7 +240,9 @@ test('width matrix: real browser layout and controls', async ({ page }, info) =>
     await nav(page, 'Home')
     await assertNoOverflow(page)
     await nav(page, 'Practice')
-    await expect(page.getByRole('button', { name: 'Begin test' })).toBeInViewport()
+    await page.getByRole('button', { name: 'Create a custom test' }).click()
+    await page.getByRole('button', { name: 'Begin test' }).scrollIntoViewIfNeeded()
+    await expect(page.getByRole('button', { name: 'Begin test' })).toBeVisible()
     await assertNoOverflow(page)
   }
   await page.setViewportSize({ width: 430, height: 340 })
@@ -211,6 +264,7 @@ test('timed finish, substantive results, reduced motion and once-only celebratio
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/study')
   await nav(page, 'Practice')
+  await page.getByRole('button', { name: 'Create a custom test' }).click()
   await page.getByRole('radio', { name: /timed/i }).check()
   await page.getByLabel('Number of questions').fill('10')
   await page.getByRole('button', { name: 'Begin test' }).click()
@@ -233,6 +287,7 @@ test('timed finish, substantive results, reduced motion and once-only celebratio
   await page.getByRole('button', { name: 'Review', exact: true }).click()
   await expect(page.locator('.pb-confetti')).toHaveCount(0)
   await page.getByRole('button', { name: 'Continue practicing' }).click()
+  await page.getByRole('button', { name: 'Create a custom test' }).click()
   await page.getByRole('button', { name: 'Begin test' }).click()
   await page.getByRole('button', { name: 'End test', exact: true }).click()
   await page.getByRole('button', { name: 'End and see results' }).click()

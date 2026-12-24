@@ -10,6 +10,8 @@ export type MedaiQuestionContext = {
   officialAnswerIndex: number
   officialAnswerLetter: string
   reviewedExplanation: string | null
+  unverifiedExplanation: string | null
+  explanationStatus: 'clinically_approved' | 'unverified'
   reference: string | null
   attempt?: {
     selectedIndex: number | null
@@ -29,12 +31,13 @@ type ItemRow = {
   answer?: number
   why?: string
   ref?: string
+  active?: boolean
 }
 
 async function fetchItem(questionId: string): Promise<ItemRow | null> {
   const env = getEnv()
   const r = await fetch(
-    `${env.SUPABASE_URL}/rest/v1/pb_items?id=eq.${encodeURIComponent(questionId)}&select=id,subject,topic,stem,choices,answer,why,ref&limit=1`,
+    `${env.SUPABASE_URL}/rest/v1/pb_items?id=eq.${encodeURIComponent(questionId)}&select=id,subject,topic,stem,choices,answer,why,ref,active&limit=1`,
     {
       headers: {
         apikey: env.SUPABASE_SERVICE_ROLE_KEY!,
@@ -111,6 +114,9 @@ export async function loadMedaiQuestionContext(
       : -1
 
   const examples = await fetchExamples(questionId)
+  const { isClinicallyApproved } = await import('../admin/staging-queue')
+  const approved = await isClinicallyApproved(questionId).catch(() => false)
+  const explanation = item.why?.trim() || null
 
   return {
     id: item.id,
@@ -119,9 +125,11 @@ export async function loadMedaiQuestionContext(
     stem: item.stem,
     choices: item.choices,
     officialAnswerIndex: revealKey ? answerIndex : -1,
-    officialAnswerLetter: revealKey ? letterFromIndex(answerIndex) : '',
-    reviewedExplanation: item.why?.trim() || null,
-    reference: item.ref?.trim() || null,
+    officialAnswerLetter: revealKey && answerIndex >= 0 ? letterFromIndex(answerIndex) : '',
+    reviewedExplanation: approved ? explanation : null,
+    unverifiedExplanation: approved ? null : explanation,
+    explanationStatus: approved ? 'clinically_approved' : 'unverified',
+    reference: approved ? item.ref?.trim() || null : null,
     attempt: attempt
       ? {
           selectedIndex: attempt.selectedIndex,
@@ -149,6 +157,8 @@ export function buildMedaiInputPayload(
       official_answer_index: ctx.officialAnswerIndex >= 0 ? ctx.officialAnswerIndex : undefined,
       official_answer_letter: ctx.officialAnswerLetter || undefined,
       reviewed_explanation: ctx.reviewedExplanation,
+      unverified_explanation: ctx.unverifiedExplanation,
+      explanation_status: ctx.explanationStatus,
       reference: ctx.reference,
       reviewed_examples: ctx.examples,
     },

@@ -132,6 +132,79 @@ export async function POST(req: Request) {
         )
         return NextResponse.json({ ok: true })
 
+      case 'staging_proposal': {
+        if (!hasPermission(ctx.user.role, 'academics.questions')) throw new AppError('Forbidden')
+        const { saveStagingProposal } = await import('@/server/admin/staging-queue')
+        const proposal = (body.proposal ?? {}) as Record<string, unknown>
+        await saveStagingProposal(
+          {
+            question_id: String(body.questionId),
+            version: 1,
+            action: 'clinician_draft',
+            status: 'proposed',
+            proposed_stem: proposal.proposed_stem ? String(proposal.proposed_stem) : null,
+            proposed_choices: Array.isArray(proposal.proposed_choices)
+              ? proposal.proposed_choices.map(String)
+              : null,
+            proposed_key: proposal.proposed_key ? String(proposal.proposed_key) : null,
+            proposed_explanation: proposal.proposed_explanation
+              ? String(proposal.proposed_explanation)
+              : null,
+            proposed_reference: proposal.proposed_reference ? String(proposal.proposed_reference) : null,
+            expected_content_sha256: null,
+            notes: String(proposal.notes ?? body.reason ?? ''),
+            auto_publish: false,
+          },
+          ctx.user.username,
+        )
+        return NextResponse.json({
+          ok: true,
+          message: 'Proposal saved in staging. Live questions were not changed.',
+        })
+      }
+
+      case 'staging_revision':
+      case 'staging_hold':
+      case 'staging_quarantine':
+      case 'staging_approve': {
+        if (!hasPermission(ctx.user.role, 'academics.questions')) throw new AppError('Forbidden')
+        const { updateStagingRecord } = await import('@/server/admin/staging-queue')
+        const questionId = String(body.questionId)
+        const evidence = String(body.evidence ?? '')
+        if (body.op === 'staging_approve' && evidence.trim().length < 8) {
+          throw new AppError('Clinical approval needs reviewer evidence.')
+        }
+        const review_state =
+          body.op === 'staging_revision'
+            ? 'revision_requested'
+            : body.op === 'staging_hold'
+              ? 'held'
+              : body.op === 'staging_quarantine'
+                ? 'quarantined'
+                : 'clinically_approved'
+        await updateStagingRecord(
+          questionId,
+          {
+            review_state,
+            clinical_status:
+              review_state === 'clinically_approved'
+                ? 'CLINICALLY_APPROVED_STAGING_ONLY'
+                : 'NOT_CLINICALLY_APPROVED',
+            reviewer_id: ctx.user.id,
+            reviewed_at: new Date().toISOString(),
+            evidence,
+          },
+          { actor: ctx.user.username, action: String(body.op), reason: String(body.reason ?? '') },
+        )
+        return NextResponse.json({
+          ok: true,
+          message:
+            review_state === 'clinically_approved'
+              ? 'Clinical approval recorded in staging. Production publish still needs owner approval.'
+              : 'Staging state updated. Live questions were not changed.',
+        })
+      }
+
       case 'update_question': {
         const patch = body.patch as Record<string, unknown>
         await updatePublishedItem(
@@ -140,7 +213,7 @@ export async function POST(req: Request) {
           {
             stem: String(patch.stem ?? ''),
             choices: patch.choices as string[],
-            answer: Number(patch.answer),
+            answer: patch.answer as number,
             why: String(patch.why ?? ''),
             ref: String(patch.ref ?? ''),
             active: !!patch.active,

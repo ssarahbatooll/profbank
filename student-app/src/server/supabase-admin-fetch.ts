@@ -68,26 +68,39 @@ export async function passwordGrant(email: string, password: string) {
   }
 }
 
+const refreshInflight = new Map<
+  string,
+  Promise<{ access_token: string; refresh_token: string } | { error: string }>
+>()
+
 export async function refreshAccessToken(refreshToken: string) {
-  const env = getEnv()
-  const anon = env.SUPABASE_ANON_KEY
-  if (!anon) return { error: 'SUPABASE_ANON_KEY is not configured' }
-  const r = await fetch(`${env.SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
-    method: 'POST',
-    headers: {
-      apikey: anon,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ refresh_token: refreshToken }),
+  const pending = refreshInflight.get(refreshToken)
+  if (pending) return pending
+  const work = (async () => {
+    const env = getEnv()
+    const anon = env.SUPABASE_ANON_KEY
+    if (!anon) return { error: 'SUPABASE_ANON_KEY is not configured' }
+    const r = await fetch(`${env.SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+      method: 'POST',
+      headers: {
+        apikey: anon,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ refresh_token: refreshToken }),
+    })
+    const body = await r.json()
+    if (!r.ok) {
+      return { error: (body.error_description || body.error || 'Refresh failed') as string }
+    }
+    return {
+      access_token: body.access_token as string,
+      refresh_token: (body.refresh_token as string | undefined) ?? refreshToken,
+    }
+  })().finally(() => {
+    refreshInflight.delete(refreshToken)
   })
-  const body = await r.json()
-  if (!r.ok) {
-    return { error: (body.error_description || body.error || 'Refresh failed') as string }
-  }
-  return {
-    access_token: body.access_token as string,
-    refresh_token: (body.refresh_token as string | undefined) ?? refreshToken,
-  }
+  refreshInflight.set(refreshToken, work)
+  return work
 }
 
 export async function adminFindUserByEmail(email: string) {

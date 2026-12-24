@@ -12,7 +12,10 @@ export function useProfbankSessionRefresh(
     if (guest) return
     let cancelled = false
 
+    let inflight: Promise<void> | null = null
     async function refresh() {
+      if (inflight) return inflight
+      inflight = (async () => {
       try {
         const r = await fetch('/api/auth/session', { credentials: 'include' })
         const d = (await r.json()) as {
@@ -29,6 +32,10 @@ export function useProfbankSessionRefresh(
       } catch {
         /* network blip — do not sign out */
       }
+      })().finally(() => {
+        inflight = null
+      })
+      return inflight
     }
 
     void refresh()

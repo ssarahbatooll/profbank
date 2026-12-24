@@ -19,6 +19,7 @@ import { PracticeSetup, TestResults, type PracticeFilters, type Question } from 
 import { PracticeHub } from './PracticeHub'
 import { QuestionWorkspace } from './QuestionWorkspace'
 import { mergeQuestions } from '@/lib/review-payload'
+import { nearbyIds, rememberQuestions } from '@/lib/question-cache'
 import type { ModuleState, PublicQuestion } from '@/lib/module-practice'
 import {
   Achievements,
@@ -104,19 +105,33 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
   const [report, setReport] = useState<string | null>(null)
   const main = useRef<HTMLElement>(null)
   const focusNext = useRef(false)
+  const questionCache = useRef(new Map<string, PublicQuestion>())
+  const moduleAbort = useRef<AbortController | null>(null)
+  const catalogReady = useRef(false)
+  const moduleIndex = useRef(0)
+  const answerMutation = useRef<string | null>(null)
 
-  const request = useCallback(async (op: string, fields: Record<string, unknown> = {}) => {
-    const token = guest ? null : sessionStorage.getItem('pb')
+  const request = useCallback(async (op: string, fields: Record<string, unknown> = {}, signal?: AbortSignal) => {
     const current = state.current
     let response: Response
     try {
       response = await fetch('/api/study', {
         method: 'POST',
         credentials: guest ? 'same-origin' : 'include',
-        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-        body: JSON.stringify({ ...fields, op, guest, ...(guest ? { progress: current?.progress ?? readGuest() } : { rev: current?.rev }) }),
+        headers: { 'Content-Type': 'application/json' },
+        signal,
+        body: JSON.stringify({
+          ...fields,
+          op,
+          guest,
+          haveCatalog: catalogReady.current,
+          ...(guest ? { progress: current?.progress ?? readGuest() } : { rev: current?.rev }),
+        }),
       })
-    } catch { throw new Error('Your connection was interrupted. Check your connection and try again.') }
+    } catch (reason) {
+      if (reason instanceof DOMException && reason.name === 'AbortError') throw reason
+      throw new Error('Your connection was interrupted. Check your connection and try again.')
+    }
     const payload: Result = await response.json().catch(() => ({}))
     if (!response.ok || payload.error) {
       const code = (payload as { code?: string }).code
@@ -134,16 +149,27 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
       window.location.replace('/complete-profile')
       return payload
     }
-    if (payload.progress) {
-      const progress = payload.progress
+    const progress = payload.progress ?? current?.progress
+    if (progress) {
       const activeTest = progress.tests[0]
       const serverDeadline = (payload as { serverDeadlineMs?: number }).serverDeadlineMs
       if (activeTest && serverDeadline && activeTest.until) {
         activeTest.until = serverDeadline
       }
+      if (payload.module) {
+        progress.modules = { ...(progress.modules ?? {}), [payload.module.subject]: payload.module }
+      }
+      rememberQuestions(questionCache.current, [
+        ...(payload.bank ?? []),
+        payload.question,
+        payload.nextQuestion,
+        payload.review,
+        ...(payload.questions ?? []),
+      ])
       const next = {
         ...current,
         ...payload,
+        rev: payload.rev ?? current?.rev ?? 0,
         progress,
         catalog: payload.catalog ?? current?.catalog ?? [],
         bank: mergeQuestions(current?.bank, [
@@ -154,13 +180,28 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
           ...(payload.questions ?? []),
         ]),
       } as Data
+      if (next.catalog.length) catalogReady.current = true
       state.current = next
       setData(next)
-      if (payload.module) setModuleView(payload.module)
-      if (payload.question) setModuleQuestion(payload.question)
-      if (op.startsWith('module_')) {
+      const staleGoto = op === 'module_goto' && payload.module && payload.module.index !== moduleIndex.current
+      if (payload.module && !staleGoto) {
+        moduleIndex.current = payload.module.index
+        setModuleView(payload.module)
+      }
+      if (payload.question && !staleGoto) setModuleQuestion(payload.question)
+      if (op.startsWith('module_') && !staleGoto) {
         if (payload.review && payload.attempt) {
           setReview({ id: payload.attempt.id, pick: payload.attempt.pick, ok: payload.attempt.ok })
+          setReviewQuestion(payload.review as Question)
+        } else if (op !== 'module_goto' && op !== 'module_open') {
+          setReview(null)
+          setReviewQuestion(null)
+        } else if (payload.question && payload.module?.latest[payload.question.id] && payload.review) {
+          setReview({
+            id: payload.question.id,
+            pick: payload.module.latest[payload.question.id].pick,
+            ok: payload.module.latest[payload.question.id].ok,
+          })
           setReviewQuestion(payload.review as Question)
         } else {
           setReview(null)
@@ -215,6 +256,9 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
     if (!questionId || indexed.has(questionId)) return
     void request('questions', { ids: [questionId] }).catch(() => null)
   }, [questionId, indexed, request])
+  useEffect(() => {
+    answerMutation.current = null
+  }, [moduleView?.index, questionId])
 
   async function mutate(op: string, fields: Record<string, unknown> = {}, message?: string, done?: (result: Result) => void) {
     if (pending.current && op.startsWith('module_')) {
@@ -285,10 +329,60 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
     focusNext.current = true
     go(next.pool || next.subject ? 'Custom test' : 'Create test')
   }
+  async function prefetchModule(subject: string, ids: string[], index: number) {
+    const missing = nearbyIds(ids, index).filter((id) => !questionCache.current.has(id))
+    if (!missing.length) return
+    try {
+      const result = await request('questions', { ids: missing, subject }, moduleAbort.current?.signal)
+      rememberQuestions(questionCache.current, result.questions ?? [])
+    } catch {
+      /* prefetch is best-effort */
+    }
+  }
+  function showCachedQuestion(subject: string, index: number) {
+    const current = state.current
+    const moduleState = current?.progress.modules?.[subject] ?? moduleView
+    if (!moduleState) return false
+    const id = moduleState.ids[index]
+    const cached = id ? questionCache.current.get(id) : undefined
+    if (!cached) return false
+    const nextModule = { ...moduleState, subject, index }
+    moduleIndex.current = index
+    setModuleView(nextModule)
+    setModuleQuestion(cached)
+    const latest = moduleState.latest[id]
+    if (latest && cached.answer !== undefined) {
+      setReview({ id, pick: latest.pick, ok: latest.ok })
+      setReviewQuestion(cached as Question)
+    } else if (latest) {
+      setReview({ id, pick: latest.pick, ok: latest.ok })
+      setReviewQuestion(null)
+      void retryReview(id)
+    } else {
+      setReview(null)
+      setReviewQuestion(null)
+    }
+    void request('module_goto', { subject, index }, moduleAbort.current?.signal).catch(() => null)
+    void prefetchModule(subject, moduleState.ids, index)
+    return true
+  }
   async function openModule(subject: string, restart = false) {
+    moduleAbort.current?.abort()
+    moduleAbort.current = new AbortController()
     setModuleSubject(subject)
     go('Module')
-    await mutate('module_open', { subject, restart })
+    const opened = await mutate('module_open', { subject, restart })
+    if (opened && state.current?.progress.modules?.[subject]) {
+      const mod = state.current.progress.modules[subject]
+      void prefetchModule(subject, mod.ids, mod.index)
+    }
+  }
+  function gotoModule(index: number) {
+    if (showCachedQuestion(moduleSubject, index)) return
+    void mutate('module_goto', { subject: moduleSubject, index }).then(() => {
+      const mod = state.current?.progress.modules?.[moduleSubject]
+      if (mod) void prefetchModule(moduleSubject, mod.ids, mod.index)
+    })
   }
   async function retryReview(id: string) {
     const result = await request('review', { id })
@@ -301,7 +395,9 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
   function answer(pick: number) {
     if (!test || !questionId) return
     setSaveState('saving')
-    void mutate('answer', { id: questionId, pick, mutationId: crypto.randomUUID() }, undefined, (response) => {
+    if (!answerMutation.current) answerMutation.current = crypto.randomUUID()
+    void mutate('answer', { id: questionId, pick, mutationId: answerMutation.current }, undefined, (response) => {
+      answerMutation.current = null
       setSaveState('saved')
       window.setTimeout(() => setSaveState('idle'), 2000)
       const updated = response.progress?.tests[0]
@@ -339,7 +435,33 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
   const hooks = {
     busy, progress: p,
     canBookmark: !guest && (ent?.bookmarkLimit ?? 1) > 0,
-    onBookmark: (id: string) => mutate('flag', { id }, p.flags.includes(id) ? 'Bookmark removed.' : 'Question bookmarked.'),
+    onBookmark: (id: string) => {
+      const current = state.current
+      if (!current) return Promise.resolve(false)
+      const flagged = current.progress.flags.includes(id)
+      const flags = flagged ? current.progress.flags.filter((item) => item !== id) : [...current.progress.flags, id]
+      const next = { ...current, progress: { ...current.progress, flags } }
+      state.current = next
+      setData(next)
+      setNotice(flagged ? 'Bookmark removed.' : 'Question bookmarked.')
+      void request('flag', { id }).catch((reason) => {
+        const rollback = state.current
+        if (!rollback) return
+        const restored = {
+          ...rollback,
+          progress: {
+            ...rollback.progress,
+            flags: flagged
+              ? [...rollback.progress.flags, id]
+              : rollback.progress.flags.filter((item) => item !== id),
+          },
+        }
+        state.current = restored
+        setData(restored)
+        handleError(reason)
+      })
+      return Promise.resolve(true)
+    },
     onNote: guest ? undefined : (id: string, text: string) => mutate('note', { id, text }, 'Note saved.'),
     onReport: guest ? undefined : setReport,
     onMedai: setMedai,
@@ -415,7 +537,9 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
             onAnswer={(pick) => {
               const id = moduleView.ids[moduleView.index]
               setSaveState('saving')
-              void mutate('module_answer', { subject: moduleSubject, id, pick, mutationId: crypto.randomUUID() }, undefined, (response) => {
+              if (!answerMutation.current) answerMutation.current = crypto.randomUUID()
+              void mutate('module_answer', { subject: moduleSubject, id, pick, mutationId: answerMutation.current }, undefined, (response) => {
+                answerMutation.current = null
                 setSaveState('saved')
                 if (response.attempt) setReview({ id: response.attempt.id, pick: response.attempt.pick, ok: response.attempt.ok })
                 if (response.review) setReviewQuestion(response.review as Question)
@@ -429,13 +553,13 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
               })
             }}
             onPrev={() => {
-              void mutate('module_goto', { subject: moduleSubject, index: Math.max(0, moduleView.index - 1) })
+              gotoModule(Math.max(0, moduleView.index - 1))
             }}
             onNext={() => {
-              void mutate('module_goto', { subject: moduleSubject, index: Math.min(moduleView.ids.length - 1, moduleView.index + 1) })
+              gotoModule(Math.min(moduleView.ids.length - 1, moduleView.index + 1))
             }}
             onGoto={(index) => {
-              void mutate('module_goto', { subject: moduleSubject, index })
+              gotoModule(index)
             }}
             onBookmark={(id) => void hooks.onBookmark(id)}
             onReport={hooks.onReport}

@@ -9,12 +9,13 @@ export type BankRow = {
   answer: number
   why?: string
   ref?: string
+  active?: boolean
 }
 
 type DbCall = (path: string, data?: unknown | null, method?: string) => Promise<unknown>
 
 const ITEM_FIELDS =
-  'id,subject,topic,stem,choices,answer,why,ref'
+  'id,subject,topic,stem,choices,answer,why,ref,active'
 
 export async function loadFullPaidBank(db: DbCall): Promise<BankRow[]> {
   const bank: BankRow[] = []
@@ -45,18 +46,24 @@ export async function loadNeededStudyItems(
     }),
   ]
   if (!paid) return demoPool
-  return loadItemsByIds(db, ids)
+  return loadItemsByIds(db, ids, { activeOnly: false })
 }
 
-export async function loadItemsByIds(db: DbCall, ids: string[]): Promise<BankRow[]> {
+export async function loadItemsByIds(
+  db: DbCall,
+  ids: string[],
+  options?: { activeOnly?: boolean },
+): Promise<BankRow[]> {
   const unique = [...new Set(ids.filter(Boolean))]
   if (!unique.length) return []
+  const activeOnly = options?.activeOnly !== false
   const chunks: BankRow[] = []
   for (let i = 0; i < unique.length; i += 80) {
     const slice = unique.slice(i, i + 80)
     const inList = slice.map(encodeURIComponent).join(',')
+    const active = activeOnly ? '&active=eq.true' : ''
     const rows = (await db(
-      `items?id=in.(${inList})&select=${ITEM_FIELDS}`,
+      `items?id=in.(${inList})${active}&select=${ITEM_FIELDS}`,
     )) as BankRow[]
     chunks.push(...rows)
   }
@@ -116,10 +123,10 @@ export async function loadBankForMutation(
   }
   if (op === 'answer' || op === 'flag' || op === 'note') {
     const id = String(body.id ?? '')
-    return loadItemsByIds(db, [id])
+    return loadItemsByIds(db, [id], { activeOnly: false })
   }
   if (op === 'finish' && active?.ids?.length) {
-    return loadItemsByIds(db, active.ids)
+    return loadItemsByIds(db, active.ids, { activeOnly: false })
   }
   return []
 }

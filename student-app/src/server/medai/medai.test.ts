@@ -70,6 +70,8 @@ describe('medai context', () => {
         officialAnswerIndex: 0,
         officialAnswerLetter: 'a',
         reviewedExplanation: 'Because A',
+        unverifiedExplanation: null,
+        explanationStatus: 'clinically_approved',
         reference: 'Ref',
         examples: [],
       },

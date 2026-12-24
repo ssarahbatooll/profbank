@@ -5,7 +5,7 @@ for (const [role, width] of [['admin', 390], ['superadmin', 1440]] as const) {
     test.skip(process.env.PB_E2E_ISOLATED !== '1', 'Uses synthetic staff accounts on the local Supabase HTTP fixture.')
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/admin/login')
-    await page.getByLabel('Student ID or email').fill(`${role}@example.test`)
+    await page.getByLabel('Email').fill(`${role}@example.test`)
     await page.getByLabel('Password', { exact: true }).fill('fixture-password')
     await page.getByRole('button', { name: 'Sign in', exact: true }).click()
     await expect(page).toHaveURL(/\/admin\/dashboard/)

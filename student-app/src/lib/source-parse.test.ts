@@ -49,4 +49,32 @@ describe('source-parse', () => {
     expect(f.answer).toBe(0)
     expect(f.choices.length).toBe(3)
   })
+
+  it('treats needs_review as an editorial flag, not clinician approval', () => {
+    const flagged = parseSourceRecord({
+      source_id: 'X-3',
+      stem: 'Question?',
+      options_json: '{"a":"A","b":"B","c":"C"}',
+      possible_key: 'b',
+      explanation: 'Because B.',
+      needs_review: 'yes',
+    })
+    expect(flagged.ok).toBe(false)
+    if (!flagged.ok) expect(flagged.issues).toContain('flagged_needs_review')
+  })
+
+  it('does not invent an explanation or default a missing key to A', () => {
+    const missing = parseSourceRecord({
+      source_id: 'X-2',
+      stem: 'Question?',
+      options_json: '{"a":"A","b":"B","c":"C"}',
+      possible_key: '',
+      explanation: '',
+    })
+    expect(missing.ok).toBe(false)
+    if (!missing.ok) {
+      expect(missing.issues).toContain('invalid_answer_key')
+      expect(missing.issues).toContain('missing_explanation')
+    }
+  })
 })

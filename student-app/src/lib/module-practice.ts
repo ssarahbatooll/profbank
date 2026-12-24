@@ -17,7 +17,7 @@ export type QuestionStatus = {
   at: number
 }
 
-export type ModuleAttempt = QuestionStatus & { id: string }
+export type ModuleAttempt = QuestionStatus & { id: string; mutationId?: string }
 
 export type ModuleState = {
   ids: string[]

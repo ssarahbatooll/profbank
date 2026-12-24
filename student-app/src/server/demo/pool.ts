@@ -1,6 +1,7 @@
 import { sample } from '@/lib/engine'
 import { getSetting } from '../admin/queries'
 import { adminRest } from '../admin/rest'
+import { readStudyCache, writeStudyCache } from '../study-cache'
 import type { DemoConfig } from '@/lib/demo-entitlements'
 
 export type PoolItem = {
@@ -16,8 +17,12 @@ export type PoolItem = {
 }
 
 export async function getDemoConfig(): Promise<DemoConfig> {
+  const cached = readStudyCache<DemoConfig>('demo-config')
+  if (cached) return cached
   const raw = await getSetting('demo')
-  return (raw ?? {}) as DemoConfig
+  const value = (raw ?? {}) as DemoConfig
+  writeStudyCache('demo-config', value)
+  return value
 }
 
 export function capDemoPoolPerSubject(items: PoolItem[], perModule: number): PoolItem[] {
@@ -31,6 +36,8 @@ export function capDemoPoolPerSubject(items: PoolItem[], perModule: number): Poo
 }
 
 export async function loadDemoPoolItems(perModule = 15): Promise<PoolItem[]> {
+  const cached = readStudyCache<PoolItem[]>(`demo-pool:${perModule}`)
+  if (cached) return cached
   try {
     const rows = await adminRest<
       { question_id: string; guest_visible: boolean; active: boolean }[]
@@ -42,7 +49,9 @@ export async function loadDemoPoolItems(perModule = 15): Promise<PoolItem[]> {
     )
     const order = new Map(ids.map((id, i) => [id, i]))
     const sorted = items.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))
-    return capDemoPoolPerSubject(sorted, perModule)
+    const capped = capDemoPoolPerSubject(sorted, perModule)
+    writeStudyCache(`demo-pool:${perModule}`, capped)
+    return capped
   } catch {
     return capDemoPoolPerSubject(fallbackPool(), perModule)
   }
@@ -53,6 +62,8 @@ function fallbackPool(): PoolItem[] {
 }
 
 export async function publishedCountsBySubject(): Promise<Map<string, number>> {
+  const cached = readStudyCache<[string, number][]>('published-counts')
+  if (cached) return new Map(cached)
   const map = new Map<string, number>()
   try {
     for (let offset = 0; offset < 20000; offset += 1000) {
@@ -63,6 +74,7 @@ export async function publishedCountsBySubject(): Promise<Map<string, number>> {
       for (const r of rows) map.set(r.subject, (map.get(r.subject) ?? 0) + 1)
       if (rows.length < 1000) break
     }
+    writeStudyCache('published-counts', [...map.entries()])
   } catch {
     /* empty */
   }

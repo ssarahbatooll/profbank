@@ -31,7 +31,10 @@ if (!url) {
   process.exit(1)
 }
 
-const files = fs.readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()
+const files = fs
+  .readdirSync(dir)
+  .filter((f) => f.endsWith('.sql') && !f.endsWith('.rollback.sql'))
+  .sort()
 const client = new pg.Client({ connectionString: url, ssl: { rejectUnauthorized: false } })
 await client.connect()
 try {
@@ -53,15 +56,16 @@ try {
       continue
     }
     const sql = fs.readFileSync(path.join(dir, f), 'utf8')
+    const selfManaged = /^\s*begin;/i.test(sql)
     console.log('Applying', f, '…')
-    await client.query('begin')
+    if (!selfManaged) await client.query('begin')
     try {
       await client.query(sql)
       await client.query('insert into public._pb_schema_migrations (filename) values ($1)', [f])
-      await client.query('commit')
+      if (!selfManaged) await client.query('commit')
       console.log('  ok')
     } catch (err) {
-      await client.query('rollback')
+      if (!selfManaged) await client.query('rollback')
       throw err
     }
   }

@@ -242,7 +242,7 @@ export function StudyOverview({ name, guest, exam, catalog, meta, progress, mode
       <PageIntro label="Progress" title="Performance" description="See what is sticking and where a second look might help." />
       {!s.answered ? <EmptyState icon={Target} title="Your progress starts here" description="Answer a few questions to see your accuracy, coverage, and study patterns."><button className="pb-button-primary" onClick={() => onPractice()}>Start practicing</button></EmptyState> :
         <div className="pb-two-col">
-          <section className="pb-panel pb-ring-card"><ScoreRing value={s.accuracy} label="Answer accuracy" /><div><h2>Answer accuracy</h2><p>{s.correct} correct · {answers.length - s.correct} incorrect</p><p className="pb-helper">All submitted answers, including repeats.</p></div></section>
+          <section className="pb-panel pb-ring-card"><ScoreRing value={s.accuracy} label="Answer accuracy" /><div><h2>Answer accuracy</h2><p>{s.correct} correct · {Math.max(0, s.answered - s.correct)} incorrect</p><p className="pb-helper">All submitted answers, including repeats.</p></div></section>
           <section className="pb-panel pb-ring-card"><ScoreRing value={s.coverage} label="Bank coverage" /><div><h2>Bank coverage</h2><p>{s.covered} of {catalog.length} available questions</p><p className="pb-helper">Unique questions only.</p></div></section>
         </div>}
       <ActivityCalendar insights={s} />

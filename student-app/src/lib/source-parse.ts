@@ -1,5 +1,7 @@
 /** Parse master/source MCQ fields into pb_items shape. */
 
+import { parseAnswerKey } from './answer-key'
+
 const BOOK_TO_SUBJECT: Record<string, string> = {
   'Medicine-I': 'Medicine I',
   'Medicine-II': 'Medicine II',
@@ -73,17 +75,16 @@ export type SourceParseIssue =
   | 'empty_stem'
   | 'missing_options'
   | 'invalid_answer_key'
+  | 'missing_explanation'
   | 'flagged_needs_review'
 
 export function answerIndexFromKey(
   possibleKey: string | null | undefined,
   choiceCount: number,
 ): number | null {
-  const k = (possibleKey ?? '').trim().toLowerCase()
-  if (k.length !== 1 || k < 'a' || k > 'z') return null
-  const i = k.charCodeAt(0) - 97
-  if (i < 0 || i >= choiceCount) return null
-  return i
+  const choices = Array.from({ length: Math.max(0, choiceCount) }, (_, i) => `option-${i}`)
+  const parsed = parseAnswerKey(possibleKey, choices)
+  return parsed.ok ? parsed.index : null
 }
 
 export type SourceItemFields = {
@@ -125,8 +126,11 @@ export function parseSourceRecord(source: {
   }
   const choices = choicesFromOptionsJson(source.options_json)
   if (choices.length < 3) issues.push('missing_options')
-  const answer = answerIndexFromKey(source.possible_key, choices.length)
-  if (answer === null) issues.push('invalid_answer_key')
+  const answer = parseAnswerKey(source.possible_key, choices)
+  if (!answer.ok) issues.push('invalid_answer_key')
+  const why = (source.explanation ?? '').trim()
+  const ref = (source.reference ?? '').trim()
+  if (!why) issues.push('missing_explanation')
   if (issues.length) return { ok: false, id: id || 'unknown', issues }
   return {
     ok: true,
@@ -136,9 +140,9 @@ export function parseSourceRecord(source: {
       topic: (source.topic ?? 'General').trim(),
       stem,
       choices,
-      answer: answer as number,
-      why: (source.explanation ?? '').trim() || 'Pending editorial review.',
-      ref: (source.reference ?? '').trim() || 'See source PDF',
+      answer: answer.ok ? answer.index : -1,
+      why,
+      ref,
     },
   }
 }

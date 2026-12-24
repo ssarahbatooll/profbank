@@ -1,3 +1,4 @@
+import { requireAnswerIndex } from '@/lib/answer-key'
 import { sourceToItemFields } from '@/lib/source-parse'
 import { writeAudit } from './audit'
 import type { AdminContext } from './context'
@@ -120,7 +121,7 @@ export async function updatePublishedItem(
 ) {
   if (!hasPermission(ctx.user.role, 'academics.questions')) throw new Error('Forbidden')
   if (patch.choices.length < 3 || patch.choices.length > 5) throw new Error('Need 3–5 choices')
-  if (patch.answer < 0 || patch.answer >= patch.choices.length) throw new Error('Invalid answer index')
+  patch.answer = requireAnswerIndex(patch.answer, patch.choices)
 
   const rows = await adminRest<Record<string, unknown>[]>(
     `pb_items?id=eq.${encodeURIComponent(itemId)}&select=*&limit=1`,

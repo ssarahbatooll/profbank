@@ -6,7 +6,6 @@ import {
 } from '@/server/require-session'
 import { jsonSessionDenied } from '@/server/session-response'
 import { runStudy, type StudyBody } from '@/server/study'
-import { getEnv } from '@/server/env'
 import { NextResponse } from 'next/server'
 
 export async function POST(req: Request) {
@@ -18,35 +17,22 @@ export async function POST(req: Request) {
         { status: 400 },
       )
     }
-    const bearer = req.headers.get('authorization')?.replace(/^Bearer /, '')
+    const authStarted = Date.now()
     const profbank = await requireProfbankSessionDetailed()
     if (!profbank.ok) return jsonSessionDenied(profbank)
-    if (bearer) {
-      const env = getEnv()
-      const userRes = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
-        headers: {
-          apikey: env.SUPABASE_SERVICE_ROLE_KEY!,
-          Authorization: 'Bearer ' + bearer,
-        },
-      })
-      if (userRes.ok) {
-        const user = await userRes.json()
-        if (user.id !== profbank.userId) {
-          return NextResponse.json(
-            { error: 'Session mismatch. Sign in again.', code: 'SESSION_MISMATCH' },
-            { status: 409 },
-          )
-        }
-      }
-    }
+    const authMs = Date.now() - authStarted
+    const started = Date.now()
     const result = await runStudy(body, {
       userId: profbank.userId,
-      token: bearer,
       deviceSessionId: profbank.sessionId,
     })
     void touchDeviceSession(profbank.sessionId)
+    const elapsed = Date.now() - started
     return NextResponse.json(result, {
-      headers: { 'Cache-Control': 'no-store' },
+      headers: {
+        'Cache-Control': 'no-store',
+        'Server-Timing': `auth;dur=${authMs}, study;dur=${elapsed}`,
+      },
     })
   } catch (e) {
     if (e instanceof SessionRevokedError) {
