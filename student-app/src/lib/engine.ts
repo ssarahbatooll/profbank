@@ -32,6 +32,7 @@ export type Progress = {
   cards: StudyItem[]
   tasks: StudyItem[]
   achievements?: Record<string, number>
+  modules?: Record<string, import('./module-practice').ModuleState>
 }
 
 export const sample: DemoQuestion[] = [
@@ -111,26 +112,47 @@ export function change(
 
   if (op === 'start') {
     check(!t || t.done, 'Resume the current test first')
+    const subjects = Array.isArray(b.subjects)
+      ? (b.subjects as unknown[]).map(String).filter(Boolean)
+      : b.subject
+        ? [String(b.subject)]
+        : []
     let pool = bank.filter(
       (x) =>
-        (!b.subject || x.subject === b.subject) &&
+        (!subjects.length || subjects.includes(x.subject)) &&
         (!b.topic || x.topic === b.topic),
     )
     const past = new Map<string, boolean>()
+    const skipped = new Set<string>()
     for (const test of [...p.tests].sort((a, b) => a.started - b.started)) {
-      for (const answer of test.answers) past.set(answer.id, answer.ok)
+      for (const answer of test.answers) {
+        past.set(answer.id, answer.ok)
+        if (answer.pick < 0) skipped.add(answer.id)
+        else skipped.delete(answer.id)
+      }
     }
-    if (b.pool === 'Unused') pool = pool.filter((x) => !past.has(x.id))
+    for (const state of Object.values(p.modules ?? {})) {
+      for (const [id, status] of Object.entries(state.latest)) {
+        past.set(id, status.ok)
+        if (status.skipped) skipped.add(id)
+        else skipped.delete(id)
+      }
+    }
+    if (b.pool === 'Unused' || b.pool === 'Unattempted') pool = pool.filter((x) => !past.has(x.id))
     if (b.pool === 'Marked') pool = pool.filter((x) => p.flags.includes(x.id))
     if (b.pool === 'Incorrect')
-      pool = pool.filter((x) => past.get(x.id) === false)
+      pool = pool.filter((x) => past.get(x.id) === false && !skipped.has(x.id))
+    if (b.pool === 'Skipped') pool = pool.filter((x) => skipped.has(x.id))
+    if (b.pool === 'Attempted') pool = pool.filter((x) => past.has(x.id))
     check(pool.length, 'No questions match these filters')
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1))
       ;[pool[i], pool[j]] = [pool[j], pool[i]]
     }
+    const cap = Math.max(1, Number(b.maxCount) || 200)
+    const requested = b.count === 'all' ? pool.length : Number(b.count) || 5
     const ids = pool
-      .slice(0, Math.max(1, Math.min(40, Number(b.count) || 5)))
+      .slice(0, Math.max(1, Math.min(cap, requested)))
       .map((x) => x.id)
     p.tests.unshift({
       ids,
@@ -196,6 +218,9 @@ export function display(
       t.done || !t.until ? t.answers.map((a) => a.id) : [],
     ),
   )
+  for (const state of Object.values(p.modules ?? {})) {
+    for (const id of Object.keys(state.latest)) visible.add(id)
+  }
   return bank.map(({ answer, why, ref, ...q }) =>
     visible.has(q.id) ? { ...q, answer, why, ref } : q,
   )

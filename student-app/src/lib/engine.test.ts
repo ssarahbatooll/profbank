@@ -10,7 +10,8 @@ describe('demo tutor flow', () => {
     expect(hidden).toBeDefined()
     expect(hidden).not.toHaveProperty('answer')
 
-    p = change(p, { op: 'answer', id, pick: -1 }, sample)
+    const wrong = sample.find((q) => q.id === id)!.answer === 0 ? 1 : 0
+    p = change(p, { op: 'answer', id, pick: wrong }, sample)
     const revealed = display(p, sample).find((q) => q.id === id)
     expect(revealed?.why).toBeTruthy()
 
@@ -19,6 +20,19 @@ describe('demo tutor flow', () => {
 
     p = change(p, { op: 'start', pool: 'Incorrect' }, sample)
     expect(p.tests[0].ids).toEqual([id])
+  })
+})
+
+describe('custom tests', () => {
+  it('filters by multiple subjects and allows more than 40 questions', () => {
+    const bank = Array.from({ length: 50 }, (_, i) => ({
+      ...sample[i % sample.length],
+      id: `q-${i}`,
+      subject: i < 45 ? 'Medicine I' : 'Surgery I',
+    }))
+    const p = change(fresh(), { op: 'start', subjects: ['Medicine I'], count: 45, maxCount: 200 }, bank)
+    expect(p.tests[0].ids).toHaveLength(45)
+    expect(p.tests[0].ids.every((id) => bank.find((q) => q.id === id)?.subject === 'Medicine I')).toBe(true)
   })
 })
 

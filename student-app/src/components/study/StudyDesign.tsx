@@ -72,13 +72,13 @@ export function StudySectionTabs({
 
 export function StudyNav({ items, view, onGo }: { items: string[]; view: string; onGo: (view: string) => void }) {
   const [more, setMore] = useState(false)
-  const current = view === 'Results' ? 'Previous tests' : view
+  const current = view === 'Results' ? 'Previous tests' : ['Custom test', 'Revision', 'Module'].includes(view) ? 'Create test' : view
   const item = (name: string) => {
     const Icon = icons[name]
     return name === 'Admin' ? <Link key={name} href="/admin/dashboard" className="pb-nav-item"><Icon /> Admin portal</Link> : (
       <button key={name} type="button" className="pb-nav-item" aria-current={current === name ? 'page' : undefined}
         onClick={() => { setMore(false); onGo(name) }}>
-        <Icon aria-hidden="true" /><span>{labels[name] ?? name}</span>
+        {Icon ? <Icon aria-hidden="true" /> : null}<span>{labels[name] ?? name}</span>
       </button>
     )
   }
@@ -196,11 +196,12 @@ export function ActivityCalendar({ insights, length = 28 }: { insights: ReturnTy
   )
 }
 
-export function StudyOverview({ name, guest, exam, catalog, meta, progress, mode, limit, onGo, onPractice }: {
+export function StudyOverview({ name, guest, exam, catalog, meta, progress, mode, limit, onGo, onPractice, onModule }: {
   name?: string; guest: boolean; exam?: string; catalog: CatalogItem[];
   meta?: { subject: string; publishedCount: number }[]; progress: Progress;
   mode: 'home' | 'performance'; limit?: number;
   onGo: (view: string) => void; onPractice: (filters?: { subject?: string; pool?: string }) => void;
+  onModule?: (subject: string) => void;
 }) {
   const s = studyInsights(progress, catalog)
   const test = progress.tests[0]
@@ -291,7 +292,7 @@ export function StudyOverview({ name, guest, exam, catalog, meta, progress, mode
         const done = rows.filter((q) => s.unique.has(q.id)).length
         const [Icon, bg, color] = subjectStyle[name] ?? [BookOpen, '#e3f1e9', '#016e5e']
         const locked = !rows.length
-        return <button key={name} className="pb-subject-card" onClick={() => locked ? onGo('Plans') : onPractice({ subject: name })}>
+        return <button key={name} className="pb-subject-card" onClick={() => locked ? onGo('Plans') : onModule ? onModule(name) : onPractice({ subject: name })}>
           <span className="pb-subject-card__icon" style={{ background: bg, color }}><Icon aria-hidden="true" /></span>
           <span className="pb-subject-card__body"><strong>{name}</strong><span className="pb-subject-card__meta">{locked ? 'Not included in this preview' : `${done} of ${rows.length} practiced`}</span>
           {!locked && <progress aria-label={`${name} coverage`} value={done} max={rows.length} />}</span>

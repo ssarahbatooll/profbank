@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowRight, BookOpen, Check, History, LogOut, RefreshCw, X } from 'lucide-react'
+import { ArrowRight, Check, History, LogOut, RefreshCw, X } from 'lucide-react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useProfbankSessionRefresh } from '@/hooks/useProfbankSessionRefresh'
@@ -15,7 +15,11 @@ import type { EffectiveEntitlements } from '@/lib/demo-entitlements'
 import { milestoneName, studyDate, type CatalogItem } from '@/lib/study-insights'
 import { AccountDevicesPanel } from './AccountDevicesPanel'
 import { ReportQuestionDialog } from './ReportQuestionDialog'
-import { AnswerReview, LiveQuestion, PracticeSetup, TestResults, type PracticeFilters, type Question } from './Practice'
+import { PracticeSetup, TestResults, type PracticeFilters, type Question } from './Practice'
+import { PracticeHub } from './PracticeHub'
+import { QuestionWorkspace } from './QuestionWorkspace'
+import { mergeQuestions } from '@/lib/review-payload'
+import type { ModuleState, PublicQuestion } from '@/lib/module-practice'
 import {
   Achievements,
   EmptyState,
@@ -43,6 +47,12 @@ type Result = Partial<Data> & {
   offers?: Offer[]
   posts?: ForumPost[]
   profileComplete?: boolean
+  review?: Question | null
+  question?: PublicQuestion | null
+  nextQuestion?: PublicQuestion | null
+  questions?: PublicQuestion[]
+  attempt?: Answer | null
+  module?: ModuleState & { subject: string }
 }
 const views = [
   'Dashboard',
@@ -81,6 +91,10 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
   const [filters, setFilters] = useState<PracticeFilters>({})
   const [filterVersion, setFilterVersion] = useState(0)
   const [review, setReview] = useState<Answer | null>(null)
+  const [reviewQuestion, setReviewQuestion] = useState<Question | null>(null)
+  const [moduleSubject, setModuleSubject] = useState('')
+  const [moduleView, setModuleView] = useState<(ModuleState & { subject: string }) | null>(null)
+  const [moduleQuestion, setModuleQuestion] = useState<PublicQuestion | null>(null)
   const [results, setResults] = useState<{ started: number; celebrate: boolean } | null>(null)
   const [seconds, setSeconds] = useState<number | null>(null)
   const [posts, setPosts] = useState<ForumPost[]>([])
@@ -127,9 +141,34 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
       if (activeTest && serverDeadline && activeTest.until) {
         activeTest.until = serverDeadline
       }
-      const next = { ...current, ...payload, progress } as Data
+      const next = {
+        ...current,
+        ...payload,
+        progress,
+        catalog: payload.catalog ?? current?.catalog ?? [],
+        bank: mergeQuestions(current?.bank, [
+          ...(payload.bank ?? []),
+          payload.question,
+          payload.nextQuestion,
+          payload.review,
+          ...(payload.questions ?? []),
+        ]),
+      } as Data
       state.current = next
       setData(next)
+      if (payload.module) setModuleView(payload.module)
+      if (payload.question) setModuleQuestion(payload.question)
+      if (op.startsWith('module_')) {
+        if (payload.review && payload.attempt) {
+          setReview({ id: payload.attempt.id, pick: payload.attempt.pick, ok: payload.attempt.ok })
+          setReviewQuestion(payload.review as Question)
+        } else {
+          setReview(null)
+          setReviewQuestion(null)
+        }
+      } else if (payload.review) {
+        setReviewQuestion(payload.review as Question)
+      }
       if (guest) {
         try { localStorage.setItem('pbDemo', JSON.stringify(next.progress)) }
         catch { setNotice('This browser could not save demo progress for your next visit.') }
@@ -170,10 +209,20 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
     const timer = window.setTimeout(() => setNotice(''), 4500)
     return () => window.clearTimeout(timer)
   }, [notice])
-  const indexed = useMemo(() => new Map(data?.bank.map((q) => [q.id, q])), [data?.bank])
+  const indexed = useMemo(() => new Map((data?.bank ?? []).map((q) => [q.id, q])), [data?.bank])
   const question = (id: string) => indexed.get(id)
+  useEffect(() => {
+    if (!questionId || indexed.has(questionId)) return
+    void request('questions', { ids: [questionId] }).catch(() => null)
+  }, [questionId, indexed, request])
 
   async function mutate(op: string, fields: Record<string, unknown> = {}, message?: string, done?: (result: Result) => void) {
+    if (pending.current && op.startsWith('module_')) {
+      const started = Date.now()
+      while (pending.current && Date.now() - started < 15000) {
+        await new Promise((resolve) => window.setTimeout(resolve, 40))
+      }
+    }
     if (pending.current) return false
     pending.current = true
     setBusy(true)
@@ -198,6 +247,11 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
   }
 
   async function loadSection(next: string) {
+    if (next === 'Bookmarks' || next === 'Notebook') {
+      const ids = next === 'Bookmarks' ? state.current?.progress.flags ?? [] : Object.keys(state.current?.progress.notes ?? {})
+      if (ids.length) await request('questions', { ids }).catch(() => null)
+      return
+    }
     if (next !== 'Discussion' && next !== 'Plans') return
     if (guest && next === 'Plans') {
       setOffers([{ tier: 'standard', first: true, price: 1000, link: '' }, { tier: 'medai', first: true, price: 2500, link: '' }])
@@ -221,10 +275,24 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
     void loadSection(next)
   }
   function practice(next: PracticeFilters = {}) {
+    const unfinished = state.current?.progress.tests[0]
+    if (unfinished && !unfinished.done && !next.pool && !next.subject) {
+      go('Custom test')
+      return
+    }
     setFilters(next)
     setFilterVersion((version) => version + 1)
     focusNext.current = true
-    go('Create test')
+    go(next.pool || next.subject ? 'Custom test' : 'Create test')
+  }
+  async function openModule(subject: string, restart = false) {
+    setModuleSubject(subject)
+    go('Module')
+    await mutate('module_open', { subject, restart })
+  }
+  async function retryReview(id: string) {
+    const result = await request('review', { id })
+    if (result.review) setReviewQuestion(result.review as Question)
   }
   function openResults(started: number, celebrate: boolean) {
     setResults({ started, celebrate })
@@ -239,7 +307,11 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
       const updated = response.progress?.tests[0]
       const last = updated?.answers.at(-1)
       focusNext.current = true
-      if (!test.until && last) setReview(last)
+      if (!test.until && last) {
+        setReview(last)
+        if (response.review) setReviewQuestion(response.review as Question)
+        else void retryReview(last.id)
+      }
       else if (updated?.done) openResults(updated.started, true)
     })
   }
@@ -316,32 +388,107 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
           {needsSignIn ? <Link className="pb-button-ghost" href="/">Sign in</Link> : <button className="pb-button-ghost" onClick={() => view === 'Plans' || view === 'Discussion' ? void loadSection(view) : void reload()}>Refresh</button>}
           <button className="pb-icon-button" aria-label="Dismiss error" onClick={() => setError('')}><X aria-hidden="true" /></button></div></div>}
         {(view === 'Dashboard' || view === 'Performance') && <StudyOverview name={name} guest={guest} exam={data.exam} catalog={data.catalog} meta={data.catalogMeta} progress={p}
-          mode={view === 'Dashboard' ? 'home' : 'performance'} limit={ent?.paid ? undefined : ent?.questionLimit} onGo={go} onPractice={practice} />}
-        {view === 'Create test' && (review ? <AnswerReview key={review.id} q={question(review.id)} answer={review} hooks={hooks} last={test?.done}
-          next={() => { focusNext.current = true; setReview(null); if (test?.done) openResults(test.started, true) }} /> : active && test ? q ?
-            <>
-            {saveState !== 'idle' && (
-              <p className="pb-helper" aria-live="polite" style={{ marginBottom: 8 }}>
-                {saveState === 'saving' && 'Saving…'}
-                {saveState === 'saved' && 'Saved'}
-                {saveState === 'retry' && 'Connection interrupted — retrying may help.'}
-                {saveState === 'error' && 'Could not save — try again.'}
-              </p>
-            )}
-            <LiveQuestion key={`${test.started}:${questionId}`} q={q} test={test} remaining={test.until ? seconds : null} hooks={hooks} onAnswer={answer}
-              onFinish={() => void mutate('finish', {}, undefined, () => openResults(test.started, true))} />
-            </> :
-            <EmptyState icon={BookOpen} title="Question unavailable" description="This question isn’t accessible in your current bank. You can finish the round and review any submitted answers.">
-              <button className="pb-button-primary" disabled={busy} onClick={() => void mutate('finish', {}, undefined, () => openResults(test.started, false))}>Finish round</button>
-            </EmptyState> : <PracticeSetup key={filterVersion} filters={filters} catalog={data.catalog} progress={p} timed={!guest && (ent?.timedMode ?? true)} max={ent?.questionLimit ?? 40}
-              busy={busy} onStart={(fields) => void mutate('start', fields, undefined, () => { focusNext.current = true; setReview(null) })} />)}
+          mode={view === 'Dashboard' ? 'home' : 'performance'} limit={ent?.paid ? undefined : ent?.questionLimit} onGo={go} onPractice={practice} onModule={(subject) => void openModule(subject)} />}
+        {view === 'Create test' && (
+          <PracticeHub
+            catalog={data.catalog}
+            progress={p}
+            meta={data.catalogMeta}
+            paid={!!ent?.paid}
+            demoLimit={ent?.questionLimit ?? 15}
+            onModule={(subject, restart) => void openModule(subject, restart)}
+            onCustom={() => go('Custom test')}
+            onRevision={(pool, subject) => practice({ pool, subject })}
+          />
+        )}
+        {view === 'Module' && moduleView && (
+          <QuestionWorkspace
+            question={moduleQuestion}
+            review={reviewQuestion}
+            attempt={review}
+            index={moduleView.index}
+            total={moduleView.ids.length}
+            moduleState={moduleView}
+            progress={p}
+            busy={busy}
+            saveState={saveState === 'saving' ? 'Saving…' : saveState === 'saved' ? 'Saved' : saveState === 'retry' ? 'Connection interrupted — retrying may help.' : saveState === 'error' ? 'Could not save — try again.' : 'idle'}
+            onAnswer={(pick) => {
+              const id = moduleView.ids[moduleView.index]
+              setSaveState('saving')
+              void mutate('module_answer', { subject: moduleSubject, id, pick, mutationId: crypto.randomUUID() }, undefined, (response) => {
+                setSaveState('saved')
+                if (response.attempt) setReview({ id: response.attempt.id, pick: response.attempt.pick, ok: response.attempt.ok })
+                if (response.review) setReviewQuestion(response.review as Question)
+              })
+            }}
+            onSkip={() => {
+              const id = moduleView.ids[moduleView.index]
+              void mutate('module_skip', { subject: moduleSubject, id }, undefined, (response) => {
+                if (response.attempt) setReview({ id: response.attempt.id, pick: -1, ok: false })
+                if (response.review) setReviewQuestion(response.review as Question)
+              })
+            }}
+            onPrev={() => {
+              void mutate('module_goto', { subject: moduleSubject, index: Math.max(0, moduleView.index - 1) })
+            }}
+            onNext={() => {
+              void mutate('module_goto', { subject: moduleSubject, index: Math.min(moduleView.ids.length - 1, moduleView.index + 1) })
+            }}
+            onGoto={(index) => {
+              void mutate('module_goto', { subject: moduleSubject, index })
+            }}
+            onBookmark={(id) => void hooks.onBookmark(id)}
+            onReport={hooks.onReport}
+            onMedai={setMedai}
+            onRetryReview={() => moduleQuestion && void retryReview(moduleQuestion.id)}
+          />
+        )}
+        {(view === 'Custom test' || view === 'Revision') && (active && test ? (
+          <QuestionWorkspace
+            question={q ?? reviewQuestion}
+            review={review ? (reviewQuestion ?? question(review.id) ?? null) : null}
+            attempt={review}
+            index={review ? Math.max(0, test.answers.length - 1) : test.answers.length}
+            total={test.ids.length}
+            navIds={test.ids}
+            progress={p}
+            busy={busy}
+            saveState={saveState === 'saving' ? 'Saving…' : saveState === 'saved' ? 'Saved' : saveState === 'retry' ? 'Connection interrupted — retrying may help.' : saveState === 'error' ? 'Could not save — try again.' : 'idle'}
+            timedRemaining={test.until ? seconds : null}
+            onAnswer={answer}
+            onSkip={() => answer(-1)}
+            onPrev={() => {
+              const previous = test.answers[Math.max(0, (review ? test.answers.length - 2 : test.answers.length - 1))]
+              if (!previous || test.until) return
+              setReview(previous)
+              void retryReview(previous.id)
+            }}
+            onNext={() => {
+              focusNext.current = true
+              setReview(null)
+              setReviewQuestion(null)
+              if (test.done) openResults(test.started, true)
+            }}
+            onGoto={(nextIndex) => {
+              const answered = test.answers[nextIndex]
+              if (!answered || test.until) return
+              setReview(answered)
+              void retryReview(answered.id)
+            }}
+            onBookmark={(id) => void hooks.onBookmark(id)}
+            onReport={hooks.onReport}
+            onMedai={setMedai}
+            onRetryReview={() => review && void retryReview(review.id)}
+          />
+        ) : <PracticeSetup key={filterVersion} filters={filters} catalog={data.catalog} progress={p} timed={!guest && (ent?.timedMode ?? true)} max={ent?.paid ? 200 : ent?.questionLimit ?? 15}
+              busy={busy} onStart={(fields) => void mutate('start', fields, undefined, () => { focusNext.current = true; setReview(null); setReviewQuestion(null); go('Custom test') })} />)}
         {view === 'Results' && resultTest && <TestResults key={resultTest.started} test={resultTest} earned={results.celebrate} hooks={hooks} catalog={data.catalog} question={question}
           onPractice={() => { setResults(null); practice() }} />}
         {view === 'Previous tests' && <><PageIntro label="Your library" title="Previous tests" description="Pick up an unfinished round or review your reasoning." />
           {!p.tests.length && <EmptyState icon={History} title="Your test history starts here" description="Create your first practice test to begin tracking your performance."><button className="pb-button-primary" onClick={() => practice()}>Create a test</button></EmptyState>}
           {p.tests.map((t, i) => <section key={t.sessionId ?? `${t.started}-${i}`} className="pb-panel pb-tool-row">
             <div><h2>{t.until ? 'Timed practice' : 'Tutor practice'}</h2><p className="pb-helper">{studyDate(t.started)} · {t.done ? `${t.answers.filter((a) => a.ok).length}/${testSize(t)} correct` : `${t.answers.length}/${testSize(t)} submitted`}</p></div>
-            <button className="pb-button-ghost" onClick={() => t.done ? openResults(t.started, false) : practice()}>{t.done ? 'Review' : 'Resume'} <ArrowRight aria-hidden="true" /></button>
+            <button className="pb-button-ghost" onClick={() => t.done ? openResults(t.started, false) : go('Custom test')}>{t.done ? 'Review' : 'Resume'} <ArrowRight aria-hidden="true" /></button>
           </section>)}</>}
         {(view === 'Planner' || view === 'Flashcards') && <StudyList key={view} kind={view === 'Planner' ? 'tasks' : 'cards'} items={view === 'Planner' ? p.tasks : p.cards} busy={busy} exam={data.exam}
           onAdd={(fields) => mutate(view === 'Planner' ? 'tasks' : 'cards', fields, view === 'Planner' ? 'Study task added.' : 'Flashcard created.')}

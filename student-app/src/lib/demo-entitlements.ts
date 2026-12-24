@@ -107,27 +107,28 @@ export function resolveEntitlements(input: {
   }
 }
 
-export function uniqueDemoAttempts<T extends { answers: { id: string }[] }>(p: { tests: T[] }): Set<string> {
+export function uniqueDemoAttempts<T extends { answers: { id: string }[] }>(p: {
+  tests: T[]
+  modules?: Record<string, { latest?: Record<string, unknown> }>
+}): Set<string> {
   const ids = new Set<string>()
   for (const t of p.tests) {
     for (const a of t.answers) {
       if (a.id) ids.add(a.id)
     }
   }
+  for (const state of Object.values(p.modules ?? {})) {
+    for (const id of Object.keys(state.latest ?? {})) ids.add(id)
+  }
   return ids
 }
 
 export function uniqueDemoAttemptsInSubject<T extends { answers: { id: string }[] }>(
-  p: { tests: T[] },
+  p: { tests: T[]; modules?: Record<string, { latest?: Record<string, unknown> }> },
   subject: string,
   catalog: { id: string; subject: string }[],
 ): Set<string> {
   const poolIds = new Set(catalog.filter((q) => q.subject === subject).map((q) => q.id))
-  const ids = new Set<string>()
-  for (const t of p.tests) {
-    for (const a of t.answers) {
-      if (a.id && poolIds.has(a.id)) ids.add(a.id)
-    }
-  }
-  return ids
+  const ids = uniqueDemoAttempts(p)
+  return new Set([...ids].filter((id) => poolIds.has(id)))
 }

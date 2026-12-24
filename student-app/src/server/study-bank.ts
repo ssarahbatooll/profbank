@@ -28,6 +28,26 @@ export async function loadFullPaidBank(db: DbCall): Promise<BankRow[]> {
   return bank
 }
 
+export async function loadNeededStudyItems(
+  db: DbCall,
+  progress: Progress,
+  paid: boolean,
+  demoPool: BankRow[],
+): Promise<BankRow[]> {
+  const ids = [
+    ...(progress.tests[0] && !progress.tests[0].done ? progress.tests[0].ids : []),
+    ...progress.flags,
+    ...Object.keys(progress.notes),
+    ...Object.values(progress.modules ?? {}).flatMap((m) => {
+      const current = m.ids[m.index]
+      const nearby = m.ids.slice(Math.max(0, m.index - 1), m.index + 3)
+      return current ? nearby : []
+    }),
+  ]
+  if (!paid) return demoPool
+  return loadItemsByIds(db, ids)
+}
+
 export async function loadItemsByIds(db: DbCall, ids: string[]): Promise<BankRow[]> {
   const unique = [...new Set(ids.filter(Boolean))]
   if (!unique.length) return []
@@ -73,9 +93,24 @@ export async function loadBankForMutation(
   if (!paid) return demoPool
 
   if (op === 'start') {
+    const subjects = Array.isArray(body.subjects)
+      ? (body.subjects as unknown[]).map(String).filter(Boolean)
+      : body.subject
+        ? [String(body.subject)]
+        : []
+    if (subjects.length > 1) {
+      const rows: BankRow[] = []
+      for (const subject of subjects) {
+        rows.push(...(await loadPaidPool(db, subject, body.topic ? String(body.topic) : null)))
+      }
+      return rows
+    }
+    if (!subjects.length && !body.subject) {
+      return loadPaidPool(db, null, body.topic ? String(body.topic) : null)
+    }
     return loadPaidPool(
       db,
-      body.subject ? String(body.subject) : null,
+      subjects[0] ?? null,
       body.topic ? String(body.topic) : null,
     )
   }

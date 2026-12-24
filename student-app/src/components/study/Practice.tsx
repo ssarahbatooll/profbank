@@ -22,25 +22,48 @@ export function PracticeSetup({ catalog, filters, progress, timed, max, busy, on
   catalog: CatalogItem[]; filters: PracticeFilters; progress: Progress; timed: boolean; max: number; busy: boolean;
   onStart: (data: Record<string, unknown>) => void;
 }) {
-  const [subject, setSubject] = useState(filters.subject ?? '')
+  const [subjects, setSubjects] = useState<string[]>(filters.subject ? [filters.subject] : [])
   const [topic, setTopic] = useState('')
   const [pool, setPool] = useState(filters.pool ?? 'All')
   const [mode, setMode] = useState('Tutor')
-  const [count, setCount] = useState('5')
+  const [count, setCount] = useState('10')
   const past = new Map<string, boolean>()
+  const skipped = new Set<string>()
   for (const test of [...progress.tests].sort((a, b) => a.started - b.started)) {
-    for (const a of test.answers) past.set(a.id, a.ok)
+    for (const a of test.answers) {
+      past.set(a.id, a.ok)
+      if (a.pick < 0) skipped.add(a.id)
+      else skipped.delete(a.id)
+    }
   }
-  const scoped = catalog.filter((q) => !subject || q.subject === subject)
+  for (const state of Object.values(progress.modules ?? {})) {
+    for (const [id, status] of Object.entries(state.latest)) {
+      past.set(id, status.ok)
+      if (status.skipped) skipped.add(id)
+      else skipped.delete(id)
+    }
+  }
+  const allSubjects = [...new Set(catalog.map((q) => q.subject))].sort()
+  const scoped = catalog.filter((q) => !subjects.length || subjects.includes(q.subject))
   const available = scoped.filter((q) => (!topic || topic === q.topic) &&
-    (pool === 'Unused' ? !past.has(q.id) : pool === 'Incorrect' ? past.get(q.id) === false :
-      pool === 'Marked' ? progress.flags.includes(q.id) : true)).length
-  const allowed = Math.min(available, max, 40)
+    (pool === 'Unused' || pool === 'Unattempted' ? !past.has(q.id) :
+      pool === 'Incorrect' ? past.get(q.id) === false && !skipped.has(q.id) :
+      pool === 'Skipped' ? skipped.has(q.id) :
+      pool === 'Marked' ? progress.flags.includes(q.id) :
+      pool === 'Attempted' ? past.has(q.id) : true)).length
+  const allowed = Math.min(available, max, 200)
   return <>
     <PageIntro label="Practice" title="Create test" description="Build a focused round, or mix topics for broader revision." />
     <form className="pb-panel pb-flow pb-setup" onSubmit={(e) => {
       e.preventDefault()
-      if (!busy && allowed) onStart({ subject, topic, pool, timed: mode === 'Timed', count: Math.min(Number(count) || 1, allowed) })
+      if (!busy && allowed) onStart({
+        subjects,
+        subject: subjects.length === 1 ? subjects[0] : '',
+        topic,
+        pool,
+        timed: mode === 'Timed',
+        count: count === 'all' ? allowed : Math.min(Number(count) || 1, allowed),
+      })
     }}>
       <fieldset><legend>Study mode</legend>
         <div className="pb-mode-grid">
@@ -49,17 +72,40 @@ export function PracticeSetup({ catalog, filters, progress, timed, max, busy, on
         </div>
       </fieldset>
       <div className="pb-form-grid">
-        <label>Subject<select className="pb-select" value={subject} onChange={(e) => { setSubject(e.target.value); setTopic('') }}>
-          <option value="">All subjects</option>{[...new Set(catalog.map((q) => q.subject))].sort().map((s) => <option key={s}>{s}</option>)}
-        </select></label>
+        <fieldset>
+          <legend>Modules</legend>
+          <div className="pb-actions">
+            <button type="button" className="pb-button-ghost" onClick={() => { setSubjects([]); setTopic('') }}>All modules</button>
+            {allSubjects.map((name) => (
+              <label key={name} className="pb-check">
+                <input
+                  type="checkbox"
+                  checked={subjects.includes(name)}
+                  onChange={() => {
+                    setSubjects((current) => current.includes(name) ? current.filter((s) => s !== name) : [...current, name])
+                    setTopic('')
+                  }}
+                />
+                {name}
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <label>Topic<select className="pb-select" value={topic} onChange={(e) => setTopic(e.target.value)}>
           <option value="">All topics</option>{[...new Set(scoped.map((q) => q.topic))].sort().map((s) => <option key={s}>{s}</option>)}
         </select></label>
         <label>Question pool<select className="pb-select" value={pool} onChange={(e) => setPool(e.target.value)}>
-          <option value="All">All questions</option><option value="Unused">Unseen questions</option><option value="Incorrect">Incorrect or skipped</option><option value="Marked">Bookmarked</option>
+          <option value="All">All questions</option><option value="Unused">Unattempted questions</option><option value="Incorrect">Incorrect questions</option><option value="Skipped">Skipped questions</option><option value="Marked">Bookmarked</option><option value="Attempted">Previously attempted</option>
         </select></label>
         <label>Number of questions<input className="pb-input" type="number" min={1} max={Math.max(1, allowed)} required
           value={count && allowed ? String(Math.min(Number(count), allowed)) : count} onChange={(e) => setCount(e.target.value)} /></label>
+        <div className="pb-actions">
+          {[10, 20, 30, 40].map((n) => (
+            <button key={n} type="button" className="pb-button-ghost" onClick={() => setCount(String(Math.min(n, Math.max(1, allowed))))}>{n}</button>
+          ))}
+          <button type="button" className="pb-button-ghost" onClick={() => setCount('all')}>All matching</button>
+        </div>
+        {available > 200 && <p className="pb-helper">Formal tests are limited to 200 questions. Use continuous module practice to work through an entire module.</p>}
       </div>
       <div className="pb-actions pb-end"><p className="pb-helper" aria-live="polite">{available ? `${available} matching ${available === 1 ? 'question' : 'questions'}` : 'No questions match. Try a broader topic or pool.'}</p>
         <button className="pb-button-primary" disabled={busy || !allowed}>{busy ? 'Starting…' : 'Begin test'}<ArrowRight aria-hidden="true" /></button></div>
@@ -106,8 +152,28 @@ export function LiveQuestion({ q, test, remaining, hooks, onAnswer, onFinish }: 
   </article>
 }
 
-export function AnswerReview({ q, answer, hooks, next, last }: { q?: Question; answer: Answer; hooks: Hooks; next?: () => void; last?: boolean }) {
-  if (!q || q.answer === undefined) return <EmptyState icon={HelpCircle} title="Question no longer available" description="Your answer is still included in the score." />
+export function AnswerReview({ q, answer, hooks, next, last, onRetry }: { q?: Question; answer: Answer; hooks: Hooks; next?: () => void; last?: boolean; onRetry?: () => void }) {
+  if (!q || q.answer === undefined) {
+    return (
+      <article className="pb-panel pb-quiz pb-flow">
+        {q && <p className="stem">{q.stem}</p>}
+        {q && (
+          <ol className="pb-review-options">
+            {q.choices.map((choice, i) => (
+              <li key={i} className={`pb-option ${i === answer.pick ? 'bad' : ''}`}>
+                <b aria-hidden="true">{String.fromCharCode(65 + i)}</b>
+                <span>{choice}{i === answer.pick ? <small>Your answer</small> : null}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+        <EmptyState icon={HelpCircle} title="Explanation unavailable" description="Your answer was saved. Retry to load the official explanation, or continue to the next question.">
+          {onRetry && <button type="button" className="pb-button-primary" onClick={onRetry}>Retry explanation</button>}
+          {next && <button type="button" className="pb-button-ghost" onClick={next}>{last ? 'See results' : 'Next question'}</button>}
+        </EmptyState>
+      </article>
+    )
+  }
   const status = answer.ok ? 'Correct answer' : answer.pick < 0 ? 'Question skipped' : 'Not quite — review the reasoning';
   return <article className="pb-panel pb-quiz pb-flow">
     <p className="pb-eyebrow">{q.subject} / {q.topic}</p>

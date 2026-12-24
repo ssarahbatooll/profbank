@@ -27,7 +27,10 @@ export function studyInsights(p: Progress, catalog: CatalogItem[], now = Date.no
     if (!days.has(key)) days.set(key, { questions: new Set(), cards: new Set(), correct: 0, answered: 0, task: false })
     return days.get(key)!
   }
-  const attempts = p.tests.flatMap((t) => t.answers).filter((a) => a.pick >= 0)
+  const moduleAttempts = Object.values(p.modules ?? {}).flatMap((m) =>
+    m.attempts.filter((a) => a.pick >= 0).map((a) => ({ id: a.id, pick: a.pick, ok: a.ok, at: a.at })),
+  )
+  const attempts = [...p.tests.flatMap((t) => t.answers), ...moduleAttempts].filter((a) => a.pick >= 0)
   const unique = new Set(attempts.map((a) => a.id))
   const covered = catalog.filter((q) => unique.has(q.id)).length
   const latest = new Map<string, boolean>()
@@ -46,6 +49,17 @@ export function studyInsights(p: Progress, catalog: CatalogItem[], now = Date.no
           seconds += Math.min(120, (a.at - previous) / 1000)
         }
         previous = a.at
+      }
+    }
+  }
+  for (const state of Object.values(p.modules ?? {})) {
+    for (const attempt of state.attempts) {
+      if (attempt.pick >= 0) latest.set(attempt.id, attempt.ok)
+      if (attempt.at && attempt.pick >= 0) {
+        const d = day(attempt.at)
+        d.questions.add(attempt.id)
+        d.answered++
+        d.correct += Number(attempt.ok)
       }
     }
   }
