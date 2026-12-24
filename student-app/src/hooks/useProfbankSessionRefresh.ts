@@ -24,7 +24,7 @@ export function useProfbankSessionRefresh(
           error?: string
         }
         if (cancelled) return
-        if (d.code === 'SESSION_REVOKED' || /another device/i.test(d.error ?? '')) {
+        if (d.code === 'SESSION_REVOKED') {
           onRevoked?.(d.error ?? SESSION_REVOKED_MESSAGE)
           return
         }

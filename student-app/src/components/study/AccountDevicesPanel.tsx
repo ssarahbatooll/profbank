@@ -89,7 +89,7 @@ export function AccountDevicesPanel() {
       </ul>
       {loading && <div className="pb-skeleton" role="status" aria-label="Loading devices" />}
       <p className="pb-helper">
-        Profbank keeps one active sign-in at a time. Signing in on another browser or phone ends this session.
+        Phone, laptop, and extra tabs stay signed in together. A session ends only when you sign out.
       </p>
       {!loading && !devices.length && !err && <p className="pb-helper">No active session details to show.</p>}
       <button type="button" className="pb-button-ghost" disabled={busy || loading} onClick={() => void revokeAll()}>

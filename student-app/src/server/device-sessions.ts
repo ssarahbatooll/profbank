@@ -11,12 +11,14 @@ function headers() {
   }
 }
 
+const SESSION_TTL_DAYS = 36500
+
 export async function createDeviceSession(userId: string, userAgent?: string | null) {
   const env = getEnv()
   const r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/pb_create_device_session`, {
     method: 'POST',
     headers: headers(),
-    body: JSON.stringify({ uid: userId, agent: userAgent ?? null, ttl_days: 90 }),
+    body: JSON.stringify({ uid: userId, agent: userAgent ?? null, ttl_days: SESSION_TTL_DAYS }),
   })
   if (!r.ok) throw new Error('Could not start device session')
   const text = await r.text()
@@ -51,7 +53,6 @@ export async function getDeviceSessionStatus(
   if (!row) return 'missing'
   if (row.user_id !== userId) return 'foreign'
   if (row.revoked_at) return 'revoked'
-  if (Date.parse(row.expires_at) <= Date.now()) return 'expired'
   return 'active'
 }
 
@@ -72,7 +73,7 @@ export async function touchDeviceSession(sessionId: string) {
   await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/pb_touch_device_session`, {
     method: 'POST',
     headers: { ...headers(), Prefer: 'return=minimal' },
-    body: JSON.stringify({ sid: sessionId, ttl_days: 90 }),
+    body: JSON.stringify({ sid: sessionId, ttl_days: SESSION_TTL_DAYS }),
   }).catch(() => null)
 }
 
@@ -114,8 +115,7 @@ export async function listDeviceSessions(userId: string) {
   const q =
     'user_id=eq.' +
     encodeURIComponent(userId) +
-    '&revoked_at=is.null&expires_at=gt.' +
-    encodeURIComponent(new Date().toISOString()) +
+    '&revoked_at=is.null' +
     '&select=id,created_at,last_seen_at,expires_at,user_agent,label&order=last_seen_at.desc'
   const r = await fetch(`${env.SUPABASE_URL}/rest/v1/pb_device_sessions?${q}`, {
     headers: headers(),

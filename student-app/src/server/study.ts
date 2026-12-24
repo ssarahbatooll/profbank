@@ -1,4 +1,5 @@
 import { change, check, display, fresh, sample, type Progress } from '@/lib/engine'
+import { mergeProgress } from '@/lib/merge-progress'
 import { awardMilestones } from '@/lib/study-insights'
 import { createDeviceSession } from './device-sessions'
 import { getEnv, supabaseConfigured } from './env'
@@ -78,6 +79,29 @@ export async function loadStudyUser(uid: string) {
       '&select=id,username,email,full_name,college,exam,role,blocked,plan,expires,rev,progress,session_generation,demo_medai_used,demo_onboarded,profile_complete',
   )) as PbUser[]
   return rows[0] ?? null
+}
+
+async function saveMergedProgress(user: PbUser, where: string, progress: Progress) {
+  let next = progress
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const saved = (await db('users' + where + '&rev=eq.' + user.rev, {
+      progress: next,
+      rev: user.rev + 1,
+    }, 'PATCH')) as unknown[]
+    if (saved.length) {
+      user.rev++
+      user.progress = next
+      return next
+    }
+    const latest = await loadStudyUser(user.id)
+    check(latest, 'Account unavailable')
+    const remote = latest.progress?.tests ? latest.progress : fresh()
+    if (!remote.modules) remote.modules = {}
+    next = mergeProgress(next, remote)
+    user.rev = latest.rev
+  }
+  check(false, 'Could not save progress. Try again.')
+  return next
 }
 
 export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
@@ -594,7 +618,7 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
   }
 
   if (b.op !== 'load') {
-    check(!guest && b.rev === user.rev, 'Progress changed on another device. Refresh.')
+    check(!guest, 'Sign in again')
     if (!paid && b.op === 'start') {
       const subject = b.subject ? String(b.subject) : ''
       const catalogForSubject = bank
@@ -665,12 +689,7 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     }
     if (!guest) {
       awardMilestones(p, bank, paid)
-      const saved = (await db('users' + where + '&rev=eq.' + user.rev, {
-        progress: p,
-        rev: user.rev + 1,
-      }, 'PATCH')) as unknown[]
-      check(saved.length, 'Progress changed. Refresh.')
-      user.rev++
+      p = await saveMergedProgress(user, where, p)
     }
   }
 

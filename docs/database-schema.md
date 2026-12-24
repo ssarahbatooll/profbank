@@ -30,7 +30,7 @@ Apply files in `db/migrations/` or `db/all_in_one.sql`.
 
 ## RPC
 
-- `pb_start_session(uid)` — single active session
+- `pb_create_device_session(uid)` — one row per signed-in screen; other screens stay active
 - `pb_check_session(uid, expected)`
 - `pb_reserve(uid)` — MedAI pilot budget
 - `pb_pay(...)` — manual payment activation

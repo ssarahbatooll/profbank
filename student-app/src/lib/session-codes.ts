@@ -1,5 +1,5 @@
 export const SESSION_REVOKED_MESSAGE =
-  'Your Profbank account was signed in on another device. Please sign in again to continue.'
+  'This device was signed out. Sign in again to continue.'
 
 export type SessionErrorCode = 'SESSION_REVOKED' | 'SESSION_EXPIRED' | 'SESSION_MISSING' | 'SESSION_MISMATCH'
 

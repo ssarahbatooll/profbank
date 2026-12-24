@@ -39,14 +39,7 @@ export async function POST(req: Request) {
         message: SESSION_REVOKED_MESSAGE,
       })
     }
-    if (status === 'expired') {
-      return jsonSessionDenied({
-        ok: false,
-        code: 'SESSION_EXPIRED',
-        message: 'Your session expired. Sign in again.',
-      })
-    }
-    if (status !== 'active' || !user) {
+    if ((status !== 'active' && status !== 'expired') || !user) {
       return jsonSessionDenied({ ok: false, code: 'SESSION_INVALID', message: 'Sign in again.' })
     }
     if (!isAllowedSignInEmail(user.email) || user.blocked) {

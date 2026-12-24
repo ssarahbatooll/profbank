@@ -6,7 +6,8 @@ import { getEnv } from './env'
 const COOKIE = 'pb_session'
 const REFRESH_COOKIE = 'pb_refresh'
 
-const SESSION_MAX_AGE = 60 * 60 * 24 * 90
+/** Browser cookie lifetime. Sessions stay valid until the student signs out. */
+export const SESSION_MAX_AGE = 60 * 60 * 24 * 400
 
 export type SessionPayload = { uid: string; sid: string; exp: number; gen?: number }
 
@@ -26,7 +27,6 @@ export function verifySessionToken(token: string, secret: string): SessionPayloa
     return null
   }
   const payload = JSON.parse(Buffer.from(body, 'base64url').toString()) as SessionPayload
-  if (payload.exp < Date.now() / 1000) return null
   if (!payload.sid && payload.gen != null) {
     return null
   }

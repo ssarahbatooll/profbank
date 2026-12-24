@@ -33,7 +33,8 @@ export async function requireProfbankSessionDetailed(): Promise<ProfbankSessionR
     }
   }
   if (status === 'expired') {
-    return { ok: false, code: 'SESSION_EXPIRED', message: 'Your session expired. Sign in again.' }
+    void renewSessionCookie(session.uid, session.sid)
+    return { ok: true, userId: session.uid, sessionId: session.sid }
   }
   return { ok: false, code: 'SESSION_INVALID', message: 'Sign in again.' }
 }

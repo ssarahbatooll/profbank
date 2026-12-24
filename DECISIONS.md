@@ -1,16 +1,14 @@
 # Decisions log
 
-## 2026-12-24 — Single active device session (restored)
+## 2026-12-25 — Multiple signed-in screens until explicit logout
 
-**Supersedes** the 2025-12-23 multi-device decision.
+**Supersedes** the 2026-12-24 single active device decision.
 
-**Policy:** One **active** authenticated device per student. New sign-in atomically revokes prior sessions. Multiple tabs in the same browser share one `pb_session` cookie. Session policy uses server-issued `sid` only (no IP / user-agent fingerprinting).
+**Policy:** Phone, laptop, and extra browsers stay signed in together. A session ends only when that device signs out, or when all devices are signed out. Session policy uses server-issued `sid` only (no IP / user-agent fingerprinting). Progress saves merge answers from every screen.
 
-**Implementation:** `db/migrations/014_single_active_device.sql` — advisory lock + revoke-all + insert in `pb_create_device_session`; rolling 90-day expiry on `pb_touch_device_session`.
+**Implementation:** `db/migrations/018_multi_device_durable_sessions.sql` — `pb_create_device_session` inserts without revoking other rows; unrevoked sessions stay valid until logout.
 
-**UX:** Revoked clients receive `SESSION_REVOKED` and the message: *Your Profbank account was signed in on another device. Please sign in again to continue.*
-
-See `docs/authentication.md`.
+**UX:** Revoked clients receive `SESSION_REVOKED` and the message: *This device was signed out. Sign in again to continue.*
 
 See `docs/authentication.md`.
 
