@@ -137,14 +137,36 @@ export function mergeRelationalTests(progress: Progress, relational: Test[]): Pr
   return merged
 }
 
+export async function getTestSessionDeadlineMs(sessionId: string): Promise<number | null> {
+  const env = getEnv()
+  const r = await fetch(
+    `${env.SUPABASE_URL}/rest/v1/pb_test_sessions?id=eq.${encodeURIComponent(sessionId)}&select=deadline_at,status&limit=1`,
+    { headers: headers() },
+  )
+  if (!r.ok) return null
+  const rows = (await r.json()) as { deadline_at: string | null; status: string }[]
+  const row = rows[0]
+  if (!row || row.status !== 'active' || !row.deadline_at) return null
+  const ms = Date.parse(row.deadline_at)
+  return Number.isFinite(ms) ? ms : null
+}
+
+export function serverTimeExpired(deadlineMs: number) {
+  return Date.now() >= deadlineMs
+}
+
 export async function completeTestSession(sessionId: string) {
   const env = getEnv()
-  await fetch(`${env.SUPABASE_URL}/rest/v1/pb_test_sessions?id=eq.${encodeURIComponent(sessionId)}`, {
-    method: 'PATCH',
-    headers: { ...headers(), Prefer: 'return=minimal' },
-    body: JSON.stringify({
-      status: 'completed',
-      completed_at: new Date().toISOString(),
-    }),
-  }).catch(() => null)
+  const now = new Date().toISOString()
+  await fetch(
+    `${env.SUPABASE_URL}/rest/v1/pb_test_sessions?id=eq.${encodeURIComponent(sessionId)}&status=eq.active`,
+    {
+      method: 'PATCH',
+      headers: { ...headers(), Prefer: 'return=minimal' },
+      body: JSON.stringify({
+        status: 'completed',
+        completed_at: now,
+      }),
+    },
+  ).catch(() => null)
 }

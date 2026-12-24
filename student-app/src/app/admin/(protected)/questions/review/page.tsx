@@ -33,8 +33,9 @@ export default async function AdminReviewPage() {
           </ul>
         ) : (
           <p className="pb-helper">
-            No rows in <code>pb_question_versions</code> yet. After CSV import, structural (803),
-            inspection (978), and clinical (3,629) queues populate from editorial flags.
+            Run <code>npm run reconcile-sources</code> for master CSV stats and{' '}
+            <code>npm run sync-bank-from-source</code> to refresh quarantine reports under{' '}
+            <code>editorial/reports/</code>. Publish only Sarah-approved IDs in Questions.
           </p>
         )}
       </section>

@@ -69,13 +69,81 @@ export function choicesFromOptionsJson(raw: string | null | undefined): string[]
   return choicesFromOptions(parsed as Record<string, string>)
 }
 
-export function answerIndexFromKey(possibleKey: string | null | undefined, choiceCount: number): number {
+export type SourceParseIssue =
+  | 'empty_stem'
+  | 'missing_options'
+  | 'invalid_answer_key'
+  | 'flagged_needs_review'
+
+export function answerIndexFromKey(
+  possibleKey: string | null | undefined,
+  choiceCount: number,
+): number | null {
   const k = (possibleKey ?? '').trim().toLowerCase()
-  if (k.length !== 1 || k < 'a' || k > 'z') return 0
+  if (k.length !== 1 || k < 'a' || k > 'z') return null
   const i = k.charCodeAt(0) - 97
-  return i >= 0 && i < choiceCount ? i : 0
+  if (i < 0 || i >= choiceCount) return null
+  return i
 }
 
+export type SourceItemFields = {
+  id: string
+  subject: string
+  topic: string
+  stem: string
+  choices: string[]
+  answer: number
+  why: string
+  ref: string
+}
+
+export type SourceParseResult =
+  | { ok: true; fields: SourceItemFields }
+  | { ok: false; id: string; issues: SourceParseIssue[] }
+
+export function parseSourceRecord(source: {
+  source_id?: string
+  id?: string
+  book?: string | null
+  subject?: string | null
+  topic?: string | null
+  stem?: string | null
+  options_json?: string | null
+  possible_key?: string | null
+  explanation?: string | null
+  reference?: string | null
+  needs_review?: string | null
+  flags?: string | null
+}): SourceParseResult {
+  const id = (source.source_id ?? source.id ?? '').trim()
+  const issues: SourceParseIssue[] = []
+  if (!id) issues.push('empty_stem')
+  const stem = (source.stem ?? '').trim()
+  if (!stem) issues.push('empty_stem')
+  if ((source.needs_review ?? '').trim().toLowerCase() === 'yes' || (source.flags ?? '').trim()) {
+    issues.push('flagged_needs_review')
+  }
+  const choices = choicesFromOptionsJson(source.options_json)
+  if (choices.length < 3) issues.push('missing_options')
+  const answer = answerIndexFromKey(source.possible_key, choices.length)
+  if (answer === null) issues.push('invalid_answer_key')
+  if (issues.length) return { ok: false, id: id || 'unknown', issues }
+  return {
+    ok: true,
+    fields: {
+      id,
+      subject: studySubjectFromSource(source),
+      topic: (source.topic ?? 'General').trim(),
+      stem,
+      choices,
+      answer: answer as number,
+      why: (source.explanation ?? '').trim() || 'Pending editorial review.',
+      ref: (source.reference ?? '').trim() || 'See source PDF',
+    },
+  }
+}
+
+/** @deprecated Prefer parseSourceRecord — throws instead of quarantine metadata. */
 export function sourceToItemFields(source: {
   source_id?: string
   id?: string
@@ -88,19 +156,9 @@ export function sourceToItemFields(source: {
   explanation?: string | null
   reference?: string | null
 }) {
-  const choices = choicesFromOptionsJson(source.options_json)
-  if (choices.length < 3) {
-    throw new Error('Source record has fewer than three options')
+  const parsed = parseSourceRecord(source)
+  if (!parsed.ok) {
+    throw new Error(`${parsed.id}: ${parsed.issues.join(', ')}`)
   }
-  const answer = answerIndexFromKey(source.possible_key, choices.length)
-  return {
-    id: source.source_id ?? source.id ?? '',
-    subject: studySubjectFromSource(source),
-    topic: (source.topic ?? 'General').trim(),
-    stem: (source.stem ?? '').trim(),
-    choices,
-    answer,
-    why: (source.explanation ?? '').trim() || 'Pending editorial review.',
-    ref: (source.reference ?? '').trim() || 'See source PDF',
-  }
+  return parsed.fields
 }

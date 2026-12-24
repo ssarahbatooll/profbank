@@ -1,13 +1,70 @@
-import { validateDeviceSession } from './device-sessions'
-import { readSessionCookie } from './session'
+import { SESSION_REVOKED_MESSAGE } from '@/lib/session-codes'
+import { getDeviceSessionStatus, validateDeviceSession } from './device-sessions'
+import { readSessionCookie, renewSessionCookie } from './session'
 
 export type ProfbankSession = { userId: string; sessionId: string }
 
+export type ProfbankSessionDenial = {
+  ok: false
+  code: 'SESSION_REVOKED' | 'SESSION_EXPIRED' | 'SESSION_MISSING' | 'SESSION_INVALID'
+  message: string
+}
+
+export type ProfbankSessionResult =
+  | ({ ok: true } & ProfbankSession)
+  | ProfbankSessionDenial
+
 /** Signed-in student/staff: httpOnly pb_session + live device session (not Supabase JWT). */
-export async function requireProfbankSession(): Promise<ProfbankSession | null> {
+export async function requireProfbankSessionDetailed(): Promise<ProfbankSessionResult> {
   const session = await readSessionCookie()
-  if (!session?.sid) return null
-  const ok = await validateDeviceSession(session.uid, session.sid)
-  if (!ok) return null
-  return { userId: session.uid, sessionId: session.sid }
+  if (!session?.sid) {
+    return { ok: false, code: 'SESSION_MISSING', message: 'Sign in again.' }
+  }
+  const status = await getDeviceSessionStatus(session.uid, session.sid)
+  if (status === 'active') {
+    void renewSessionCookie(session.uid, session.sid)
+    return { ok: true, userId: session.uid, sessionId: session.sid }
+  }
+  if (status === 'revoked') {
+    return {
+      ok: false,
+      code: 'SESSION_REVOKED',
+      message: SESSION_REVOKED_MESSAGE,
+    }
+  }
+  if (status === 'expired') {
+    return { ok: false, code: 'SESSION_EXPIRED', message: 'Your session expired. Sign in again.' }
+  }
+  return { ok: false, code: 'SESSION_INVALID', message: 'Sign in again.' }
+}
+
+export async function requireProfbankSession(): Promise<ProfbankSession | null> {
+  const r = await requireProfbankSessionDetailed()
+  return r.ok ? { userId: r.userId, sessionId: r.sessionId } : null
+}
+
+/** Study runner validates device sid again; used when cookie exists but row was revoked mid-request. */
+export async function assertActiveDeviceSession(userId: string, sessionId: string) {
+  const ok = await validateDeviceSession(userId, sessionId)
+  if (!ok) {
+    const status = await getDeviceSessionStatus(userId, sessionId)
+    if (status === 'revoked') throw new SessionRevokedError()
+    throw new SessionInvalidError()
+  }
+}
+
+export class SessionRevokedError extends Error {
+  code = 'SESSION_REVOKED' as const
+  constructor() {
+    super(SESSION_REVOKED_MESSAGE)
+    this.name = 'SessionRevokedError'
+  }
+}
+
+export class SessionInvalidError extends Error {
+  code = 'SESSION_INVALID' as const
+  constructor() {
+    super('Sign in again.')
+    this.name = 'SessionInvalidError'
+  }
 }

@@ -1,5 +1,6 @@
 import { AppError } from '@/lib/engine'
-import { requireProfbankSession } from '@/server/require-session'
+import { requireProfbankSessionDetailed, SessionRevokedError } from '@/server/require-session'
+import { jsonSessionDenied } from '@/server/session-response'
 import { getEnv } from '@/server/env'
 import { runMedaiChat } from '@/server/medai/run'
 import type { MedaiTutorMode } from '@/server/medai/modes'
@@ -63,10 +64,8 @@ async function loadUser(userId: string) {
 
 export async function POST(req: Request) {
   try {
-    const session = await requireProfbankSession()
-    if (!session) {
-      return NextResponse.json({ error: 'Sign in again.' }, { status: 401 })
-    }
+    const session = await requireProfbankSessionDetailed()
+    if (!session.ok) return jsonSessionDenied(session)
 
     const body = schema.parse(await req.json())
     const user = await loadUser(session.userId)
@@ -88,6 +87,12 @@ export async function POST(req: Request) {
 
     return NextResponse.json(result, { headers: { 'Cache-Control': 'no-store' } })
   } catch (e) {
+    if (e instanceof SessionRevokedError) {
+      return NextResponse.json(
+        { error: e.message, code: 'SESSION_REVOKED' },
+        { status: 409 },
+      )
+    }
     if (e instanceof z.ZodError) {
       return NextResponse.json({ error: 'Invalid MedAI request.' }, { status: 400 })
     }
@@ -96,7 +101,7 @@ export async function POST(req: Request) {
         ? e.message
         : e instanceof Error
           ? e.message
-          : 'MedAI unavailable'
-    return NextResponse.json({ error: message }, { status: 400 })
+          : 'MedAI is temporarily unavailable. You can continue studying normally.'
+    return NextResponse.json({ error: message }, { status: e instanceof AppError ? 400 : 503 })
   }
 }

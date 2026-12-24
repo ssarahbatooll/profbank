@@ -17,7 +17,7 @@ export function LoginForm() {
       const r = await fetch('/api/auth/sign-in', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ studentId: fd.get('studentId'), password: fd.get('password') }),
+        body: JSON.stringify({ email: fd.get('email'), password: fd.get('password') }),
       })
       const d = await r.json()
       if (!r.ok || !d.token) { setError(d.error || 'Could not sign in. Try again.'); return }
@@ -30,14 +30,15 @@ export function LoginForm() {
   return (
     <>
       <form onSubmit={onSubmit}>
-        <label className="pb-label" htmlFor="studentId">
-          Student ID or email
+        <label className="pb-label" htmlFor="email">
+          Email
         </label>
         <input
-          id="studentId"
-          name="studentId"
+          id="email"
+          name="email"
+          type="email"
           className="pb-input"
-          autoComplete="username"
+          autoComplete="email"
           required
         />
         <label className="pb-label" htmlFor="password">
@@ -83,19 +84,19 @@ function ForgotLink() {
       className="mt-2"
       onSubmit={async (e) => {
         e.preventDefault()
-        const id = new FormData(e.currentTarget).get('studentId')
+        const email = new FormData(e.currentTarget).get('email')
         const r = await fetch('/api/auth/forgot-password', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ studentId: id }),
+          body: JSON.stringify({ email }),
         }).then((res) => res.json())
         setMsg(r.message || 'Check your email if an account exists.')
       }}
     >
-      <label className="pb-label" htmlFor="forgot-id">
-        Student ID
+      <label className="pb-label" htmlFor="forgot-email">
+        Email
       </label>
-      <input id="forgot-id" name="studentId" className="pb-input" required />
+      <input id="forgot-email" name="email" type="email" className="pb-input" required autoComplete="email" />
       <button type="submit" className="pb-button-ghost">
         Send reset link
       </button>

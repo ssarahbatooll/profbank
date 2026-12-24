@@ -15,7 +15,7 @@ const schema = z.object({
   email: z.string().email(),
   password: z.string().min(10),
   confirmPassword: z.string().min(10),
-  username: z.string().regex(/^[a-z0-9_]{3,24}$/),
+  username: z.string().regex(/^[a-z0-9_]{3,24}$/).optional(),
   fullName: z.string().min(2).max(80),
   college: z.enum(['DIMC', 'DMC']),
   exam: z.string().regex(/^\d{4}-\d\d-\d\d$/),
@@ -33,14 +33,18 @@ export async function POST(req: Request) {
       throw new AppError('Passwords do not match.')
     }
 
+    const email = b.email.toLowerCase()
+    const { allocateUsernameForEmail } = await import('@/server/allocate-username')
+    const username = b.username?.toLowerCase() ?? (await allocateUsernameForEmail(email))
+
     const sb = createServiceClient()
     const origin = appOrigin(req)
     const { data, error } = await sb.auth.signUp({
-      email: b.email.toLowerCase(),
+      email,
       password: b.password,
       options: {
         data: {
-          username: b.username.toLowerCase(),
+          username,
           full_name: b.fullName,
           college: b.college,
           exam: b.exam,

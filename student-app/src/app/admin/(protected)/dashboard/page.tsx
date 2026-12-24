@@ -3,10 +3,12 @@ import { requireAdmin } from '@/server/admin/context'
 import { getDashboardStats } from '@/server/admin/queries'
 import { Bell, BookOpen, ChartNoAxesCombined, Sparkles, UsersRound } from 'lucide-react'
 
-function Stat({ label, value }: { label: string; value: string | number }) {
+function Stat({ label, value }: { label: string; value: string | number | null }) {
   return (
     <div className="pb-admin-stat">
-      <strong>{typeof value === 'number' ? value.toLocaleString('en-PK') : value}</strong>
+      <strong>
+        {value == null ? '—' : typeof value === 'number' ? value.toLocaleString('en-PK') : value}
+      </strong>
       <span className="pb-helper">{label}</span>
     </div>
   )
@@ -71,6 +73,7 @@ export default async function AdminDashboardPage() {
         <Stat label="Standard plan" value={stats.students.standard} />
         <Stat label="MedAI plan" value={stats.students.medai} />
         <Stat label="Demo users" value={stats.students.demo} />
+        <Stat label="Expired paid access" value={stats.students.expiredPaid ?? null} />
         <Stat label="Revenue this month (PKR)" value={stats.revenue} />
       </div>
 

@@ -1,6 +1,10 @@
 import { AppError } from '@/lib/engine'
 import { touchDeviceSession } from '@/server/device-sessions'
-import { requireProfbankSession } from '@/server/require-session'
+import {
+  requireProfbankSessionDetailed,
+  SessionRevokedError,
+} from '@/server/require-session'
+import { jsonSessionDenied } from '@/server/session-response'
 import { runStudy, type StudyBody } from '@/server/study'
 import { getEnv } from '@/server/env'
 import { NextResponse } from 'next/server'
@@ -15,10 +19,8 @@ export async function POST(req: Request) {
       )
     }
     const bearer = req.headers.get('authorization')?.replace(/^Bearer /, '')
-    const profbank = await requireProfbankSession()
-    if (!profbank) {
-      return NextResponse.json({ error: 'Sign in again on this device.' }, { status: 401 })
-    }
+    const profbank = await requireProfbankSessionDetailed()
+    if (!profbank.ok) return jsonSessionDenied(profbank)
     if (bearer) {
       const env = getEnv()
       const userRes = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
@@ -31,7 +33,7 @@ export async function POST(req: Request) {
         const user = await userRes.json()
         if (user.id !== profbank.userId) {
           return NextResponse.json(
-            { error: 'Session mismatch. Sign in again.' },
+            { error: 'Session mismatch. Sign in again.', code: 'SESSION_MISMATCH' },
             { status: 409 },
           )
         }
@@ -47,10 +49,20 @@ export async function POST(req: Request) {
       headers: { 'Cache-Control': 'no-store' },
     })
   } catch (e) {
+    if (e instanceof SessionRevokedError) {
+      return NextResponse.json(
+        { error: e.message, code: 'SESSION_REVOKED' },
+        { status: 409 },
+      )
+    }
     const message =
       e instanceof AppError || (e instanceof Error && (e as Error & { safe?: boolean }).safe)
         ? (e as Error).message
-        : 'Service unavailable'
-    return NextResponse.json({ error: message }, { status: 400 })
+        : 'Connection problem. Try again in a moment.'
+    const status = e instanceof AppError ? 400 : 503
+    return NextResponse.json(
+      { error: message, code: status === 503 ? 'SERVICE_UNAVAILABLE' : undefined },
+      { status },
+    )
   }
 }

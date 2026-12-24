@@ -1,18 +1,16 @@
 # Decisions log
 
-## 2025-12-23 — Single active session (one device/browser) — **SUPERSEDED**
+## 2026-12-24 — Single active device session (restored)
 
-**Was:** One device at a time via `session_generation` increment on every sign-in.
+**Supersedes** the 2025-12-23 multi-device decision.
 
-**Superseded 2025-12-23:** Product owner requires **multi-device** sign-in (phone + laptop) with shared progress.
+**Policy:** One **active** authenticated device per student. New sign-in atomically revokes prior sessions. Multiple tabs in the same browser share one `pb_session` cookie. Session policy uses server-issued `sid` only (no IP / user-agent fingerprinting).
 
-**Current implementation** (`db/migrations/008_device_sessions.sql`):
+**Implementation:** `db/migrations/014_single_active_device.sql` — advisory lock + revoke-all + insert in `pb_create_device_session`; rolling 90-day expiry on `pb_touch_device_session`.
 
-1. Table `pb_device_sessions` — one row per device/browser sign-in (`expires_at`, `revoked_at`, `user_agent`).
-2. HTTP-only `pb_session` cookie carries signed `{ uid, sid, exp }`.
-3. `/api/study` validates `sid` via `pb_validate_device_session`; progress sync uses `rev` optimistic locking (unchanged).
-4. Sign-out revokes current `sid` only; `POST /api/auth/sign-out-all` and admin suspend call `pb_revoke_all_device_sessions`.
-5. `session_generation` remains for audit / legacy; **no longer incremented on ordinary sign-in**.
+**UX:** Revoked clients receive `SESSION_REVOKED` and the message: *Your Profbank account was signed in on another device. Please sign in again to continue.*
+
+See `docs/authentication.md`.
 
 See `docs/authentication.md`.
 

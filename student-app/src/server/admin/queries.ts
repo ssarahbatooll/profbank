@@ -32,6 +32,7 @@ export async function getDashboardStats() {
     standardPaid,
     medaiPaid,
     demoUsers,
+    expiredPaid,
     paymentsMonth,
     aiToday,
     aiTotal,
@@ -46,9 +47,19 @@ export async function getDashboardStats() {
   ] = await Promise.all([
     countTable('pb_users', 'role=eq.student'),
     countTable('pb_users', 'role=eq.student&blocked=eq.true'),
-    countTable('pb_users', 'role=eq.student&plan=eq.standard&expires=gt.' + now),
-    countTable('pb_users', 'role=eq.student&plan=eq.medai&expires=gt.' + now),
-    countTable('pb_users', 'role=eq.student&plan=eq.demo'),
+    countTable(
+      'pb_users',
+      'role=eq.student&blocked=eq.false&plan=eq.standard&expires=gt.' + now,
+    ),
+    countTable(
+      'pb_users',
+      'role=eq.student&blocked=eq.false&plan=eq.medai&expires=gt.' + now,
+    ),
+    countTable('pb_users', 'role=eq.student&blocked=eq.false&plan=eq.demo'),
+    countTable(
+      'pb_users',
+      'role=eq.student&blocked=eq.false&plan=in.(standard,medai)&expires=lte.' + now,
+    ),
     sumPaymentsThisMonth(),
     countTable('pb_usage', 'created=gte.' + startOfToday()),
     countTable('pb_usage'),
@@ -56,7 +67,10 @@ export async function getDashboardStats() {
     countTable('pb_items', 'active=eq.false'),
     countTable('pb_question_reports', 'status=eq.new'),
     countTable('pb_support_tickets', 'status=eq.open'),
-    countTable('pb_payment_orders', 'verification_status=eq.pending'),
+    countTable(
+      'pb_manual_payment_submissions',
+      'status=eq.awaiting_verification',
+    ),
     countTable('pb_source_records'),
     countTable('pb_test_answers', 'answered_at=gte.' + startOfToday()),
     countTable('pb_test_sessions', 'completed_at=gte.' + startOfToday()),
@@ -66,14 +80,20 @@ export async function getDashboardStats() {
   const microSpent = await sumAiMicro()
   const budgetMicro = Number(medaiSettings?.global_budget_usd_micro ?? 5_000_000)
 
+  const registered = totalStudents
+  const standard = standardPaid
+  const medai = medaiPaid
+  const demo = demoUsers
+
   return {
     students: {
-      registered: totalStudents ?? 0,
-      paying: (standardPaid ?? 0) + (medaiPaid ?? 0),
-      standard: standardPaid ?? 0,
-      medai: medaiPaid ?? 0,
-      demo: demoUsers ?? 0,
-      suspended: suspended ?? 0,
+      registered: registered ?? null,
+      paying: standard != null && medai != null ? standard + medai : null,
+      standard: standard ?? null,
+      medai: medai ?? null,
+      demo: demo ?? null,
+      expiredPaid: expiredPaid ?? null,
+      suspended: suspended ?? null,
     },
     revenue: paymentsMonth,
     engagement: {
@@ -98,7 +118,11 @@ export async function getDashboardStats() {
       openReports: openReports ?? 0,
       openSupport: openTickets ?? 0,
     },
-    schemaReady: totalStudents !== null,
+    schemaReady: registered !== null,
+    loadErrors:
+      registered === null
+        ? ['Could not load student counts from the database.']
+        : undefined,
   }
 }
 

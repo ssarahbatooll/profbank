@@ -3,10 +3,14 @@ import { revokeAllDeviceSessions } from '@/server/device-sessions'
 import { clearSessionCookie, readSessionCookie } from '@/server/session'
 import { passwordGrant } from '@/server/supabase-admin-fetch'
 import { resolveEmailForStudentId } from '@/server/supabase'
+import { isSameOriginMutation } from '@/server/same-origin-request'
 import { NextResponse } from 'next/server'
 
 export async function POST(req: Request) {
   try {
+    if (!isSameOriginMutation(req)) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
     const session = await readSessionCookie()
     if (!session) throw new AppError('Sign in first.')
 

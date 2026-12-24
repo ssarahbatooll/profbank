@@ -13,7 +13,7 @@ export default function LoginPage() {
           </p>
           <h1 className="pb-auth-title">Student login</h1>
           <p className="pb-helper" style={{ marginBottom: 8 }}>
-            Sign in with the Student ID and password you chose when you registered.
+            Sign in with the email and password you used when you registered.
           </p>
 
           <LoginForm />

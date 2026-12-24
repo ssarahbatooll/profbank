@@ -29,8 +29,6 @@ export const mockProvider: PaymentProvider = {
 }
 
 export function mockProviderAllowed(): boolean {
-  if (process.env.NODE_ENV === 'production' && process.env.BILLING_ALLOW_MOCK !== 'true') {
-    return false
-  }
+  if (process.env.NODE_ENV === 'production') return false
   return process.env.BILLING_MOCK_CHECKOUT === 'true' || process.env.PAYMENT_SANDBOX === 'true'
 }

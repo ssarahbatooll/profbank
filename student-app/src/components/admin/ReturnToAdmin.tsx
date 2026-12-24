@@ -1,11 +1,9 @@
-import Link from 'next/link'
+import { ReturnToAdminButton } from './AdminSessionActions'
 
 export function ReturnToAdmin() {
   return (
     <div className="pb-admin-return">
-      <Link href="/api/admin/study-view?leave=1" className="pb-link">
-        Return to Admin
-      </Link>
+      <ReturnToAdminButton />
     </div>
   )
 }

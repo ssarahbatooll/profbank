@@ -61,6 +61,23 @@ export async function createCheckoutSession(input: {
   const provider = resolveCheckoutProvider(input.providerCode)
   const reused = await findReusablePendingOrder(input.studentId, input.planCode, input.idempotencyKey)
   if (reused?.order_reference) {
+    const amountPkr = paisaToPkr(quote.amountPaisa)
+    if (reused.amount_paisa !== quote.amountPaisa || reused.expected_amount_pkr !== amountPkr) {
+      await adminRest(`pb_payment_orders?id=eq.${reused.id}`, {
+        method: 'PATCH',
+        body: {
+          expected_amount_pkr: amountPkr,
+          amount_paisa: quote.amountPaisa,
+          promotion_id: quote.promotionId,
+          metadata: {
+            list_price_paisa: quote.listPricePaisa,
+            discount_paisa: quote.discountPaisa,
+            renewal_amount_paisa: quote.renewalAmountPaisa,
+          },
+        },
+        prefer: 'return=minimal',
+      })
+    }
     const session = await provider.createCheckout({
       studentId: input.studentId,
       planCode: input.planCode,
@@ -73,6 +90,7 @@ export async function createCheckoutSession(input: {
       orderId: reused.id,
       orderReference: reused.order_reference,
       existingPending: true,
+      amountPaisa: quote.amountPaisa,
     }
   }
 

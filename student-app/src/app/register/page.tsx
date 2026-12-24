@@ -31,7 +31,6 @@ export default function RegisterPage() {
       email: fd.get('email'),
       password: fd.get('password'),
       confirmPassword: fd.get('confirmPassword'),
-      username: fd.get('username'),
       fullName: fd.get('fullName'),
       college: fd.get('college'),
       exam: fd.get('exam'),
@@ -74,11 +73,10 @@ export default function RegisterPage() {
             Final year MBBS
           </p>
           <h1 className="pb-auth-title">Create account</h1>
-          <p className="pb-helper">Start with 35 practice questions and save your progress as you go.</p>
+          <p className="pb-helper">Try 15 practice questions per module, then save progress when you register.</p>
           <form onSubmit={onSubmit} className="pb-flow">
             <label>Full name<input name="fullName" className="pb-input" required minLength={2} maxLength={80} autoComplete="name" /></label>
             <div className="pb-form-grid">
-              <div><label htmlFor="signup-id">Student ID</label><input id="signup-id" name="username" className="pb-input" required pattern="[a-z0-9_]{3,24}" autoComplete="username" autoCapitalize="none" spellCheck={false} aria-describedby="id-hint" /><small id="id-hint">3–24 lowercase letters, numbers, or underscores.</small></div>
               <label>Email<input name="email" type="email" className="pb-input" required autoComplete="email" /></label>
               <div><label htmlFor="signup-password">Password</label><input id="signup-password" name="password" type="password" className="pb-input" required minLength={10} autoComplete="new-password" aria-describedby="password-hint" /><small id="password-hint">At least 10 characters.</small></div>
               <label>Confirm password<input name="confirmPassword" type="password" className="pb-input" required minLength={10} autoComplete="new-password" /></label>

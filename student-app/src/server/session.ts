@@ -65,6 +65,17 @@ export async function setSessionCookie(uid: string, sessionId: string) {
   jar.set(name, value, options)
 }
 
+/** Rolling renewal while the student remains active (re-sign cookie, same sid). */
+export async function renewSessionCookie(uid: string, sessionId: string) {
+  const secret = getEnv().SESSION_SECRET
+  if (!secret) return
+  try {
+    await setSessionCookie(uid, sessionId)
+  } catch {
+    return
+  }
+}
+
 export async function clearSessionCookie() {
   const jar = await cookies()
   jar.delete(COOKIE)

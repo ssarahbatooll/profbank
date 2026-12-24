@@ -4,7 +4,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { sourceToItemFields } from '../src/lib/source-parse'
+import { parseSourceRecord, type SourceParseIssue } from '../src/lib/source-parse'
 
 function loadEnvLocal() {
   const p = resolve(process.cwd(), '.env.local')
@@ -48,24 +48,29 @@ type SourceRow = {
   possible_key: string | null
   explanation: string | null
   reference: string | null
+  needs_review?: string | null
+  flags?: string | null
 }
 
+const activatePublished = process.argv.includes('--activate')
+
 function toItem(row: SourceRow) {
-  try {
-    const fields = sourceToItemFields(row)
-    return {
-      ...fields,
-      active: true,
+  const parsed = parseSourceRecord(row)
+  if (!parsed.ok) return { item: null as null, issues: parsed.issues, id: parsed.id }
+  return {
+    item: {
+      ...parsed.fields,
+      active: activatePublished,
       demo: false,
-    }
-  } catch {
-    return null
+    },
+    issues: [] as SourceParseIssue[],
+    id: parsed.id,
   }
 }
 
 async function fetchSources(offset: number, limit: number) {
   const r = await fetch(
-    `${url}/rest/v1/pb_source_records?select=source_id,book,subject,topic,stem,options_json,possible_key,explanation,reference&order=source_id&limit=${limit}&offset=${offset}`,
+    `${url}/rest/v1/pb_source_records?select=source_id,book,subject,topic,stem,options_json,possible_key,explanation,reference,needs_review,flags&order=source_id&limit=${limit}&offset=${offset}`,
     { headers },
   )
   if (!r.ok) throw new Error(await r.text())
@@ -86,24 +91,31 @@ async function upsertBatch(rows: ReturnType<typeof toItem>[]) {
 async function main() {
   let offset = 0
   const limit = 200
-  let published = 0
-  const skippedIds: string[] = []
+  let imported = 0
+  const skippedIds: { id: string; issues: string[] }[] = []
   for (;;) {
     const sources = await fetchSources(offset, limit)
     if (!sources.length) break
     const valid = []
     for (const s of sources) {
-      const item = toItem(s)
-      if (item) valid.push(item)
-      else skippedIds.push(s.source_id)
+      const result = toItem(s)
+      if (result.item) {
+        valid.push(result.item)
+        imported++
+      } else skippedIds.push({ id: result.id || s.source_id, issues: result.issues ?? ['missing_options'] })
     }
     await upsertBatch(valid)
-    published += valid.length
+    void imported
     offset += sources.length
-    process.stdout.write(`\rPublished ${published}…`)
+    process.stdout.write(`\rImported ${imported}…`)
     if (sources.length < limit) break
   }
-  console.log(`\nDone. Published ${published} items, skipped ${skippedIds.length}.`)
+  console.log(
+    `\nDone. Imported ${imported} items (active=${activatePublished}), quarantined ${skippedIds.length}.`,
+  )
+  if (!activatePublished) {
+    console.log('Draft items only. Publish approved IDs in admin before students see new content.')
+  }
 
   await fetch(`${url}/rest/v1/pb_items?id=like.demo-*`, {
     method: 'PATCH',
@@ -113,8 +125,16 @@ async function main() {
   console.log('Synthetic demo-* placeholders set inactive (demo pool unchanged).')
 
   if (skippedIds.length) {
-    console.log('Skipped IDs need options_json repair in editorial before publish.')
-    console.log('First skipped:', skippedIds.slice(0, 15).join(', '))
+    const reportPath = resolve(process.cwd(), '../editorial/reports/sync-quarantine.json')
+    try {
+      const { writeFileSync, mkdirSync } = await import('node:fs')
+      mkdirSync(resolve(reportPath, '..'), { recursive: true })
+      writeFileSync(reportPath, JSON.stringify({ generatedAt: new Date().toISOString(), skipped: skippedIds }, null, 2))
+      console.log('Quarantine report:', reportPath)
+    } catch {
+      /* optional */
+    }
+    console.log('First quarantined:', skippedIds.slice(0, 8).map((s) => `${s.id} (${s.issues.join('+')})`).join('; '))
   }
 }
 

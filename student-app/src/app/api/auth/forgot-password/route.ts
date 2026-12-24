@@ -6,8 +6,8 @@ export async function POST(req: Request) {
   if (!supabaseConfigured()) {
     return NextResponse.json({ error: 'Not configured' }, { status: 503 })
   }
-  const { studentId } = await req.json()
-  const email = await resolveEmailForStudentId(String(studentId ?? ''))
+  const body = (await req.json()) as { email?: string; studentId?: string }
+  const email = await resolveEmailForStudentId(String(body.email ?? body.studentId ?? ''))
   if (!email) {
     return NextResponse.json({ ok: true })
   }

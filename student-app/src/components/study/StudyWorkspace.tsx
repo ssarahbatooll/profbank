@@ -3,6 +3,8 @@
 import { ArrowRight, BookOpen, Check, History, LogOut, RefreshCw, X } from 'lucide-react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
+import { useProfbankSessionRefresh } from '@/hooks/useProfbankSessionRefresh'
+import { isSessionErrorCode, SESSION_REVOKED_MESSAGE } from '@/lib/session-codes'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ProfbankLogo } from '@/components/brand/ProfbankLogo'
 import { DemoCompletionReport } from '@/components/demo/DemoCompletionReport'
@@ -14,11 +16,21 @@ import { milestoneName, studyDate, type CatalogItem } from '@/lib/study-insights
 import { AccountDevicesPanel } from './AccountDevicesPanel'
 import { ReportQuestionDialog } from './ReportQuestionDialog'
 import { AnswerReview, LiveQuestion, PracticeSetup, TestResults, type PracticeFilters, type Question } from './Practice'
-import { Achievements, EmptyState, PageIntro, StudyNav, StudyOverview, StudySkeleton } from './StudyDesign'
+import {
+  Achievements,
+  EmptyState,
+  PageIntro,
+  progressViews,
+  savedViews,
+  StudyNav,
+  StudyOverview,
+  StudySectionTabs,
+  StudySkeleton,
+} from './StudyDesign'
 import { Bookmarks, Community, Notebook, StudyList, Subscription, type ForumPost, type Offer } from './StudyTools'
 
 type Data = {
-  username: string; fullName?: string; college?: string; role: string; exam?: string; plan: string; expires?: string | null;
+  username: string; email?: string; fullName?: string; college?: string; role: string; exam?: string; plan: string; expires?: string | null;
   rev: number; progress: Progress; bank: Question[]; catalog: CatalogItem[]; demoAttempted?: number;
   entitlements?: EffectiveEntitlements
   catalogMeta?: { subject: string; publishedCount: number; demoAvailable?: number; locked?: boolean }[]
@@ -32,7 +44,20 @@ type Result = Partial<Data> & {
   posts?: ForumPost[]
   profileComplete?: boolean
 }
-const views = ['Dashboard', 'Create test', 'Performance', 'Planner', 'Previous tests', 'Bookmarks', 'Flashcards', 'Notebook', 'Achievements', 'Discussion', 'Plans', 'Account']
+const views = [
+  'Dashboard',
+  'Create test',
+  'Performance',
+  'Previous tests',
+  'Achievements',
+  'Planner',
+  'Bookmarks',
+  'Notebook',
+  'Flashcards',
+  'Discussion',
+  'Plans',
+  'Account',
+]
 const guestViews = ['Dashboard', 'Create test', 'Performance', 'Previous tests', 'Plans']
 const MedAIDialog = dynamic(() => import('./MedAIDialog').then((mod) => mod.MedAIDialog), { ssr: false })
 
@@ -52,6 +77,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [needsSignIn, setNeedsSignIn] = useState(false)
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'retry' | 'error'>('idle')
   const [filters, setFilters] = useState<PracticeFilters>({})
   const [filterVersion, setFilterVersion] = useState(0)
   const [review, setReview] = useState<Answer | null>(null)
@@ -79,9 +105,15 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
     } catch { throw new Error('Your connection was interrupted. Check your connection and try again.') }
     const payload: Result = await response.json().catch(() => ({}))
     if (!response.ok || payload.error) {
-      if (response.status === 401 || /sign(ed)? (?:in|out)/i.test(payload.error ?? '')) {
-        if (response.status === 401 || /sign in again|signed out/i.test(payload.error ?? '')) setNeedsSignIn(true)
+      const code = (payload as { code?: string }).code
+      if (code === 'SESSION_REVOKED' || isSessionErrorCode(code)) {
+        setNeedsSignIn(true)
+        throw new Error(payload.error ?? SESSION_REVOKED_MESSAGE)
       }
+      if (response.status === 503 || code === 'SERVICE_UNAVAILABLE') {
+        throw new Error(payload.error || 'Connection interrupted — retrying may help.')
+      }
+      if (response.status === 401) setNeedsSignIn(true)
       throw new Error(payload.error || 'Profbank could not complete this request. Try again.')
     }
     if (payload.profileComplete === false) {
@@ -89,7 +121,13 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
       return payload
     }
     if (payload.progress) {
-      const next = { ...current, ...payload } as Data
+      const progress = payload.progress
+      const activeTest = progress.tests[0]
+      const serverDeadline = (payload as { serverDeadlineMs?: number }).serverDeadlineMs
+      if (activeTest && serverDeadline && activeTest.until) {
+        activeTest.until = serverDeadline
+      }
+      const next = { ...current, ...payload, progress } as Data
       state.current = next
       setData(next)
       if (guest) {
@@ -106,6 +144,10 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
     try { await request('load') } catch (reason) { handleError(reason) }
   }, [request])
   useEffect(() => { void reload() }, [reload])
+  useProfbankSessionRefresh(guest, (message) => {
+    setNeedsSignIn(true)
+    setError(message)
+  })
   const test = data?.progress.tests[0]
   const active = !!test && !test.done
   const deadline = active ? test.until : 0
@@ -144,7 +186,14 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
       if (earned) setNotice(`Achievement earned: ${milestoneName(earned)}.`)
       else if (message) setNotice(message)
       return true
-    } catch (reason) { handleError(reason); return false }
+    } catch (reason) {
+      if (op === 'answer') {
+        const message = reason instanceof Error ? reason.message : ''
+        setSaveState(/connection|unavailable|retry/i.test(message) ? 'retry' : 'error')
+      }
+      handleError(reason)
+      return false
+    }
     finally { pending.current = false; setBusy(false) }
   }
 
@@ -183,7 +232,10 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
   }
   function answer(pick: number) {
     if (!test || !questionId) return
+    setSaveState('saving')
     void mutate('answer', { id: questionId, pick, mutationId: crypto.randomUUID() }, undefined, (response) => {
+      setSaveState('saved')
+      window.setTimeout(() => setSaveState('idle'), 2000)
       const updated = response.progress?.tests[0]
       const last = updated?.answers.at(-1)
       focusNext.current = true
@@ -193,7 +245,12 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
   }
   async function signOut() {
     try {
-      const response = await fetch('/api/auth/sign-out', { method: 'POST', credentials: 'include' })
+      const response = await fetch('/api/auth/sign-out', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({}),
+      })
       if (!response.ok) throw new Error('Could not sign out. Try again.')
       sessionStorage.removeItem('pb')
       window.location.assign('/')
@@ -249,6 +306,12 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
     <div className="pb-shell">
       <StudyNav view={view} items={nav} onGo={go} />
       <main id="study-main" tabIndex={-1} ref={main} className="pb-main">
+        {progressViews.includes(view as (typeof progressViews)[number]) && (
+          <StudySectionTabs tabs={progressViews} view={view} onPick={go} />
+        )}
+        {savedViews.includes(view as (typeof savedViews)[number]) && (
+          <StudySectionTabs tabs={savedViews} view={view} onPick={go} />
+        )}
         {error && <div className="pb-error-banner" role="alert"><p>{error}</p><div className="pb-actions">
           {needsSignIn ? <Link className="pb-button-ghost" href="/">Sign in</Link> : <button className="pb-button-ghost" onClick={() => view === 'Plans' || view === 'Discussion' ? void loadSection(view) : void reload()}>Refresh</button>}
           <button className="pb-icon-button" aria-label="Dismiss error" onClick={() => setError('')}><X aria-hidden="true" /></button></div></div>}
@@ -256,8 +319,18 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
           mode={view === 'Dashboard' ? 'home' : 'performance'} limit={ent?.paid ? undefined : ent?.questionLimit} onGo={go} onPractice={practice} />}
         {view === 'Create test' && (review ? <AnswerReview key={review.id} q={question(review.id)} answer={review} hooks={hooks} last={test?.done}
           next={() => { focusNext.current = true; setReview(null); if (test?.done) openResults(test.started, true) }} /> : active && test ? q ?
+            <>
+            {saveState !== 'idle' && (
+              <p className="pb-helper" aria-live="polite" style={{ marginBottom: 8 }}>
+                {saveState === 'saving' && 'Saving…'}
+                {saveState === 'saved' && 'Saved'}
+                {saveState === 'retry' && 'Connection interrupted — retrying may help.'}
+                {saveState === 'error' && 'Could not save — try again.'}
+              </p>
+            )}
             <LiveQuestion key={`${test.started}:${questionId}`} q={q} test={test} remaining={test.until ? seconds : null} hooks={hooks} onAnswer={answer}
-              onFinish={() => void mutate('finish', {}, undefined, () => openResults(test.started, true))} /> :
+              onFinish={() => void mutate('finish', {}, undefined, () => openResults(test.started, true))} />
+            </> :
             <EmptyState icon={BookOpen} title="Question unavailable" description="This question isn’t accessible in your current bank. You can finish the round and review any submitted answers.">
               <button className="pb-button-primary" disabled={busy} onClick={() => void mutate('finish', {}, undefined, () => openResults(test.started, false))}>Finish round</button>
             </EmptyState> : <PracticeSetup key={filterVersion} filters={filters} catalog={data.catalog} progress={p} timed={!guest && (ent?.timedMode ?? true)} max={ent?.questionLimit ?? 40}
@@ -282,8 +355,34 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
           onDelete={(id) => { if (window.confirm('Remove this discussion?')) void mutate('delete', { id }, 'Post removed.', (r) => setPosts(r.posts ?? [])) }} />}
         {view === 'Plans' && <Subscription guest={guest} offers={offers} plan={data.plan} expires={data.expires} onRetry={() => void loadSection('Plans')} />}
         {view === 'Achievements' && <Achievements progress={p} />}
-        {view === 'Account' && <><PageIntro label="Profile" title="Your account" description="Review your student profile and manage signed-in devices." />
-          <section className="pb-panel pb-flow"><h2>{data.fullName || data.username}</h2><dl className="pb-profile"><div><dt>Student ID</dt><dd>{data.username}</dd></div><div><dt>College</dt><dd>{data.college || '—'}</dd></div><div><dt>Expected exam date</dt><dd>{data.exam || '—'}</dd></div></dl></section><AccountDevicesPanel /></>}
+        {view === 'Account' && (
+          <>
+            <PageIntro
+              label="Account"
+              title="Your account"
+              description="Subscription, billing, devices, and profile."
+            />
+            <section className="pb-panel pb-flow">
+              <h2>{data.fullName || data.username}</h2>
+              <dl className="pb-profile">
+                {data.email ? (
+                  <div><dt>Email</dt><dd>{data.email}</dd></div>
+                ) : null}
+                <div><dt>College</dt><dd>{data.college || '—'}</dd></div>
+                <div><dt>Expected exam date</dt><dd>{data.exam || '—'}</dd></div>
+              </dl>
+              <div className="pb-actions">
+                <button type="button" className="pb-button-primary" onClick={() => go('Plans')}>
+                  Plans & billing
+                </button>
+                <Link href="/account/billing" className="pb-link">
+                  Payment history
+                </Link>
+              </div>
+            </section>
+            <AccountDevicesPanel />
+          </>
+        )}
         {guest && view === 'Dashboard' && <MedAIExampleShowcase questionId={data.catalog[0]?.id ?? ''} />}
         {guest && completedDemo && (view === 'Dashboard' || view === 'Results') &&
           <GuestConvertCard correct={demoAnswers.filter((a) => a.ok).length} answered={demoAnswers.length} />}

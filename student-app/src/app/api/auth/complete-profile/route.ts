@@ -7,7 +7,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 
 const schema = z.object({
-  username: z.string().regex(/^[a-z0-9_]{3,24}$/),
+  username: z.string().regex(/^[a-z0-9_]{3,24}$/).optional(),
   fullName: z.string().min(2).max(80),
   college: z.enum(['DIMC', 'DMC']),
   exam: z.string().regex(/^\d{4}-\d\d-\d\d$/),
@@ -29,8 +29,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, redirectTo: '/study' })
     }
 
+    const { allocateUsernameForEmail } = await import('@/server/allocate-username')
+    const username =
+      body.username?.toLowerCase() ??
+      (await allocateUsernameForEmail(user.email ?? '', user.id))
+
     const existing = await fetch(
-      `${env.SUPABASE_URL}/rest/v1/pb_users?username=eq.${encodeURIComponent(body.username.toLowerCase())}&id=neq.${user.id}&select=id&limit=1`,
+      `${env.SUPABASE_URL}/rest/v1/pb_users?username=eq.${encodeURIComponent(username)}&id=neq.${user.id}&select=id&limit=1`,
       {
         headers: {
           apikey: env.SUPABASE_SERVICE_ROLE_KEY!,
@@ -39,7 +44,7 @@ export async function POST(req: Request) {
       },
     )
     const taken = (await existing.json()) as { id: string }[]
-    if (taken.length) throw new AppError('That Student ID is already taken.')
+    if (taken.length) throw new AppError('Could not save your profile. Try again.')
 
     const patch = await fetch(`${env.SUPABASE_URL}/rest/v1/pb_users?id=eq.${user.id}`, {
       method: 'PATCH',
@@ -50,7 +55,7 @@ export async function POST(req: Request) {
         Prefer: 'return=minimal',
       },
       body: JSON.stringify({
-        username: body.username.toLowerCase(),
+        username,
         full_name: body.fullName.trim(),
         college: body.college,
         exam: body.exam,
@@ -69,7 +74,7 @@ export async function POST(req: Request) {
       },
       body: JSON.stringify({
         user_metadata: {
-          username: body.username.toLowerCase(),
+          username,
           full_name: body.fullName.trim(),
           college: body.college,
           exam: body.exam,

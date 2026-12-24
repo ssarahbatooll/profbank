@@ -107,6 +107,14 @@ export async function runMedaiChat(input: MedaiChatInput): Promise<MedaiChatResu
   const message = input.message.trim()
   check(message.length >= 1 && message.length <= 2000, 'Keep your question under 2000 characters.')
 
+  const { assertMedaiQuestionAccess } = await import('./access')
+  await assertMedaiQuestionAccess({
+    userId: input.user.id,
+    questionId: input.questionId,
+    plan: input.user.plan,
+    expires: input.user.expires,
+  })
+
   const ctx = await loadMedaiQuestionContext(input.questionId, input.progress)
   check(ctx, 'Question not found or not available.')
 

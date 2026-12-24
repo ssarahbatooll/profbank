@@ -3,28 +3,26 @@
 ## Requirements
 
 - Email + password via Supabase Auth; Student ID login resolves to account email
-- Registration: full name, username, email, password, confirm password, college (DIMC/DMC), exam date
-- No email confirmation in pilot phase (configurable later)
+- Registration: full name, email, password, college (DIMC/DMC), exam date (username auto-generated)
+- Sign-in: email + password
 - Password recovery and change password
-- **Multi-device:** phone and laptop may stay signed in; progress syncs via server `progress` + `rev` (relational cutover pending)
+- **Single active device:** signing in on a new browser/device revokes the previous session. Multiple tabs in the same browser share one cookie.
+- Rolling **90-day** `pb_session` + refresh token; access token refreshed via `GET /api/auth/session` while device session remains active.
 
 ## Device session enforcement
 
-1. Table `pb_device_sessions` (`db/migrations/008_device_sessions.sql`).
-2. On sign-in, `pb_create_device_session` inserts a row; HTTP-only `pb_session` cookie carries signed `{ uid, sid, exp }`.
-3. `/api/study` and admin routes validate `pb_validate_device_session(uid, sid)`.
-4. Sign-out revokes current `sid`; `POST /api/auth/sign-out-all` revokes all devices for the user.
-5. Admin suspend calls `pb_revoke_all_device_sessions`.
-6. Legacy cookies without `sid` are rejected (users re-sign-in once after deploy).
-
-`session_generation` on `pb_users` is incremented only on revoke-all, not on ordinary sign-in.
+1. Table `pb_device_sessions` (`008_device_sessions.sql`, policy in `014_single_active_device.sql`).
+2. On sign-in, `pb_create_device_session` **revokes other active sessions** (advisory lock), then inserts the new row.
+3. HTTP-only `pb_session` cookie carries signed `{ uid, sid, exp }` (not used for fingerprinting).
+4. Protected APIs validate `sid`; revoked clients get `SESSION_REVOKED` (HTTP 409).
+5. Sign-out revokes current `sid`; suspend revokes all.
 
 ## APIs
 
 | Route | Purpose |
 |-------|---------|
 | `POST /api/auth/sign-in` | Password grant + device session + cookie |
-| `POST /api/auth/sign-out` | Revoke current device |
+| `POST /api/auth/sign-out` | Revoke current device (GET returns 405 — never prefetches logout) |
 | `POST /api/auth/sign-out-all` | Revoke all devices (optional password re-check) |
 | `GET /api/auth/devices` | List active device sessions |
 | `DELETE /api/auth/devices` | Revoke another device or all |

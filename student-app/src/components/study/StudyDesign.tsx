@@ -13,12 +13,62 @@ import type { Progress } from '@/lib/engine'
 import { DAILY_FLASHCARDS, DAILY_QUESTIONS, examDays, greeting, milestones, milestoneName, shiftDate, studyDate, studyInsights, type CatalogItem } from '@/lib/study-insights'
 
 export const icons: Record<string, LucideIcon> = {
-  Dashboard: LayoutDashboard, 'Create test': ClipboardList, 'Previous tests': History, Performance: ChartNoAxesCombined,
-  Planner: CalendarDays, Flashcards: Layers, Notebook: NotebookPen, Bookmarks: Bookmark, Discussion: MessagesSquare,
-  Plans: CreditCard, Account: UserRound, Admin: ShieldCheck, Achievements: Trophy,
+  Dashboard: LayoutDashboard,
+  'Create test': ClipboardList,
+  'Previous tests': History,
+  Performance: ChartNoAxesCombined,
+  Progress: ChartNoAxesCombined,
+  Saved: Bookmark,
+  Planner: CalendarDays,
+  Flashcards: Layers,
+  Notebook: NotebookPen,
+  Bookmarks: Bookmark,
+  Discussion: MessagesSquare,
+  Plans: CreditCard,
+  Account: UserRound,
+  Admin: ShieldCheck,
+  Achievements: Trophy,
 }
-const labels: Record<string, string> = { Dashboard: 'Home', 'Create test': 'Practice', Performance: 'Progress', Discussion: 'Community' }
-const primary = ['Dashboard', 'Create test', 'Performance', 'Planner']
+const labels: Record<string, string> = {
+  Dashboard: 'Home',
+  'Create test': 'Practice',
+  Progress: 'Progress',
+  Saved: 'Saved',
+  Account: 'Account',
+  Discussion: 'Community',
+  Planner: 'Planner',
+}
+const primary = ['Dashboard', 'Create test', 'Progress', 'Saved', 'Account']
+
+export const progressViews = ['Performance', 'Previous tests', 'Achievements'] as const
+export const savedViews = ['Bookmarks', 'Notebook', 'Flashcards'] as const
+
+export function StudySectionTabs({
+  tabs,
+  view,
+  onPick,
+}: {
+  tabs: readonly string[]
+  view: string
+  onPick: (view: string) => void
+}) {
+  return (
+    <div className="pb-tabs" role="tablist" aria-label="Section">
+      {tabs.map((name) => (
+        <button
+          key={name}
+          type="button"
+          role="tab"
+          aria-selected={view === name}
+          className="pb-button-ghost"
+          onClick={() => onPick(name)}
+        >
+          {name === 'Previous tests' ? 'Test history' : name === 'Notebook' ? 'Notes' : name}
+        </button>
+      ))}
+    </div>
+  )
+}
 
 export function StudyNav({ items, view, onGo }: { items: string[]; view: string; onGo: (view: string) => void }) {
   const [more, setMore] = useState(false)
@@ -35,10 +85,53 @@ export function StudyNav({ items, view, onGo }: { items: string[]; view: string;
   return (
     <aside className="pb-study-nav">
       <nav className="pb-desktop-nav" aria-label="Study navigation">
-        <p className="pb-eyebrow">Study space</p>
-        {primary.filter((key) => items.includes(key)).map(item)}
-        <p className="pb-eyebrow">Your library</p>
-        {items.filter((key) => !primary.includes(key)).map(item)}
+        <p className="pb-eyebrow">Study</p>
+        {primary
+          .filter((key) => key === 'Progress' || key === 'Saved' || items.includes(key))
+          .map((key) => {
+            if (key === 'Progress') {
+              const Icon = icons.Progress
+              const active = progressViews.includes(view as (typeof progressViews)[number])
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  className="pb-nav-item"
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => onGo('Performance')}
+                >
+                  <Icon aria-hidden="true" />
+                  <span>{labels.Progress}</span>
+                </button>
+              )
+            }
+            if (key === 'Saved') {
+              const Icon = icons.Saved
+              const active = savedViews.includes(view as (typeof savedViews)[number])
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  className="pb-nav-item"
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => onGo('Bookmarks')}
+                >
+                  <Icon aria-hidden="true" />
+                  <span>{labels.Saved}</span>
+                </button>
+              )
+            }
+            return item(key)
+          })}
+        <p className="pb-eyebrow">More</p>
+        {items
+          .filter(
+            (key) =>
+              !primary.includes(key) &&
+              !progressViews.includes(key as (typeof progressViews)[number]) &&
+              !savedViews.includes(key as (typeof savedViews)[number]),
+          )
+          .map(item)}
       </nav>
       <nav className="pb-mobile-nav" aria-label="Study navigation" onKeyDown={(e) => {
         if (e.key === 'Escape' && more) { setMore(false); document.getElementById('pb-more-button')?.focus() }

@@ -1,5 +1,5 @@
 import { ProfbankLogo } from '@/components/brand/ProfbankLogo'
-import Link from 'next/link'
+import { AdminOpenStudyButton, AdminSignOutButton } from './AdminSessionActions'
 import { AdminSidebar } from './AdminSidebar'
 import type { AdminUser } from '@/server/admin/context'
 import { permissionsForRole } from '@/server/admin/permissions'
@@ -25,12 +25,8 @@ export function AdminShell({
         </div>
         <AdminSidebar permissions={perms} />
         <div className="pb-admin-side__foot">
-          <Link href="/api/admin/study-view" className="pb-link">
-            View Student App
-          </Link>
-          <Link href="/api/auth/sign-out?next=/" className="pb-header-link">
-            Sign out
-          </Link>
+          <AdminOpenStudyButton />
+          <AdminSignOutButton />
         </div>
       </aside>
       <div className="pb-admin-main">

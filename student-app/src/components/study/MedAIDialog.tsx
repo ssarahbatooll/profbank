@@ -14,10 +14,15 @@ const QUICK_MODES: MedaiTutorMode[] = [
   'explain_question',
   'explain_options',
   'simplify',
+  'follow_up',
+]
+
+const MORE_MODES: MedaiTutorMode[] = [
   'clinical_reasoning',
   'compare_conditions',
   'high_yield',
   'viva',
+  'test_understanding',
 ]
 
 export function MedAIDialog({
@@ -113,18 +118,30 @@ export function MedAIDialog({
               'Live explanations are not available with your current access.'}</p>
             <Link href={guest ? '/register' : '/pricing'} className="pb-link">{guest ? 'Create a free account' : 'Explore plans'}</Link></div>}
           {entitled && !chat.length && (
-            <div className="pb-medai-prompts">
-              {QUICK_MODES.map((mode) => (
-                <button
-                  type="button"
-                  key={mode}
-                  disabled={loading}
-                  onClick={() => void runQuick(mode)}
-                >
-                  {MEDAI_MODE_LABELS[mode]}
-                </button>
-              ))}
-            </div>
+            <>
+              <div className="pb-medai-prompts">
+                {QUICK_MODES.map((mode) => (
+                  <button
+                    type="button"
+                    key={mode}
+                    disabled={loading}
+                    onClick={() => void runQuick(mode)}
+                  >
+                    {mode === 'follow_up' ? 'Explain my incorrect answer' : MEDAI_MODE_LABELS[mode]}
+                  </button>
+                ))}
+              </div>
+              <details className="pb-details">
+                <summary>More tutoring modes</summary>
+                <div className="pb-medai-prompts">
+                  {MORE_MODES.map((mode) => (
+                    <button type="button" key={mode} disabled={loading} onClick={() => void runQuick(mode)}>
+                      {MEDAI_MODE_LABELS[mode]}
+                    </button>
+                  ))}
+                </div>
+              </details>
+            </>
           )}
           <div className="pb-flow" role="log" aria-label="MedAI conversation" aria-live="polite">
             {chat.map(({ prompt, reply }, index) => <section key={index} className="pb-medai-turn pb-flow">

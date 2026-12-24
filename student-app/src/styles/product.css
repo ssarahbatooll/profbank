@@ -209,6 +209,13 @@ progress::-moz-progress-bar { background: var(--pb-primary); border-radius: 20px
 .pb-register-shell .pb-auth-title { font-size: clamp(1.75rem,4vw,2.4rem); }
 .pb-register-shell .pb-button-block { width: 100%; }
 
+.pb-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
 .pb-google-btn {
   display: inline-flex;
   align-items: center;

@@ -12,21 +12,21 @@ export async function POST(req: Request) {
       throw new AppError('Server auth is not fully configured.')
     }
     const type = req.headers.get('content-type') ?? ''
-    let studentId = ''
+    let login = ''
     let password = ''
     if (type.includes('application/json')) {
       const json = await req.json()
-      studentId = String(json.studentId ?? json.email ?? '').trim()
+      login = String(json.email ?? json.studentId ?? '').trim()
       password = String(json.password ?? '')
     } else {
       const form = await req.formData()
-      studentId = String(form.get('studentId') ?? '').trim()
+      login = String(form.get('email') ?? form.get('studentId') ?? '').trim()
       password = String(form.get('password') ?? '')
     }
-    if (!studentId || !password) throw new AppError('Enter Student ID and password.')
+    if (!login || !password) throw new AppError('Enter your email and password.')
 
-    const email = await resolveEmailForStudentId(studentId)
-    if (!email) throw new AppError('Account not found. Check your Student ID.')
+    const email = await resolveEmailForStudentId(login)
+    if (!email) throw new AppError('No account found for that email.')
 
     const auth = await passwordGrant(email, password)
     if ('error' in auth) {
@@ -35,9 +35,7 @@ export async function POST(req: Request) {
         throw new AppError('Email not confirmed. Contact support or register again.')
       }
       if (err.toLowerCase().includes('invalid login')) {
-        throw new AppError(
-          'Sign in failed. Use your email or Student ID (profile username) and the current password.',
-        )
+        throw new AppError('Sign in failed. Check your email and password.')
       }
       throw new AppError('Sign in failed. Check your details.')
     }

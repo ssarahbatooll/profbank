@@ -1,6 +1,7 @@
 import {
   choicesFromOptions,
   answerIndexFromKey,
+  parseSourceRecord,
   sourceToItemFields,
   studySubjectFromSource,
 } from './source-parse'
@@ -11,6 +12,19 @@ describe('source-parse', () => {
     const choices = choicesFromOptions({ a: 'One', b: 'Two', c: 'Three' })
     expect(choices).toEqual(['One', 'Two', 'Three'])
     expect(answerIndexFromKey('b', 3)).toBe(1)
+    expect(answerIndexFromKey('z', 3)).toBe(null)
+    expect(answerIndexFromKey('', 3)).toBe(null)
+  })
+
+  it('quarantines bad answer keys instead of defaulting to A', () => {
+    const bad = parseSourceRecord({
+      source_id: 'X-1',
+      stem: 'Question?',
+      options_json: '{"a":"A","b":"B","c":"C"}',
+      possible_key: 'd',
+    })
+    expect(bad.ok).toBe(false)
+    if (!bad.ok) expect(bad.issues).toContain('invalid_answer_key')
   })
 
   it('maps book to study subject', () => {

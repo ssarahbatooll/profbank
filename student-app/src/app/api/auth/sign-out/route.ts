@@ -1,4 +1,5 @@
 import { revokeDeviceSession } from '@/server/device-sessions'
+import { isSameOriginMutation } from '@/server/same-origin-request'
 import { clearSessionCookie, readSessionCookie } from '@/server/session'
 import { NextResponse } from 'next/server'
 
@@ -10,15 +11,23 @@ async function signOut() {
   await clearSessionCookie()
 }
 
-export async function GET(req: Request) {
-  await signOut()
-  const next = new URL(req.url).searchParams.get('next') || '/'
-  return NextResponse.redirect(new URL(next, req.url))
+/** Never revoke sessions on GET (prefetch-safe). */
+export async function GET() {
+  return NextResponse.json(
+    { error: 'Sign out requires an explicit POST.' },
+    { status: 405, headers: { Allow: 'POST' } },
+  )
 }
 
 export async function POST(req: Request) {
+  if (!isSameOriginMutation(req)) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  }
   await signOut()
-  const next = new URL(req.url).searchParams.get('next')
-  if (next) return NextResponse.redirect(new URL(next, req.url))
+  const body = (await req.json().catch(() => ({}))) as { next?: string }
+  const next = body.next ?? new URL(req.url).searchParams.get('next')
+  if (next && next.startsWith('/')) {
+    return NextResponse.json({ ok: true, redirectTo: next })
+  }
   return NextResponse.json({ ok: true })
 }

@@ -42,7 +42,6 @@ export default function CompleteProfilePage() {
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          username: fd.get('username'),
           fullName: fd.get('fullName'),
           college: fd.get('college'),
           exam: fd.get('exam'),
@@ -72,24 +71,13 @@ export default function CompleteProfilePage() {
           </p>
           <h1 className="pb-auth-title">Complete your Profbank profile</h1>
           <p className="pb-helper">
-            Google verified your email{email ? ` (${email})` : ''}. Choose your Student ID and exam details to
-            finish setting up your account.
+            Google verified your email{email ? ` (${email})` : ''}. Add your name, college, and exam date to finish
+            setting up your account.
           </p>
           <form onSubmit={onSubmit} className="pb-flow">
             <label>
               Full name
               <input name="fullName" className="pb-input" required minLength={2} maxLength={80} autoComplete="name" />
-            </label>
-            <label>
-              Student ID
-              <input
-                name="username"
-                className="pb-input"
-                required
-                pattern="[a-z0-9_]{3,24}"
-                autoComplete="username"
-                autoCapitalize="none"
-              />
             </label>
             <div className="pb-form-grid">
               <label>

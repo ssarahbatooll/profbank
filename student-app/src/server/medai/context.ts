@@ -103,9 +103,12 @@ export async function loadMedaiQuestionContext(
     !(attempt?.timedTestActive && attempt.answeredCorrectly === null)
 
   const answerIndex =
-    typeof item.answer === 'number' && item.answer >= 0 && item.answer < item.choices.length
+    typeof item.answer === 'number' &&
+    item.answer >= 0 &&
+    item.answer < item.choices.length &&
+    Number.isInteger(item.answer)
       ? item.answer
-      : 0
+      : -1
 
   const examples = await fetchExamples(questionId)
 

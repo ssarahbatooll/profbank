@@ -37,6 +37,11 @@ cd student-app
 npm run sync-bank-from-source
 ```
 
-Idempotent upsert; synthetic `demo-*` seed rows are set `active=false` (demo pool still references them). Rows with fewer than three parsed options are skipped — check skip count in script output.
+Idempotent upsert into **inactive** drafts by default (students only see `active=true` after admin publish). Rows with invalid keys, options, or review flags are quarantined — see `editorial/reports/sync-quarantine.json`. Owner-only bulk activate: `--activate`.
+
+```bash
+npm run reconcile-sources
+npm run reconcile-sources -- /path/to/Profbank-Candidates.csv
+```
 
 Never serve CSV or `pb_source_records` to clients.

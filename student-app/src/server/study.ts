@@ -6,6 +6,7 @@ import { getEnv, supabaseConfigured } from './env'
 type PbUser = {
   id: string
   username: string
+  email?: string | null
   full_name?: string
   college: string
   exam: string
@@ -82,16 +83,20 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     check(typeof password === 'string' && password.length >= 10, 'Use at least 10 characters.')
     if (b.op === 'register') {
       check(
-        /^[a-z0-9_]{3,24}$/.test(String(b.username)) &&
-          ['DIMC', 'DMC'].includes(String(b.college)) &&
+        ['DIMC', 'DMC'].includes(String(b.college)) &&
           /^\d{4}-\d\d-\d\d$/.test(String(b.exam)),
-        'Use a lowercase username, college and exam date.',
+        'Use a valid college and exam date.',
       )
+      const { allocateUsernameForEmail } = await import('./allocate-username')
+      const username =
+        typeof b.username === 'string' && /^[a-z0-9_]{3,24}$/.test(b.username)
+          ? b.username
+          : await allocateUsernameForEmail(email)
       const u = await call('/auth/v1/signup', {
         email,
         password,
         data: {
-          username: b.username,
+          username,
           full_name: b.full_name ?? '',
           college: b.college,
           exam: b.exam,
@@ -120,9 +125,13 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     ;[u] = (await db('users' + where + '&select=*')) as PbUser[]
     check(u && !(u as PbUser).blocked, 'Account unavailable')
     if (deviceSessionId) {
-      const { validateDeviceSession } = await import('./device-sessions')
-      const ok = await validateDeviceSession(uid, deviceSessionId)
-      check(ok, 'This device was signed out. Sign in again.')
+      const { assertActiveDeviceSession, SessionRevokedError } = await import('./require-session')
+      try {
+        await assertActiveDeviceSession(uid, deviceSessionId)
+      } catch (e) {
+        if (e instanceof SessionRevokedError) throw e
+        check(false, 'Sign in again.')
+      }
     }
     if (token) {
       const who = await call('/auth/v1/user', undefined, 'GET', token).catch(() => null)
@@ -255,7 +264,7 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
   const { logDemoEvent } = await import('./demo/events')
 
   const demoConfig = await getDemoConfig()
-  check(demoConfig.enabled !== false, 'The demonstration is temporarily unavailable.')
+  if (!paid) check(demoConfig.enabled !== false, 'The demonstration is temporarily unavailable.')
 
   const entPreview = resolveEntitlements({
     guest: false,
@@ -266,23 +275,32 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
   })
   const perModule = entPreview.questionLimit
   const poolItems = await loadDemoPoolItems(perModule)
+  const { loadFullPaidBank, loadBankForMutation } = await import('./study-bank')
+  const demoBank = (poolItems.length ? poolItems : sample) as typeof sample
+  const needsFullBank = b.op === 'load'
   let bank: typeof sample = []
-
-  if (paid) {
-    for (let i = 0; i < 20000; i += 500) {
-      const rows = (await db(
-        'items?active=eq.true&order=id&limit=500&offset=' + i,
-      )) as typeof sample
-      bank.push(...rows)
-      if (rows.length < 500) break
+  if (needsFullBank) {
+    if (paid) {
+      const rows = await loadFullPaidBank(db)
+      bank = rows.length ? (rows as typeof sample) : [...sample]
+    } else {
+      bank = demoBank
     }
-    if (!bank.length) bank = [...sample]
-  } else {
-    bank = poolItems as typeof sample
-    if (!bank.length) bank = [...sample]
+  } else if (b.op !== 'ai' && b.op !== 'report' && b.op !== 'medai_example' && b.op !== 'forum' && b.op !== 'post' && b.op !== 'delete' && b.op !== 'billing' && b.op !== 'onboard' && b.op !== 'admin' && b.op !== 'block' && b.op !== 'pay') {
+    const rows = await loadBankForMutation(db, b.op, p, b, paid, demoBank as import('./study-bank').BankRow[])
+    bank = rows.length ? (rows as typeof sample) : paid ? [] : demoBank
   }
 
-  const poolSet = new Set(bank.map((q) => q.id))
+  const poolSet = needsFullBank
+    ? new Set(bank.map((q) => q.id))
+    : paid
+      ? new Set([
+          ...bank.map((q) => q.id),
+          ...p.tests.flatMap((t) => t.ids),
+          ...p.flags,
+          ...Object.keys(p.notes),
+        ])
+      : new Set(demoBank.map((q) => q.id))
   const ent = resolveEntitlements({
     guest,
     plan,
@@ -393,7 +411,17 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
       b.count = Math.min(n, remaining)
     }
     assertDemoMutation(ent, b.op as string, p, b as Record<string, unknown>)
-    change(p, b, bank)
+    const activeBefore = p.tests[0]
+    if (
+      b.op === 'answer' &&
+      activeBefore?.sessionId &&
+      activeBefore.until
+    ) {
+      const { getTestSessionDeadlineMs, serverTimeExpired } = await import('./progress-relational')
+      const deadlineMs = await getTestSessionDeadlineMs(activeBefore.sessionId)
+      check(!serverTimeExpired(deadlineMs ?? activeBefore.until), 'Time expired. End the test.')
+    }
+    change(p, b, bank.length ? bank : demoBank)
     if (!guest) {
       const { createTestSession, recordTestAnswer, completeTestSession } = await import(
         './progress-relational'
@@ -460,8 +488,9 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     const used = await countMedaiUsage(user.id, 30)
     medaiMonthlyRemaining = Math.max(0, (medaiSettings.per_user_monthly_requests ?? 300) - used)
   }
-  return {
+  const out: Record<string, unknown> = {
     username: user.username,
+    email: user.email ?? undefined,
     fullName: user.full_name,
     college: user.college,
     expires: user.expires,
@@ -475,16 +504,27 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     demoOnboarded: user.demo_onboarded ?? false,
     profileComplete: user.profile_complete !== false,
     medaiMonthlyRemaining,
-    bank: shown.filter(
+    demoAttempted: uniqueDemoAttempts(p).size,
+  }
+  if (needsFullBank || b.op === 'start') {
+    const slice = shown.filter(
       (q) =>
         poolSet.has(q.id) ||
         p.tests.some((t) => t.ids.includes(q.id)) ||
         p.flags.includes(q.id) ||
         p.notes[q.id],
-    ).filter((q) => paid || poolSet.has(q.id)),
-    catalog: bank.map(({ id, subject, topic }) => ({ id, subject, topic })),
-    demoAttempted: uniqueDemoAttempts(p).size,
+    ).filter((q) => paid || poolSet.has(q.id))
+    out.bank = slice
+    if (needsFullBank) {
+      out.catalog = bank.map(({ id, subject, topic }) => ({ id, subject, topic }))
+    }
   }
+  if (b.op === 'load' && p.tests[0]?.sessionId && p.tests[0].until && !p.tests[0].done) {
+    const { getTestSessionDeadlineMs } = await import('./progress-relational')
+    const deadlineMs = await getTestSessionDeadlineMs(p.tests[0].sessionId!)
+    if (deadlineMs) out.serverDeadlineMs = deadlineMs
+  }
+  return out
 }
 
 export async function startUserSession(userId: string, userAgent?: string | null) {
