@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   bankTopicsFor,
   groupsForSubject,
+  hasSubtopics,
   mainTopicFor,
   questionSubtopic,
   TOPIC_GROUPS,
@@ -28,6 +29,8 @@ describe('topic groups', () => {
     expect(questionSubtopic('Medicine I', 'Dermatology')).toBeNull()
     expect(topicMatches('Medicine I', 'Lung Cancer', 'Pulmonology')).toBe(true)
     expect(bankTopicsFor('Medicine I', 'Pulmonology')).toHaveLength(6)
+    expect(hasSubtopics('Medicine I', 'Pulmonology')).toBe(true)
+    expect(hasSubtopics('Medicine I', 'Dermatology')).toBe(false)
   })
 
   it('uses Examination for the Gynaecology history chapter and keeps Paediatrics as main topics', () => {

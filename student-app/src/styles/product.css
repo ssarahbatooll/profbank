@@ -353,9 +353,14 @@ progress::-moz-progress-bar { background: var(--pb-primary); border-radius: 20px
   .pb-medai-head, .pb-medai-compose, .pb-medai-scroll { padding-block-start: 8px; padding-block-end: 8px; }
 }
 .pb-topic-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 16px 0; }
-.pb-topic-card { display: flex; justify-content: space-between; gap: 12px; align-items: center; text-align: left; cursor: pointer; }
+.pb-topic-card { display: grid; gap: 10px; text-align: left; }
+.pb-topic-card__open { display: flex; justify-content: space-between; gap: 12px; align-items: center; width: 100%; border: 0; background: transparent; padding: 0; text-align: left; cursor: pointer; }
 .pb-topic-card strong { min-width: 0; }
-.pb-topic-card span { color: var(--pb-muted, #5b6b60); font-weight: 700; white-space: nowrap; flex-shrink: 0; }
+.pb-topic-card span, .pb-topic-card__open span { color: var(--pb-muted, #5b6b60); font-weight: 700; white-space: nowrap; flex-shrink: 0; }
+.pb-subtopic-select { display: grid; gap: 4px; min-width: 0; }
+.pb-subtopic-select span { color: var(--pb-muted, #5b6b60); font-size: .78rem; font-weight: 700; }
+.pb-subtopic-select .pb-select { width: 100%; min-height: 44px; }
+.pb-topic-rail__group { display: grid; gap: 6px; }
 .pb-question-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; margin-left: auto; }
 .pb-subtopic-ref { margin: 0; color: var(--pb-text-muted, #5b6b60); font-weight: 700; text-align: right; }
 .pb-topic-layout { display: grid; grid-template-columns: minmax(200px, 240px) minmax(0, 1fr); gap: 16px; align-items: start; width: 100%; }

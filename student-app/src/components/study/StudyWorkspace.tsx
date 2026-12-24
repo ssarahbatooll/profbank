@@ -655,6 +655,9 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
             index={moduleView.index}
             total={moduleView.ids.length}
             moduleState={moduleView}
+            catalog={data.catalog}
+            moduleTopic={moduleTopic}
+            onTopic={(topic) => void openTopic(moduleSubject, topic)}
             progress={p}
             busy={busy}
             saveState={saveState === 'saving' ? 'Saving…' : saveState === 'saved' ? 'Saved' : saveState === 'retry' ? 'Connection interrupted — retrying may help.' : saveState === 'error' ? 'Could not save — try again.' : 'idle'}

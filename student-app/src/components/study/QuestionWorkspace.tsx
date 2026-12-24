@@ -4,8 +4,10 @@ import { ArrowLeft, ArrowRight, Bookmark, Flag } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { Answer, Progress } from '@/lib/engine'
 import type { ModuleState, PublicQuestion } from '@/lib/module-practice'
+import type { CatalogItem } from '@/lib/study-insights'
 import { mainTopicFor, questionSubtopic } from '@/lib/topic-groups'
 import { AnswerReview, type Question } from './Practice'
+import { SubtopicSelect } from './TopicPractice'
 
 type Status = 'correct' | 'incorrect' | 'skipped' | 'unattempted'
 const PAGE = 50
@@ -32,6 +34,9 @@ export function QuestionWorkspace({
   onMedai,
   onRetryReview,
   onBackToTopics,
+  catalog,
+  moduleTopic,
+  onTopic,
 }: {
   question?: PublicQuestion | null
   review?: Question | null
@@ -54,6 +59,9 @@ export function QuestionWorkspace({
   onMedai: (q: Question) => void
   onRetryReview?: () => void
   onBackToTopics?: () => void
+  catalog?: CatalogItem[]
+  moduleTopic?: string
+  onTopic?: (topic: string) => void
 }) {
   const [pick, setPick] = useState<number | null>(null)
   const [page, setPage] = useState(0)
@@ -143,9 +151,18 @@ export function QuestionWorkspace({
         <div className="pb-section-title">
           <p className="pb-eyebrow">{q.subject} / {mainTopicFor(q.subject, q.topic)}</p>
           <div className="pb-question-meta">
-            {questionSubtopic(q.subject, q.topic) && (
+            {catalog && onTopic && moduleTopic ? (
+              <SubtopicSelect
+                subject={q.subject}
+                mainTopic={mainTopicFor(q.subject, moduleTopic)}
+                value={moduleTopic}
+                catalog={catalog}
+                progress={progress}
+                onTopic={onTopic}
+              />
+            ) : questionSubtopic(q.subject, q.topic) ? (
               <p className="pb-subtopic-ref">{questionSubtopic(q.subject, q.topic)}</p>
-            )}
+            ) : null}
             {onBackToTopics && (
               <button type="button" className="pb-button-ghost" onClick={onBackToTopics}>
                 All topics

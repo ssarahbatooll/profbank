@@ -19,7 +19,7 @@ test.describe('student question workspace', () => {
     })
     await medicine.getByRole('button', { name: /Continue|Choose topic|Start/ }).click()
     await expect(page.getByRole('heading', { name: 'Choose a topic' })).toBeVisible({ timeout: 20_000 })
-    await page.locator('.pb-topic-card').first().click()
+    await page.locator('.pb-topic-card__open').first().click()
     await expect(page.getByRole('heading', { name: /Question \d+ of \d+/ })).toBeVisible({ timeout: 20_000 })
     if (await page.locator('input[type=radio]').count()) {
       await page.locator('input[type=radio]').first().check()

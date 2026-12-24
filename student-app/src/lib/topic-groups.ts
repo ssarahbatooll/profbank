@@ -344,6 +344,11 @@ export function bankTopicsFor(subject: string, mainTopic: string): string[] {
   return group.subtopics.length ? group.subtopics : [group.topic]
 }
 
+export function hasSubtopics(subject: string, mainTopic: string): boolean {
+  const names = bankTopicsFor(subject, mainTopic)
+  return names.length > 1 || (names.length === 1 && names[0] !== mainTopic)
+}
+
 export function mainTopicFor(subject: string, bankTopic: string): string {
   const topic = String(bankTopic ?? '').trim()
   for (const group of groupsForSubject(subject)) {
