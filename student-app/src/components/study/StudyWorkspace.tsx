@@ -19,7 +19,6 @@ import { PracticeSetup, TestResults, type PracticeFilters, type Question } from 
 import { PracticeHub } from './PracticeHub'
 import { TopicPicker, TopicRail } from './TopicPractice'
 import { QuestionWorkspace } from './QuestionWorkspace'
-import { MedAIChat } from './MedAIChat'
 import { mergeQuestions } from '@/lib/review-payload'
 import { nearbyIds, rememberQuestions } from '@/lib/question-cache'
 import type { ModuleState, PublicQuestion } from '@/lib/module-practice'
@@ -68,7 +67,6 @@ const views = [
   'Notebook',
   'Flashcards',
   'Discussion',
-  'MedAI',
   'Account',
 ]
 const guestViews = ['Dashboard', 'Create test', 'Performance', 'Previous tests']
@@ -104,7 +102,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
   const [posts, setPosts] = useState<ForumPost[]>([])
   const [offers, setOffers] = useState<Offer[] | null>(null)
   const [sectionLoading, setSectionLoading] = useState(false)
-  const [medai, setMedai] = useState<Question | null>(null)
+  const [medaiOpen, setMedaiOpen] = useState(false)
   const [chatQuestion, setChatQuestion] = useState<Question | null>(null)
   const [report, setReport] = useState<string | null>(null)
   const main = useRef<HTMLElement>(null)
@@ -510,9 +508,12 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
     },
     onNote: guest ? undefined : (id: string, text: string) => mutate('note', { id, text }, 'Note saved.'),
     onReport: guest ? undefined : setReport,
-    onMedai: setMedai,
+    onMedai: (question: Question) => {
+      setChatQuestion(question)
+      setMedaiOpen(true)
+    },
   }
-  const nav = guest ? guestViews : [...views, ...(data.role === 'student' ? [] : ['Admin'])]
+  const nav = guest ? guestViews : [...views, 'MedAI', ...(data.role === 'student' ? [] : ['Admin'])]
   const resultTest = results && p.tests.find((item) => item.started === results.started)
   const moduleLimit = ent?.questionLimit ?? 15
   const completedDemo =
@@ -535,6 +536,10 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
   const demoAnswers = guest && completedDemo ? p.tests.flatMap((item) => item.answers.filter((a) => a.pick >= 0)) : []
   const q = question(questionId ?? '')
   const openQuestion = (view === 'Module' ? (reviewQuestion ?? moduleQuestion) : (reviewQuestion ?? q)) as Question | null
+  function openMedai(question: Question | null = openQuestion) {
+    setChatQuestion(question)
+    setMedaiOpen(true)
+  }
   async function askMedai(questionIdForChat: string | undefined, text: string, history: { role: 'user' | 'assistant'; content: string }[], mode?: string) {
     const response = await fetch('/api/medai/chat', {
       method: 'POST',
@@ -573,12 +578,12 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
       <ProfbankLogo href={guest ? '/demo' : '/study'} />
       <div className="pb-header-actions">
         <span className="pb-badge">Profbank</span>
-        {!guest && <button className="pb-header-link" onClick={() => { setChatQuestion(openQuestion); go('MedAI') }}><Sparkles size={17} aria-hidden="true" /> MedAI</button>}
+        {!guest && <button className="pb-header-link" onClick={() => openMedai(openQuestion)}><Sparkles size={17} aria-hidden="true" /> MedAI</button>}
         {guest ? <Link className="pb-header-link" href="/">Sign in</Link> : <button className="pb-header-link" onClick={() => void signOut()}><LogOut size={17} aria-hidden="true" /> Sign out</button>}
       </div>
     </div></header>
     <div className="pb-shell">
-      <StudyNav view={view} items={nav} onGo={(name) => { if (name === 'MedAI') setChatQuestion(openQuestion); go(name) }} />
+      <StudyNav view={view} items={nav} onGo={(name) => { if (name === 'MedAI') { openMedai(openQuestion); return } go(name) }} />
       <main id="study-main" tabIndex={-1} ref={main} className="pb-main">
         {progressViews.includes(view as (typeof progressViews)[number]) && (
           <StudySectionTabs tabs={progressViews} view={view} onPick={go} />
@@ -670,7 +675,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
             }}
             onBookmark={(id) => void hooks.onBookmark(id)}
             onReport={hooks.onReport}
-            onMedai={setMedai}
+            onMedai={(question) => openMedai(question as Question)}
             onRetryReview={() => moduleQuestion && void retryReview(moduleQuestion.id)}
           />
           </div>
@@ -709,7 +714,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
             }}
             onBookmark={(id) => void hooks.onBookmark(id)}
             onReport={hooks.onReport}
-            onMedai={setMedai}
+            onMedai={(question) => openMedai(question as Question)}
             onRetryReview={() => review && void retryReview(review.id)}
           />
         ) : !data.catalog.length ? <StudySkeleton /> : <PracticeSetup key={filterVersion} filters={filters} catalog={data.catalog} progress={p} timed={!guest && (ent?.timedMode ?? true)} max={ent?.paid ? 200 : ent?.questionLimit ?? 15}
@@ -733,14 +738,6 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
           onPost={(text, parent) => mutate('post', { text, parent }, 'Discussion posted.', (r) => setPosts(r.posts ?? []))}
           onDelete={(id) => { if (window.confirm('Remove this discussion?')) void mutate('delete', { id }, 'Post removed.', (r) => setPosts(r.posts ?? [])) }} />}
         {view === 'Achievements' && <Achievements progress={p} />}
-        {view === 'MedAI' && (
-          <MedAIChat
-            question={chatQuestion ?? openQuestion}
-            entitled={!guest && !!ent?.medaiEnabled && data.medaiMonthlyRemaining !== 0}
-            remaining={ent?.paid ? data.medaiMonthlyRemaining : ent?.medaiLiveRemaining}
-            onAsk={(text, history) => askMedai((chatQuestion ?? openQuestion)?.id, text, history, 'follow_up')}
-          />
-        )}
         {view === 'Account' && (
           <>
             <PageIntro
@@ -770,43 +767,12 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
     </div>
     {report && <ReportQuestionDialog key={report} questionId={report} open onClose={() => setReport(null)}
       onSubmit={async (category, comment) => { await request('report', { id: report, category, comment }); setNotice('Report sent to the editors.') }} />}
-    {medai && <MedAIDialog key={medai.id} open plan={data.plan} context={`${medai.subject} · ${medai.topic}`} stem={medai.stem} guest={guest}
+    {medaiOpen && <MedAIDialog key={chatQuestion?.id ?? 'general'} open plan={data.plan} context={chatQuestion ? `${chatQuestion.subject} · ${chatQuestion.topic}` : undefined} stem={chatQuestion?.stem} guest={guest}
       remaining={guest ? undefined : ent?.paid ? data.medaiMonthlyRemaining : ent?.medaiLiveRemaining}
       entitled={!guest && !!ent?.medaiEnabled && data.medaiMonthlyRemaining !== 0}
-      onClose={() => setMedai(null)}
-      onAsk={async (text, mode, history) => {
-        const response = await fetch('/api/medai/chat', {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ questionId: medai.id, text, mode, history }),
-        })
-        const reply = await response.json()
-        if (!response.ok || reply.error) throw new Error(reply.error || 'MedAI could not respond.')
-        if (typeof reply.medaiRemaining === 'number' && state.current?.entitlements) {
-          const current = state.current
-          const entitlements = {
-            ...current.entitlements!,
-            medaiLiveRemaining: reply.medaiRemaining,
-            medaiLifetimeUsed: Math.max(0, current.entitlements!.medaiLifetimeLimit - reply.medaiRemaining),
-          }
-          const next = {
-            ...current,
-            entitlements,
-            medaiMonthlyRemaining:
-              ent?.paid && typeof reply.medaiRemaining === 'number'
-                ? reply.medaiRemaining
-                : current.medaiMonthlyRemaining,
-          }
-          state.current = next
-          setData(next)
-        } else {
-          await request('load').catch(() => null)
-        }
-        if (!reply.reply) throw new Error('MedAI returned no explanation. Try asking again.')
-        return String(reply.reply)
-      }}
-      onSave={hooks.onNote ? async (text) => hooks.onNote?.(medai.id, [p.notes[medai.id], text].filter(Boolean).join('\n\n').slice(0, 2000)) ?? false : undefined}
+      onClose={() => setMedaiOpen(false)}
+      onAsk={(text, mode, history) => askMedai(chatQuestion?.id, text, history, mode)}
+      onSave={hooks.onNote && chatQuestion ? async (text) => hooks.onNote?.(chatQuestion.id, [p.notes[chatQuestion.id], text].filter(Boolean).join('\n\n').slice(0, 2000)) ?? false : undefined}
       onFlashcard={guest ? undefined : (front, back) => mutate('cards', { text: front, detail: back }, 'Flashcard created.')} />}
     {notice && <div className="pb-notice" role="status"><Check aria-hidden="true" /><span>{notice}</span><button className="pb-icon-button" aria-label="Dismiss notification" onClick={() => setNotice('')}><X aria-hidden="true" /></button></div>}
   </div>

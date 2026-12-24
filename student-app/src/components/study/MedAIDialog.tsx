@@ -39,8 +39,8 @@ export function MedAIDialog({
 }: {
   open: boolean
   plan: string
-  context: string
-  stem: string
+  context?: string
+  stem?: string
   guest: boolean
   remaining?: number
   entitled: boolean
@@ -106,17 +106,17 @@ export function MedAIDialog({
         <header className="pb-medai-head">
           <span className="pb-icon-tile"><Sparkles aria-hidden="true" /></span>
           <div><h2 id="medai-title">MedAI</h2><p className="pb-helper">Your personal medical study companion</p></div>
-          <button type="button" className="pb-icon-button" onClick={onClose} aria-label="Close MedAI"><X aria-hidden="true" /></button>
+          <button type="button" className="pb-button-ghost" onClick={onClose} aria-label="Close MedAI"><X aria-hidden="true" /> Close</button>
         </header>
         <div className="pb-medai-scroll pb-flow">
-          <details className="pb-details"><summary>{context}</summary><p>{stem}</p></details>
+          {stem ? <details className="pb-details" open><summary>{context || 'Current question'}</summary><p>{stem}</p></details> : <p className="pb-helper">Ask any study question. If a Profbank question is open, MedAI reads that question before explaining.</p>}
           {remaining !== undefined && <p className="pb-badge">{remaining} {plan === 'medai' ? '' : 'free '}{remaining === 1 ? 'request' : 'requests'} remaining{plan === 'medai' && ' · rolling 30-day allowance'}</p>}
           {!entitled && <div className="pb-callout pb-flow"><p>{guest ? 'Create a free account for three live question-specific explanations.' :
             remaining === 0 ? plan === 'medai' ? 'You’ve reached your rolling request limit. Requests become available as earlier usage leaves the 30-day window.' :
               'You’ve used your free requests. Profbank + MedAI includes continued access.' :
               'Live explanations are not available with your current access.'}</p>
             </div>}
-          {entitled && !chat.length && (
+          {entitled && !chat.length && stem && (
             <>
               <div className="pb-medai-prompts">
                 {QUICK_MODES.map((mode) => (
@@ -154,7 +154,7 @@ export function MedAIDialog({
                 {onSave && <button className="pb-button-ghost" disabled={saving} onClick={async () => {
                   setSaving(true); try { setStatus(await onSave(reply) ? 'Saved to notebook.' : 'Could not save this note. Check your connection or demo allowance.') } finally { setSaving(false) }
                 }}><BookmarkPlus aria-hidden="true" /> Save note</button>}
-                {onFlashcard && <button className="pb-button-ghost" disabled={saving} onClick={async () => {
+                {onFlashcard && stem && <button className="pb-button-ghost" disabled={saving} onClick={async () => {
                   setSaving(true); try { setStatus(await onFlashcard(stem.slice(0, 500), reply.slice(0, 1000)) ? 'Flashcard created.' : 'Could not create the flashcard. Check your connection or demo allowance.') } finally { setSaving(false) }
                 }}><Layers aria-hidden="true" /> Make flashcard</button>}
               </div>
@@ -165,9 +165,9 @@ export function MedAIDialog({
           {error && <p role="alert" className="pb-alert">{error}</p>}
         </div>
         <form onSubmit={submit} className="pb-medai-compose pb-flow">
-          <label htmlFor="pb-medai-input">Ask about this question</label>
+          <label htmlFor="pb-medai-input">{stem ? 'Ask about this question' : 'Your question'}</label>
           <textarea id="pb-medai-input" className="pb-textarea" rows={2} maxLength={2000} required disabled={!entitled || loading}
-            placeholder="What would you like to understand?" value={text} onChange={(e) => setText(e.target.value)} />
+            placeholder={stem ? 'What would you like to understand?' : 'Ask any medical study question'} value={text} onChange={(e) => setText(e.target.value)} />
           <div className="pb-actions pb-end"><span className="pb-helper">Verify clinical details. No patient information.</span>
             <button type="submit" className="pb-button-primary" disabled={!entitled || loading || !text.trim()}><Send aria-hidden="true" />{loading ? 'Asking…' : 'Ask MedAI'}</button></div>
         </form>

@@ -10,7 +10,7 @@ Open http://127.0.0.1:3000 for the local practice shell. The signed-in app is a 
 
 ## Accounts and hosting
 
-1. Use the dedicated Supabase project. Run db/setup.sql once as owner. Public signup is closed. Only allowlisted emails can sign in. For now that is the owner account. Additional emails can be added later with `PRIVATE_ACCESS_EMAILS`. Re-login after access token expiry. For local configured testing copy web/.env.example to web/.env, populate private values and run node --env-file=.env local.js inside web.
+1. Use the dedicated Supabase project. Run db/setup.sql once as owner. Public signup is closed. Only allowlisted emails can sign in. The default allowlist is the owner account and `arsalanr839@gmail.com`. Additional emails can be added later with `PRIVATE_ACCESS_EMAILS`. Re-login after access token expiry. For local configured testing copy web/.env.example to web/.env, populate private values and run node --env-file=.env local.js inside web.
 2. Keep the owner account as admin. Do not open public registration.
 
 3. Deploy only web as Vercel project root using the Other preset, public as static output and api/study.js as Node function. Keep all variables server-only. Never put editorial, db, private data or credentials into public assets or client bundles. Confirm that the app route and /api/study work in preview first.
