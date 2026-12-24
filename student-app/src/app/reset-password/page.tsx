@@ -1,6 +1,7 @@
 'use client'
 
 import { LockinDocLogo } from '@/components/brand/LockinDocLogo'
+import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
 function recoveryFromLocation() {
@@ -83,7 +84,7 @@ export default function ResetPasswordPage() {
           )}
           {error && <p className="pb-alert" role="alert">{error}</p>}
           {msg && <p className="pb-helper" role="status">{msg}</p>}
-          <p className="pb-helper"><a className="pb-link" href="/">Back to sign in</a></p>
+          <p className="pb-helper"><Link className="pb-link" href="/">Back to sign in</Link></p>
         </div>
       </div>
     </main>

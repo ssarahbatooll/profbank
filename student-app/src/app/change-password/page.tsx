@@ -2,6 +2,7 @@
 
 import { AccountChangePassword } from '@/components/study/AccountChangePassword'
 import { LockinDocLogo } from '@/components/brand/LockinDocLogo'
+import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
 export default function ChangePasswordPage() {
@@ -30,7 +31,7 @@ export default function ChangePasswordPage() {
           {ready ? <AccountChangePassword /> : <p className="pb-helper">Checking your session…</p>}
           {ready && (
             <p className="pb-helper">
-              <a className="pb-link" href="/study">Back to LockinDoc</a>
+              <Link className="pb-link" href="/study">Back to LockinDoc</Link>
             </p>
           )}
         </div>
