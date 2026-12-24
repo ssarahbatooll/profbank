@@ -73,6 +73,32 @@ progress::-moz-progress-bar { background: var(--pb-primary); border-radius: 20px
 .pb-workspace .pb-main { min-width: 0; width: 100%; }
 .pb-workspace .pb-main:focus { outline: none; }
 .pb-study-nav { min-width: 0; position: sticky; top: 16px; }
+.pb-workspace.is-solving .pb-app-header { position: relative; z-index: 18; }
+.pb-workspace.is-solving .pb-shell { grid-template-columns: minmax(0, 1fr); }
+.pb-workspace.is-solving .pb-topic-layout { grid-template-columns: minmax(0, 1fr); }
+.pb-workspace.is-solving .pb-topic-rail { display: none; }
+.pb-workspace.is-solving:not(.is-nav-open) .pb-study-nav { display: none; }
+.pb-workspace.is-solving.is-nav-open .pb-study-nav {
+  position: fixed;
+  z-index: 16;
+  top: 78px;
+  left: var(--pb-space);
+  width: min(240px, calc(100vw - 32px));
+  max-height: calc(100dvh - 96px);
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--pb-border);
+  border-radius: 14px;
+  background: var(--pb-surface);
+  box-shadow: var(--pb-shadow-card);
+}
+.pb-nav-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  border: 0;
+  background: rgb(18 43 36 / .28);
+}
 .pb-desktop-nav { display: grid; gap: 3px; }
 .pb-desktop-nav .pb-eyebrow, .pb-more-menu .pb-eyebrow { margin: 12px 0 5px 10px; }
 .pb-nav-item { display: flex; align-items: center; gap: 11px; min-height: 44px; padding: 7px 10px; border: 1px solid transparent; border-radius: 9px; font-size: .93rem; font-weight: 700; text-align: left; color: var(--pb-text-muted); }
@@ -262,6 +288,21 @@ progress::-moz-progress-bar { background: var(--pb-primary); border-radius: 20px
 @media (max-width: 768px) {
   html:has(.pb-workspace) { scroll-padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
   .pb-workspace .pb-shell { display: block; padding: 18px var(--pb-space) calc(76px + env(safe-area-inset-bottom)); }
+  .pb-workspace.is-solving:not(.is-nav-open) .pb-shell { padding-bottom: 24px; }
+  .pb-workspace.is-solving.is-nav-open .pb-study-nav {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-height: none;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    overflow: visible;
+  }
   .pb-workspace .pb-app-header__inner { height: 58px; }
   .pb-workspace .pb-brand { font-size: 1.25rem; gap: 6px; }
   .pb-workspace .pb-brand__icon { width: 32px; height: 32px; }
@@ -324,8 +365,8 @@ progress::-moz-progress-bar { background: var(--pb-primary); border-radius: 20px
 .pb-module-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
 .pb-module-stats dt { font-size: .78rem; color: var(--pb-muted, #5b6b60); }
 .pb-module-stats dd { font-weight: 700; }
-.pb-question-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 240px); gap: 16px; align-items: start; width: 100%; }
-.pb-qnav { padding: 12px; border: 1px solid var(--pb-border); border-radius: 16px; background: #fff; }
+.pb-question-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; width: 100%; }
+.pb-qnav { padding: 12px; border: 1px solid var(--pb-border); border-radius: 16px; background: #fff; width: 100%; }
 .pb-qnav__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 6px; }
 .pb-qnav__item { min-height: 40px; border: 1px solid var(--pb-border); border-radius: 10px; background: #f7faf7; }
 .pb-qnav__item.is-correct { background: #e5f6ea; }
@@ -341,9 +382,8 @@ progress::-moz-progress-bar { background: var(--pb-primary); border-radius: 20px
   .pb-topic-layout { grid-template-columns: minmax(0, 1fr); }
   .pb-topic-rail { position: static; max-height: 220px; }
   .pb-question-layout { grid-template-columns: minmax(0, 1fr); }
-  .pb-qnav { display: none; }
-  .pb-qnav.is-open { display: block; position: sticky; bottom: 72px; z-index: 4; max-height: 50vh; overflow: auto; }
-  .pb-quiz { padding-bottom: 88px; }
+  .pb-qnav { display: block; position: static; max-height: none; }
+  .pb-quiz { padding-bottom: 24px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }

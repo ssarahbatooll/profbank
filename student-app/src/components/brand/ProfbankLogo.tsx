@@ -2,13 +2,35 @@ import Link from 'next/link'
 import { ProfbankIcon } from './ProfbankIcon'
 import { ProfbankWordmark } from './ProfbankWordmark'
 
-export function ProfbankLogo({ href }: { href?: string }) {
+export function ProfbankLogo({
+  href,
+  onClick,
+  expanded,
+}: {
+  href?: string
+  onClick?: () => void
+  expanded?: boolean
+}) {
   const inner = (
     <>
       <ProfbankIcon />
       <ProfbankWordmark />
     </>
   )
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        className="pb-brand"
+        onClick={onClick}
+        aria-expanded={expanded}
+        aria-controls="study-nav"
+        aria-label={expanded ? 'Hide study menu' : 'Show study menu'}
+      >
+        {inner}
+      </button>
+    )
+  }
   if (href) {
     return (
       <Link href={href} className="pb-brand">

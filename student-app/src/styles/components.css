@@ -121,6 +121,9 @@
   letter-spacing: var(--pb-brand-tracking);
   color: var(--pb-text);
   text-decoration: none;
+  background: transparent;
+  border: 0;
+  padding: 0;
 }
 
 .pb-brand__icon {

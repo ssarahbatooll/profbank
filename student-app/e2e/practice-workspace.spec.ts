@@ -23,7 +23,6 @@ test.describe('student question workspace', () => {
     await expect(page.getByRole('heading', { name: /Question \d+ of \d+/ })).toBeVisible({ timeout: 20_000 })
     if (await page.locator('input[type=radio]').count()) {
       await page.locator('input[type=radio]').first().check()
-      await page.getByRole('button', { name: /Submit answer/ }).click()
     }
     await expect(page.getByText('Explanation')).toBeVisible({ timeout: 20_000 })
     await expect(page.getByText(/Question no longer available/i)).toHaveCount(0)

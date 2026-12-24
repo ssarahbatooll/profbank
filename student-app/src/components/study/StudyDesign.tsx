@@ -84,7 +84,7 @@ export function StudyNav({ items, view, onGo }: { items: string[]; view: string;
     )
   }
   return (
-    <aside className="pb-study-nav">
+    <aside className="pb-study-nav" id="study-nav">
       <nav className="pb-desktop-nav" aria-label="Study navigation">
         <p className="pb-eyebrow">Study</p>
         {primary

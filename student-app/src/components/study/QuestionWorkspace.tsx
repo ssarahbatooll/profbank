@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowLeft, ArrowRight, Bookmark, Flag, List } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Bookmark, Flag } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { Answer, Progress } from '@/lib/engine'
 import type { ModuleState, PublicQuestion } from '@/lib/module-practice'
@@ -30,6 +30,7 @@ export function QuestionWorkspace({
   onReport,
   onMedai,
   onRetryReview,
+  onBackToTopics,
 }: {
   question?: PublicQuestion | null
   review?: Question | null
@@ -51,9 +52,9 @@ export function QuestionWorkspace({
   onReport?: (id: string) => void
   onMedai: (q: Question) => void
   onRetryReview?: () => void
+  onBackToTopics?: () => void
 }) {
   const [pick, setPick] = useState<number | null>(null)
-  const [navOpen, setNavOpen] = useState(false)
   const [page, setPage] = useState(0)
   const [jump, setJump] = useState('')
   const reviewing = Boolean(review && attempt && review.answer !== undefined)
@@ -67,6 +68,26 @@ export function QuestionWorkspace({
   useEffect(() => {
     setPage(Math.floor(index / PAGE))
   }, [index])
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
+      const target = event.target as HTMLElement | null
+      if (target?.closest('textarea, select, [contenteditable="true"]')) return
+      if (target instanceof HTMLInputElement && target.type !== 'radio' && target.type !== 'checkbox') return
+      if (document.querySelector('dialog[open]')) return
+      if (event.key === 'ArrowRight') {
+        event.preventDefault()
+        if (reviewing || index + 1 < total) onNext()
+      }
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault()
+        if (index > 0) onPrev()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [index, total, reviewing, onNext, onPrev])
 
   const statuses = useMemo(() => {
     const map = new Map<string, Status>()
@@ -118,12 +139,16 @@ export function QuestionWorkspace({
   return (
     <div className="pb-question-layout">
       <article className="pb-panel pb-quiz pb-flow">
-        <p className="pb-eyebrow">{q.subject} / {q.topic}</p>
+        <div className="pb-section-title">
+          <p className="pb-eyebrow">{q.subject} / {q.topic}</p>
+          {onBackToTopics && (
+            <button type="button" className="pb-button-ghost" onClick={onBackToTopics}>
+              All topics
+            </button>
+          )}
+        </div>
         <div className="pb-section-title">
           <h1>Question {index + 1} of {total}</h1>
-          <button type="button" className="pb-button-ghost" onClick={() => setNavOpen((v) => !v)}>
-            <List aria-hidden="true" /> Questions
-          </button>
         </div>
         {saveState !== 'idle' && <p className="pb-helper" aria-live="polite">{saveState}</p>}
         {timedRemaining != null && (
@@ -151,29 +176,34 @@ export function QuestionWorkspace({
         ) : (
           <>
             <p className="stem" id="pb-stem">{q.stem}</p>
-            <form
-              className="pb-flow"
-              onSubmit={(e) => {
-                e.preventDefault()
-                if (pick !== null && !busy) onAnswer(pick)
-              }}
-            >
+            <form className="pb-flow" onSubmit={(e) => e.preventDefault()}>
               <fieldset aria-describedby="pb-stem" disabled={busy}>
                 <legend className="sr-only">Choose one answer</legend>
                 {q.choices.map((choice, i) => (
-                  <label key={i} className="pb-option pb-radio-option">
-                    <input type="radio" name="answer" checked={i === pick} onChange={() => setPick(i)} />
+                  <label
+                    key={i}
+                    className="pb-option pb-radio-option"
+                    onClick={() => {
+                      if (pick === i && !busy) onAnswer(i)
+                    }}
+                  >
+                    <input
+                      type="radio"
+                      name="answer"
+                      checked={i === pick}
+                      onChange={() => {
+                        setPick(i)
+                        if (!busy) onAnswer(i)
+                      }}
+                    />
                     <b aria-hidden="true">{String.fromCharCode(65 + i)}</b>
                     <span>{choice}</span>
                   </label>
                 ))}
               </fieldset>
-              <div className="pb-actions pb-end">
+              <div className="pb-actions">
                 <button type="button" className="pb-button-ghost" disabled={busy} onClick={onSkip}>
                   Skip question
-                </button>
-                <button className="pb-button-primary" disabled={busy || pick === null}>
-                  {busy ? 'Submitting…' : 'Submit answer'} <ArrowRight aria-hidden="true" />
                 </button>
               </div>
             </form>
@@ -214,7 +244,7 @@ export function QuestionWorkspace({
         </div>
       </article>
       {ids.length > 0 && (
-        <nav className={`pb-qnav ${navOpen ? 'is-open' : ''}`} aria-label="Question navigator">
+        <nav className="pb-qnav" aria-label="Question navigator">
           <p className="pb-eyebrow">Navigator</p>
           <form
             className="pb-qnav__jump"
@@ -223,7 +253,6 @@ export function QuestionWorkspace({
               const n = Number(jump)
               if (Number.isInteger(n) && n >= 1 && n <= ids.length) {
                 onGoto(n - 1)
-                setNavOpen(false)
               }
             }}
           >
@@ -253,7 +282,6 @@ export function QuestionWorkspace({
                   aria-label={`Question ${absolute + 1}, ${status}${marked ? ', bookmarked' : ''}`}
                   onClick={() => {
                     onGoto(absolute)
-                    setNavOpen(false)
                   }}
                 >
                   <span>{absolute + 1}</span>

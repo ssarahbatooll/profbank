@@ -164,11 +164,10 @@ for (const width of [1440, 390]) test(`registration through revision at ${width}
   await expect(page.getByRole('heading', { name: 'Question 1 of 2' })).toBeVisible()
   await assertNoOverflow(page)
   await page.screenshot({ path: info.outputPath('question.png'), fullPage: true })
-  await page.getByRole('radio').nth(f.bank.find((q) => q.id === f.progress.tests[0].ids[0])!.answer).check()
   f.failAnswer()
-  await page.getByRole('button', { name: 'Submit answer' }).click()
+  await page.getByRole('radio').nth(f.bank.find((q) => q.id === f.progress.tests[0].ids[0])!.answer).check()
   await expect(page.locator('main').getByRole('alert')).toContainText('connection was interrupted')
-  await page.getByRole('button', { name: 'Submit answer' }).click()
+  await page.getByRole('radio').nth(f.bank.find((q) => q.id === f.progress.tests[0].ids[0])!.answer).check()
   await expect(page.getByRole('heading', { name: 'Correct answer' })).toBeVisible()
   await page.getByRole('button', { name: 'Bookmark', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Bookmark', exact: true })).toHaveAttribute('aria-pressed', 'true')
@@ -178,7 +177,6 @@ for (const width of [1440, 390]) test(`registration through revision at ${width}
   await expect(page.getByRole('status').filter({ hasText: 'Note saved' })).toBeVisible()
   await page.getByRole('button', { name: 'Next question' }).click()
   await page.getByRole('radio').nth((f.bank.find((q) => q.id === f.progress.tests[0].ids[1])!.answer + 1) % 3).check()
-  await page.getByRole('button', { name: 'Submit answer' }).click()
   await expect(page.getByRole('heading', { name: /not quite/i })).toBeVisible()
   await page.screenshot({ path: info.outputPath('feedback.png'), fullPage: true })
   await page.getByRole('button', { name: 'Need MedAI help?' }).click()
@@ -263,7 +261,6 @@ test('timed finish, substantive results, reduced motion and once-only celebratio
     await expect(page.getByRole('timer')).toBeVisible()
     const id = f.progress.tests[0].ids[position]
     await page.getByRole('radio').nth(f.bank.find((q) => q.id === id)!.answer).check()
-    await page.getByRole('button', { name: 'Submit answer' }).click()
   }
   await expect(page.getByRole('heading', { name: 'A perfect round!' })).toBeVisible()
   await expect(page.locator('.pb-confetti')).toBeHidden()
@@ -304,7 +301,6 @@ test('guest completes three questions, reloads local progress, and reaches regis
   for (let i = 1; i <= 3; i++) {
     await expect(page.getByRole('heading', { name: `Question ${i} of 3` })).toBeVisible()
     await page.getByRole('radio').first().check()
-    await page.getByRole('button', { name: 'Submit answer' }).click()
     await page.getByRole('button', { name: i === 3 ? 'See results' : 'Next question' }).click()
   }
   await expect(page.getByText('3 of 3 submitted answers correct.')).toBeVisible()

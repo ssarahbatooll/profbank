@@ -104,6 +104,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
   const [sectionLoading, setSectionLoading] = useState(false)
   const [medaiOpen, setMedaiOpen] = useState(false)
   const [chatQuestion, setChatQuestion] = useState<Question | null>(null)
+  const [navOpen, setNavOpen] = useState(true)
   const [report, setReport] = useState<string | null>(null)
   const main = useRef<HTMLElement>(null)
   const focusNext = useRef(false)
@@ -253,6 +254,12 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
   })
   const test = data?.progress.tests[0]
   const active = !!test && !test.done
+  const solvingQuestions =
+    (view === 'Module' && !!moduleTopic && !!moduleView) ||
+    ((view === 'Custom test' || view === 'Revision') && active)
+  useEffect(() => {
+    setNavOpen(!solvingQuestions)
+  }, [solvingQuestions])
   const deadline = active ? test.until : 0
   useEffect(() => {
     if (!deadline) { setSeconds(null); return }
@@ -572,10 +579,14 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
     if (!reply.reply) throw new Error('MedAI returned no explanation. Try asking again.')
     return String(reply.reply)
   }
-  return <div className="pb-workspace">
+  return <div className={`pb-workspace${solvingQuestions ? ' is-solving' : ''}${solvingQuestions && navOpen ? ' is-nav-open' : ''}`}>
     <a className="pb-skip" href="#study-main">Skip to study content</a>
     <header className="pb-app-header"><div className="pb-app-header__inner">
-      <ProfbankLogo href={guest ? '/demo' : '/study'} />
+      {solvingQuestions ? (
+        <ProfbankLogo onClick={() => setNavOpen((open) => !open)} expanded={navOpen} />
+      ) : (
+        <ProfbankLogo href={guest ? '/demo' : '/study'} />
+      )}
       <div className="pb-header-actions">
         <span className="pb-badge">Profbank</span>
         {!guest && <button className="pb-header-link" onClick={() => openMedai(openQuestion)}><Sparkles size={17} aria-hidden="true" /> MedAI</button>}
@@ -583,6 +594,9 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
       </div>
     </div></header>
     <div className="pb-shell">
+      {solvingQuestions && navOpen && (
+        <button type="button" className="pb-nav-backdrop" aria-label="Hide study menu" onClick={() => setNavOpen(false)} />
+      )}
       <StudyNav view={view} items={nav} onGo={(name) => { if (name === 'MedAI') { openMedai(openQuestion); return } go(name) }} />
       <main id="study-main" tabIndex={-1} ref={main} className="pb-main">
         {progressViews.includes(view as (typeof progressViews)[number]) && (
@@ -677,6 +691,11 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
             onReport={hooks.onReport}
             onMedai={(question) => openMedai(question as Question)}
             onRetryReview={() => moduleQuestion && void retryReview(moduleQuestion.id)}
+            onBackToTopics={() => {
+              setModuleTopic('')
+              setModuleView(null)
+              setModuleQuestion(null)
+            }}
           />
           </div>
         )}

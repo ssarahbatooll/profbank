@@ -133,15 +133,14 @@ export function LiveQuestion({ q, test, remaining, hooks, onAnswer, onFinish }: 
       {remaining !== null && <span className="pb-badge" role="timer" aria-label="Time remaining"><Clock size={16} aria-hidden="true" />{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}</span>}</div>
     <progress aria-label="Test progress" value={test.answers.length} max={test.ids.length} />
     <p className="stem" id="pb-stem">{q.stem}</p>
-    <form className="pb-flow" onSubmit={(e) => { e.preventDefault(); if (pick !== null && !hooks.busy && !expired) onAnswer(pick) }}>
+    <form className="pb-flow" onSubmit={(e) => e.preventDefault()}>
       <fieldset aria-describedby="pb-stem" disabled={hooks.busy || expired}><legend className="sr-only">Choose one answer</legend>
         {q.choices.map((choice, i) => <label key={i} className="pb-option pb-radio-option">
-          <input type="radio" name="answer" checked={i === pick} onChange={() => setPick(i)} />
+          <input type="radio" name="answer" checked={i === pick} onChange={() => { setPick(i); if (!hooks.busy && !expired) onAnswer(i) }} />
           <b aria-hidden="true">{String.fromCharCode(65 + i)}</b><span>{choice}</span></label>)}
       </fieldset>
-      <div className="pb-actions pb-end">
+      <div className="pb-actions">
         <button type="button" className="pb-button-ghost" disabled={hooks.busy || expired} onClick={() => onAnswer(-1)}>Skip question</button>
-        <button className="pb-button-primary" disabled={hooks.busy || pick === null || expired}>{hooks.busy ? 'Submitting…' : 'Submit answer'}<ArrowRight aria-hidden="true" /></button>
       </div>
     </form>
     <QuestionTools q={q} hooks={hooks} />
