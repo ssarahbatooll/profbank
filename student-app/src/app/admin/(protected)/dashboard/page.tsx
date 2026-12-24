@@ -26,7 +26,7 @@ export default async function AdminDashboardPage() {
       <header className="pb-page-intro">
         <p className="pb-eyebrow">Administration · Overview</p>
         <h1>Welcome back, {name}</h1>
-        <p>Review what needs attention and how students are using Profbank.</p>
+        <p>Review what needs attention and how students are using LockinDoc.</p>
       </header>
       {!stats.schemaReady && (
         <p className="pb-alert" role="alert">

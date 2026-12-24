@@ -5,14 +5,14 @@ Two independent concepts:
 | Concept | Values | Purpose |
 |---------|--------|---------|
 | **College** | DIMC, DMC | Student profile metadata at registration. Not a billing tier. |
-| **Subscription** | `demo`, `standard` (Profbank), `medai` (Profbank + MedAI) | Access and pricing. |
+| **Subscription** | `demo`, `standard` (LockinDoc), `medai` (LockinDoc + MedAI) | Access and pricing. |
 
 ## Paid plans
 
 | Plan | Intro first month | MCQ access |
 |------|-------------------|------------|
-| **Profbank** (`standard`) | PKR 1,000 | All **published** MCQs (every subject / question bank) |
-| **Profbank + MedAI** (`medai`) | PKR 2,500 | Same MCQ access + MedAI entitlements |
+| **LockinDoc** (`standard`) | PKR 1,000 | All **published** MCQs (every subject / question bank) |
+| **LockinDoc + MedAI** (`medai`) | PKR 2,500 | Same MCQ access + MedAI entitlements |
 
 Students from **either college** may purchase **either** plan.
 

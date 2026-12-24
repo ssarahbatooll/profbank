@@ -1,12 +1,12 @@
-import { requireProfbankSessionDetailed } from '@/server/require-session'
+import { requireLockinDocSessionDetailed } from '@/server/require-session'
 import { jsonSessionDenied } from '@/server/session-response'
 import { readRefreshCookie, setRefreshCookie } from '@/server/session'
 import { refreshAccessToken } from '@/server/supabase-admin-fetch'
 import { NextResponse } from 'next/server'
 
-/** Issue a fresh Supabase access token when the Profbank device session is still valid. */
+/** Issue a fresh Supabase access token when the LockinDoc device session is still valid. */
 export async function GET() {
-  const session = await requireProfbankSessionDetailed()
+  const session = await requireLockinDocSessionDetailed()
   if (!session.ok) return jsonSessionDenied(session)
   const refresh = await readRefreshCookie()
   if (!refresh) {

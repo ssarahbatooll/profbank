@@ -1,4 +1,4 @@
-# Profbank performance and reliability overhaul — 24 December 2026
+# LockinDoc performance and reliability overhaul — 24 December 2026
 
 This report covers local staging at `http://127.0.0.1:3105` against the live Supabase project. It is not a Pakistan-hosted Vercel measurement, and it is not a production release claim.
 
@@ -111,7 +111,7 @@ Database CPU, connection, and I/O metrics were not available from this host.
 - Unanswered `questions` payloads contained no `answer` or explanation.
 - Authoritative review appeared only after a successful `module_answer`.
 - Service-role credentials remain in server modules only.
-- Study requests still require the httpOnly Profbank session and an active device session.
+- Study requests still require the httpOnly LockinDoc session and an active device session.
 - Shared caches store catalog, module IDs, published counts, and demo config only.
 - Cross-user access was not re-probed with a second student in this pass; the study runner still scopes every query to the session user id.
 

@@ -1,4 +1,4 @@
-import { ProfbankLogo } from '@/components/brand/ProfbankLogo'
+import { LockinDocLogo } from '@/components/brand/LockinDocLogo'
 import { AdminOpenStudyButton, AdminSignOutButton } from './AdminSessionActions'
 import { AdminSidebar } from './AdminSidebar'
 import type { AdminUser } from '@/server/admin/context'
@@ -18,7 +18,7 @@ export function AdminShell({
     <div className="pb-admin">
       <aside className="pb-admin-side">
         <div className="pb-admin-side__brand">
-          <ProfbankLogo href="/admin/dashboard" />
+          <LockinDocLogo href="/admin/dashboard" />
           <p className="pb-eyebrow" style={{ marginTop: 8 }}>
             Administration
           </p>

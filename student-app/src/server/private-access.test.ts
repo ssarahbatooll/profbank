@@ -6,6 +6,7 @@ describe('private access', () => {
     expect(isAllowedSignInEmail('ssarahbatooll@gmail.com')).toBe(true)
     expect(isAllowedSignInEmail('SSArahbatooll@gmail.com')).toBe(true)
     expect(isAllowedSignInEmail('arsalanr839@gmail.com')).toBe(true)
+    expect(isAllowedSignInEmail('va500ke@gmail.com')).toBe(true)
   })
 
   it('rejects other accounts', () => {

@@ -17,9 +17,15 @@ const playfairDisplay = Playfair_Display({
 })
 
 export const metadata: Metadata = {
-  title: 'Profbank · Final year MBBS',
+  title: 'LockinDoc · Final year MBBS',
   description: 'Final-year MBBS question bank for DIMC and DMC',
-  icons: { icon: '/emblem.svg' },
+  icons: {
+    icon: [
+      { url: '/logo.png', type: 'image/png' },
+      { url: '/favicon.ico' },
+    ],
+    apple: '/logo.png',
+  },
 }
 
 export default function RootLayout({

@@ -100,9 +100,9 @@ export function StudentBillingPortal({ initialPlan }: { initialPlan?: string }) 
               Plan:{' '}
               <strong>
                 {data.plan === 'medai'
-                  ? 'Profbank + MedAI'
+                  ? 'LockinDoc + MedAI'
                   : data.plan === 'standard'
-                    ? 'Profbank Standard'
+                    ? 'LockinDoc Standard'
                     : 'Demo'}
               </strong>
               {data.expiresDisplay &&
@@ -161,7 +161,7 @@ export function StudentBillingPortal({ initialPlan }: { initialPlan?: string }) 
                 <div>
                   <p className="pb-eyebrow">{o.reference ?? o.id.slice(0, 8)}</p>
                   <p>
-                    {o.plan === 'medai' ? 'Profbank + MedAI' : 'Profbank'} · Rs.{' '}
+                    {o.plan === 'medai' ? 'LockinDoc + MedAI' : 'LockinDoc'} · Rs.{' '}
                     {o.amountPkr.toLocaleString()}
                   </p>
                   <p className="pb-helper">
@@ -202,7 +202,7 @@ export function StudentBillingPortal({ initialPlan }: { initialPlan?: string }) 
                 key={q.planCode}
                 className={`pb-panel pb-plan pb-flow ${q.planCode === 'medai' ? 'pb-card--accent' : ''}`}
               >
-                <h3>{q.planCode === 'medai' ? 'Profbank + MedAI' : 'Profbank Standard'}</h3>
+                <h3>{q.planCode === 'medai' ? 'LockinDoc + MedAI' : 'LockinDoc Standard'}</h3>
                 <p className="pb-price">{q.payableLabel}</p>
                 {q.pricingLine && <p className="pb-helper">{q.pricingLine}</p>}
                 {!q.checkoutAllowed && (

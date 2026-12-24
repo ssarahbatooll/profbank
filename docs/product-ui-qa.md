@@ -1,4 +1,4 @@
-# Profbank UI verification
+# LockinDoc UI verification
 
 The Next.js student application is in `student-app/`. The original ivory/emerald palette, emblem, Playfair Display, and DM Sans remain the brand source. The offline editorial tools and legacy `web/` demo are separate.
 

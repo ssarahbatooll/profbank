@@ -56,7 +56,7 @@ function main() {
         }
       : {
           present: false,
-          note: 'Pass candidates CSV path as argv[2] when Profbank-Candidates.csv is available.',
+          note: 'Pass candidates CSV path as argv[2] when LockinDoc-Candidates.csv is available.',
         },
     sarahReviewQueue: [
       'Admin → Questions → Review',

@@ -2,7 +2,7 @@
 
 import { ArrowRight, BookOpen, CalendarClock, Sparkles } from 'lucide-react'
 import Link from 'next/link'
-import { ProfbankIcon } from '@/components/brand/ProfbankIcon'
+import { LockinDocIcon } from '@/components/brand/LockinDocIcon'
 import { examDays } from '@/lib/study-insights'
 import { useEffect, useState } from 'react'
 
@@ -62,9 +62,9 @@ export default function OnboardingPage() {
   return (
     <main className="pb-welcome">
       <section className={`pb-panel pb-welcome-card ${animate ? 'pb-welcome-animate' : ''}`}>
-        <div className="pb-welcome-emblem"><ProfbankIcon size={64} /></div>
+        <div className="pb-welcome-emblem"><LockinDocIcon size={88} /></div>
         <p className="pb-eyebrow">Final-year MBBS · Your study space</p>
-        <h1>Welcome to Profbank{name ? `, ${name}` : ''}.</h1>
+        <h1>Welcome to LockinDoc{name ? `, ${name}` : ''}.</h1>
         <h2>Your journey to becoming a doctor continues here.</h2>
         <p>Practice with purpose, understand the reasoning, and prepare for your final-year examinations with confidence.</p>
         <div className="pb-welcome-facts">

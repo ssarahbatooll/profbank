@@ -1,1 +1,1 @@
-{"name":"profbank","private":true,"type":"module","engines":{"node":">=22"},"scripts":{"dev":"node local.js","test":"node --test test.js"}}
+{"name":"lockindoc","private":true,"type":"module","engines":{"node":">=22"},"scripts":{"dev":"node local.js","test":"node --test test.js"}}

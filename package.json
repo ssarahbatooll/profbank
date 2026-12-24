@@ -1,5 +1,5 @@
 {
-  "name": "profbank-workspace",
+  "name": "lockindoc-workspace",
   "private": true,
   "devDependencies": {
     "pg": "^8.16.3"

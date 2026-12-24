@@ -3,7 +3,7 @@
 ## Routes
 
 - Staff sign-in: `/` or `/admin/login` (staff redirect to `/admin/dashboard`)
-- Portal: `/admin/*` (sidebar navigation, Profbank visual tokens)
+- Portal: `/admin/*` (sidebar navigation, LockinDoc visual tokens)
 - Student preview: **View Student App** → `/study` with **Return to Admin** banner
 
 ## Database

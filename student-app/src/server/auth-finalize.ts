@@ -71,6 +71,6 @@ export function redirectAfterAuth(profile: PbProfileRow): string {
   return '/study'
 }
 
-export async function startProfbankSession(userId: string, userAgent: string | null) {
+export async function startLockinDocSession(userId: string, userAgent: string | null) {
   return startUserSession(userId, userAgent)
 }

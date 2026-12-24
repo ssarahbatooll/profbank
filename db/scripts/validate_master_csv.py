@@ -56,7 +56,7 @@ def main() -> None:
         if r.get("needs_review") == "yes" or (r.get("flags") or "").strip():
             inspect += 1
 
-    print("Profbank master CSV validation (read-only)")
+    print("LockinDoc master CSV validation (read-only)")
     print("sha256:", digest)
     print("rows:", len(rows))
     print("duplicate_ids:", len(dup_ids))

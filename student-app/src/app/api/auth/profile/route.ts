@@ -1,10 +1,10 @@
 import { loadPbProfile } from '@/server/auth-finalize'
-import { requireProfbankSession } from '@/server/require-session'
+import { requireLockinDocSession } from '@/server/require-session'
 import { adminGetUser } from '@/server/supabase-admin-fetch'
 import { NextResponse } from 'next/server'
 
 export async function GET() {
-  const session = await requireProfbankSession()
+  const session = await requireLockinDocSession()
   if (!session) return NextResponse.json({ error: 'Sign in required.' }, { status: 401 })
 
   const authUser = await adminGetUser(session.userId)

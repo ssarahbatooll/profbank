@@ -30,7 +30,7 @@ export function PracticeHub({
       <PageIntro
         label="Practice"
         title="Choose how you want to study"
-        description="Open a module, choose a topic, and work through its questions, create a custom test, or revise missed items."
+        description="Open a module and choose a topic, create a test from each book or from one book's main topics, or revise missed items."
       />
       <div className="pb-actions" style={{ marginBottom: 16 }}>
         <button type="button" className="pb-button-primary" onClick={onCustom}>

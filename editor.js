@@ -44,7 +44,7 @@ $('add').onclick=()=>{if($('choices').children.length<26){choice('');dirty=true}
 $('remove').onclick=()=>{if($('choices').lastChild){$('choices').lastChild.remove();$('key').remove($('key').length-1);dirty=true}}
 $('export').onclick=()=>{
  if(dirty)save()
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({hash,drafts:[...edits.values()]},null,2)],{type:'application/json'}));a.download='Profbank-edits.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);unsaved=false;status()
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({hash,drafts:[...edits.values()]},null,2)],{type:'application/json'}));a.download='LockinDoc-edits.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);unsaved=false;status()
 }
 $('load').onchange=async e=>{
  try{

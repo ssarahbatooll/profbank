@@ -14,7 +14,7 @@ See `docs/authentication.md`.
 
 ## 2025-12-23 — Colleges vs subscription plans
 
-**Decision:** DIMC and DMC are **colleges** (profile field). Paid products are **Profbank** (`standard`, PKR 1,000 intro) and **Profbank + MedAI** (`medai`, PKR 2,500 intro). Either college may buy either plan; both paid plans include all published MCQs.
+**Decision:** DIMC and DMC are **colleges** (profile field). Paid products are **LockinDoc** (`standard`, PKR 1,000 intro) and **LockinDoc + MedAI** (`medai`, PKR 2,500 intro). Either college may buy either plan; both paid plans include all published MCQs.
 
 See `docs/product-colleges-and-plans.md`.
 
@@ -32,7 +32,7 @@ See `docs/product-colleges-and-plans.md`.
 
 ## 2025-12-23 — Standard → MedAI upgrade (deferred)
 
-**Decision:** Standard subscribers will be able to upgrade to Profbank + MedAI by paying the **remaining price difference** under a published upgrade policy (not repurchasing the full MedAI first-month price). Example: after Rs. 1,000 standard intro, upgrade path to Rs. 2,500 MedAI tier should reflect disclosed proration rules.
+**Decision:** Standard subscribers will be able to upgrade to LockinDoc + MedAI by paying the **remaining price difference** under a published upgrade policy (not repurchasing the full MedAI first-month price). Example: after Rs. 1,000 standard intro, upgrade path to Rs. 2,500 MedAI tier should reflect disclosed proration rules.
 
 **Status:** Documented only. Implement with AbhiPay / checkout phase; do not ship upgrade charges until policy copy and reconciliation are live.
 

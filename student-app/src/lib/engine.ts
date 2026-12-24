@@ -1,4 +1,4 @@
-import { topicMatches } from './topic-groups'
+import { mainTopicFor, topicMatches } from './topic-groups'
 
 export type DemoQuestion = {
   id: string
@@ -81,7 +81,7 @@ export const sample: DemoQuestion[] = [
   choices: choices as string[],
   answer: answer as number,
   why: why as string,
-  ref: 'Profbank demo',
+  ref: 'LockinDoc demo',
   demo: true as const,
 }))
 
@@ -102,6 +102,52 @@ export function fresh(): Progress {
 }
 
 type BankItem = { id: string; subject: string; topic: string; choices: string[]; answer: number }
+
+function shuffleItems<T>(items: T[]) {
+  const pool = [...items]
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[pool[i], pool[j]] = [pool[j], pool[i]]
+  }
+  return pool
+}
+
+function countMap(value: unknown) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const out: Record<string, number> = {}
+  for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
+    const n = Math.max(0, Math.floor(Number(raw) || 0))
+    if (key && n > 0) out[key] = n
+  }
+  return Object.keys(out).length ? out : null
+}
+
+export function pickStartIds(
+  pool: BankItem[],
+  body: Record<string, unknown>,
+  cap: number,
+) {
+  const bookCounts = countMap(body.bookCounts)
+  const topicCounts = countMap(body.topicCounts)
+  let chosen: BankItem[] = []
+  if (bookCounts) {
+    for (const [subject, n] of Object.entries(bookCounts)) {
+      chosen.push(...shuffleItems(pool.filter((item) => item.subject === subject)).slice(0, n))
+    }
+  } else if (topicCounts) {
+    for (const [topic, n] of Object.entries(topicCounts)) {
+      chosen.push(
+        ...shuffleItems(pool.filter((item) => mainTopicFor(item.subject, item.topic) === topic)).slice(0, n),
+      )
+    }
+  } else {
+    const requested = body.count === 'all' ? pool.length : Number(body.count) || 5
+    chosen = shuffleItems(pool).slice(0, Math.max(1, requested))
+  }
+  return shuffleItems(chosen)
+    .slice(0, Math.max(1, Math.min(cap, chosen.length)))
+    .map((item) => item.id)
+}
 
 export function change(
   p: Progress,
@@ -147,15 +193,9 @@ export function change(
     if (b.pool === 'Skipped') pool = pool.filter((x) => skipped.has(x.id))
     if (b.pool === 'Attempted') pool = pool.filter((x) => past.has(x.id))
     check(pool.length, 'No questions match these filters')
-    for (let i = pool.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1))
-      ;[pool[i], pool[j]] = [pool[j], pool[i]]
-    }
     const cap = Math.max(1, Number(b.maxCount) || 200)
-    const requested = b.count === 'all' ? pool.length : Number(b.count) || 5
-    const ids = pool
-      .slice(0, Math.max(1, Math.min(cap, requested)))
-      .map((x) => x.id)
+    const ids = pickStartIds(pool, b, cap)
+    check(ids.length, 'No questions match these filters')
     p.tests.unshift({
       ids,
       answers: [],

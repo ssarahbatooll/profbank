@@ -13,8 +13,8 @@ create table if not exists public.pb_subscription_plans (
 
 insert into public.pb_subscription_plans (code, display_name, description, medai_included)
 values
-  ('standard', 'Profbank Standard', 'Full MCQ bank without paid MedAI', false),
-  ('medai', 'Profbank + MedAI', 'Full MCQ bank with question MedAI', true)
+  ('standard', 'LockinDoc Standard', 'Full MCQ bank without paid MedAI', false),
+  ('medai', 'LockinDoc + MedAI', 'Full MCQ bank with question MedAI', true)
 on conflict (code) do nothing;
 
 create table if not exists public.pb_plan_prices (

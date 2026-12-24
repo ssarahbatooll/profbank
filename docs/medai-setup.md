@@ -5,7 +5,7 @@
 In `student-app/.env.local` (never commit the key):
 
 ```bash
-OPENAI_API_KEY=sk-...          # Profbank Development service account
+OPENAI_API_KEY=sk-...          # LockinDoc Development service account
 OPENAI_MODEL=gpt-6-luna
 MEDAI_ENABLED=true
 ```

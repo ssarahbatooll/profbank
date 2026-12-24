@@ -1,4 +1,4 @@
-/* Profbank product surfaces — shared tokens and the original emblem stay canonical. */
+/* LockinDoc product surfaces — shared tokens and the original emblem stay canonical. */
 :root {
   --pb-space: clamp(16px, 2.4vw, 32px);
   --pb-line-strong: #a7baac;
@@ -158,6 +158,10 @@ progress::-moz-progress-bar { background: var(--pb-primary); border-radius: 20px
 .pb-achievements > .pb-panel { display: grid; gap: 8px; margin: 0; }
 
 .pb-setup, .pb-quiz, .pb-result, #answer-review { max-width: none; width: 100%; }
+.pb-count-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+.pb-count-row { display: grid; grid-template-columns: minmax(0, 1fr) 88px; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--pb-border); border-radius: 12px; background: #fff; }
+.pb-count-row small { display: block; color: var(--pb-text-muted); font-weight: 400; margin-top: 2px; white-space: nowrap; }
+.pb-count-row .pb-input { width: 88px; min-height: 44px; }
 .pb-quiz { scroll-margin-top: 16px; }
 .pb-quiz h1 { font-family: var(--pb-font-heading); font-size: clamp(1.35rem, 2.6vw, 1.95rem); line-height: 1.2; }
 .pb-quiz .stem { max-width: none; font-size: clamp(1.03rem, 1.65vw, 1.18rem); line-height: 1.68; white-space: pre-line; margin-block: 16px 18px; }
@@ -256,7 +260,7 @@ progress::-moz-progress-bar { background: var(--pb-primary); border-radius: 20px
 .pb-welcome { min-height: 100dvh; display: grid; place-items: center; padding: var(--pb-space); }
 .pb-welcome-card { width: min(650px,100%); display: grid; justify-items: center; gap: 15px; padding: clamp(20px,5vw,56px); text-align: center; border-top: var(--pb-accent-border); }
 .pb-welcome-card > p:not(.pb-eyebrow) { max-width: 44ch; color: var(--pb-text-muted); }
-.pb-welcome-emblem .pb-brand__icon { width: 64px; height: 64px; }
+.pb-welcome-emblem .pb-brand__icon { width: 88px; height: 88px; }
 .pb-welcome-facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; padding-block: 8px; color: var(--pb-text-muted); font-size: .88rem; }
 .pb-welcome-facts span { display: inline-flex; align-items: center; gap: 6px; }
 .pb-welcome-facts svg { width: 17px; height: 17px; color: var(--pb-primary); }
@@ -305,8 +309,9 @@ progress::-moz-progress-bar { background: var(--pb-primary); border-radius: 20px
   }
   .pb-workspace .pb-app-header__inner { height: 58px; }
   .pb-workspace .pb-brand { font-size: 1.25rem; gap: 6px; }
-  .pb-workspace .pb-brand__icon { width: 32px; height: 32px; }
+  .pb-workspace .pb-brand__icon { width: 40px; height: 40px; }
   .pb-workspace .pb-header-actions { gap: 4px; flex-wrap: nowrap; }
+  .pb-workspace .pb-header-actions .pb-badge { display: none; }
   .pb-workspace .pb-header-link { padding-inline: 5px; font-size: .8rem; white-space: nowrap; }
   .pb-workspace .pb-header-link svg { display: none; }
   .pb-study-nav { position: static; }

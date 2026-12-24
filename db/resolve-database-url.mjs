@@ -1,5 +1,5 @@
 /**
- * Resolves Postgres URL from Profbank env naming (all caps).
+ * Resolves Postgres URL from LockinDoc env naming (all caps).
  * Priority: DATABASE_URL → SUPABASE_TRANSACTION_POOLER (+ password substitution).
  */
 function applyPassword(url, env) {

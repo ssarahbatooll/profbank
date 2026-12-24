@@ -8,7 +8,7 @@ Compare **production build** against **pilot screenshots** in `docs/reference-sc
 - [ ] DM Sans body, Playfair h1/h2
 - [ ] Accent `#006857`
 - [ ] Light header with paper background (not dark bar)
-- [ ] Brand emblem + Profbank wordmark
+- [ ] Brand emblem + LockinDoc wordmark
 
 ## Login
 

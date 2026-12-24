@@ -4,7 +4,7 @@ import { SESSION_REVOKED_MESSAGE } from '@/lib/session-codes'
 import { useEffect } from 'react'
 
 /** Keep Supabase access token fresh while pb_session remains valid. */
-export function useProfbankSessionRefresh(
+export function useLockinDocSessionRefresh(
   guest: boolean,
   onRevoked?: (message: string) => void,
 ) {

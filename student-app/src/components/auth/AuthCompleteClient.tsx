@@ -1,6 +1,6 @@
 'use client'
 
-import { ProfbankIcon } from '@/components/brand/ProfbankIcon'
+import { LockinDocIcon } from '@/components/brand/LockinDocIcon'
 import { useEffect, useState } from 'react'
 
 export function AuthCompleteClient({
@@ -29,13 +29,13 @@ export function AuthCompleteClient({
   return (
     <main className="pb-auth-shell">
       <div className="pb-auth-card pb-flow" style={{ textAlign: 'center' }}>
-        <ProfbankIcon size={56} />
+        <LockinDocIcon size={56} />
         <h1 className="pb-auth-title">
-          {google ? 'Signing in with Google…' : 'Verifying your Profbank account…'}
+          {google ? 'Signing in with Google…' : 'Verifying your LockinDoc account…'}
         </h1>
         <p className="pb-helper">
           {google
-            ? 'Your Google email is being linked to Profbank. You will not need a separate email verification link.'
+            ? 'Your Google email is being linked to LockinDoc. You will not need a separate email verification link.'
             : 'Setting up your secure session.'}
         </p>
         {error && <p className="pb-alert" role="alert">{error}</p>}

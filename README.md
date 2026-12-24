@@ -1,4 +1,4 @@
-# Profbank | Cursor handoff
+# LockinDoc | Cursor handoff
 
 Open this extracted folder in Cursor. Start in web with Node 22 or 24. No external npm packages are required.
 
@@ -10,7 +10,7 @@ Open http://127.0.0.1:3000 for the local practice shell. The signed-in app is a 
 
 ## Accounts and hosting
 
-1. Use the dedicated Supabase project. Run db/setup.sql once as owner. Public signup is closed. Only allowlisted emails can sign in. The default allowlist is the owner account and `arsalanr839@gmail.com`. Additional emails can be added later with `PRIVATE_ACCESS_EMAILS`. Re-login after access token expiry. For local configured testing copy web/.env.example to web/.env, populate private values and run node --env-file=.env local.js inside web.
+1. Use the dedicated Supabase project. Run db/setup.sql once as owner. Public signup is closed. Only allowlisted emails can sign in. The default allowlist is the owner account, `arsalanr839@gmail.com`, and `va500ke@gmail.com`. Additional emails can be added later with `PRIVATE_ACCESS_EMAILS`. Re-login after access token expiry. For local configured testing copy web/.env.example to web/.env, populate private values and run node --env-file=.env local.js inside web.
 2. Keep the owner account as admin. Do not open public registration.
 
 3. Deploy only web as Vercel project root using the Other preset, public as static output and api/study.js as Node function. Keep all variables server-only. Never put editorial, db, private data or credentials into public assets or client bundles. Confirm that the app route and /api/study work in preview first.
@@ -21,7 +21,7 @@ Open http://127.0.0.1:3000 for the local practice shell. The signed-in app is a 
 Use editorial/Review.html and editorial/README.md. The 5,410 records and source flags are private. The original 5,412 target remains unverified. Run editorial/stage.sql only as an optional archive via psql from editorial. No raw item goes live. Export drafts, then obtain a separate signed review for the exact draft file and retain both. The approval file is an object keyed by real record IDs with fields clinical and rights both true, reviewer name, positive integer version and optional demo boolean. Keep it private. The script checks fields, not the identity of signatories.
 
     cd db
-    python3 prepare.py /path/to/Profbank-edits.json /path/to/approvals.json
+    python3 prepare.py /path/to/LockinDoc-edits.json /path/to/approvals.json
     psql "$DATABASE_URL" -X -f import.sql
 
 Inspect imported inactive items. Activate only approved IDs explicitly with an owner update to pb_items.active. Retire previous versions when activating replacements. Keep the PDF sources for resolving merges. Active accounts see the same full published pool on both plans. Avoid activating incomplete material.

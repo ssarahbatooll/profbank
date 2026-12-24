@@ -139,12 +139,12 @@ export type Offer = {
 export function Subscription({ guest, offers, expires, plan, onRetry }: { guest: boolean; offers: Offer[] | null; expires?: string | null; plan: string; onRetry: () => void }) {
   return <>
     <PageIntro label="Membership" title="Subscription plans" description="Both monthly plans include the same published MCQs. Choose whether to add MedAI." />
-    {!guest && <p className="pb-callout">Current access: <strong>{plan === 'demo' ? 'Limited demo' : plan === 'medai' ? 'Profbank + MedAI' : 'Profbank'}</strong>
+    {!guest && <p className="pb-callout">Current access: <strong>{plan === 'demo' ? 'Limited demo' : plan === 'medai' ? 'LockinDoc + MedAI' : 'LockinDoc'}</strong>
       {expires && ` · ${plan === 'demo' ? 'Previous access ended' : 'Access until'} ${studyDate(Date.parse(expires))}`}. <Link href="/account/billing" className="pb-link">Billing</Link></p>}
     {offers === null ? <StudySkeleton label="Loading plans" /> : !offers.length ? <EmptyState title="Plans could not be loaded" description="Check the connection and try again." icon={CreditCard}><button className="pb-button-primary" onClick={onRetry}>Retry</button></EmptyState> :
       <div className="pb-two-col">{offers.map((offer) => <section className={`pb-panel pb-plan pb-flow ${offer.tier === 'medai' ? 'pb-card--accent' : ''}`} key={offer.tier}>
         <p className="pb-eyebrow">{offer.tier === 'medai' ? 'Practice + explanations' : 'Independent study'}</p>
-        <h2>{offer.tier === 'medai' ? 'Profbank + MedAI' : 'Profbank'}</h2>
+        <h2>{offer.tier === 'medai' ? 'LockinDoc + MedAI' : 'LockinDoc'}</h2>
         <p className="pb-price">{offer.price ? `Rs. ${offer.price.toLocaleString()}` : 'Price pending'}</p>
         {offer.pricingLine && <p className="pb-helper">{offer.pricingLine}</p>}
         <p className="pb-helper">{offer.first ? 'First month introductory pricing' : 'Monthly renewal'} · Full published MCQ access{offer.tier === 'medai' ? ' and question-specific MedAI' : ''}.</p>

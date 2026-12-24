@@ -23,7 +23,7 @@
 ## Product configuration (corrected)
 
 - **Colleges:** DIMC, DMC — profile field only (`docs/product-colleges-and-plans.md`).
-- **Plans:** Profbank `standard` (PKR 1,000 intro), Profbank + MedAI `medai` (PKR 2,500 intro). Both include all published MCQs.
+- **Plans:** LockinDoc `standard` (PKR 1,000 intro), LockinDoc + MedAI `medai` (PKR 2,500 intro). Both include all published MCQs.
 
 ## Auth model (corrected)
 

@@ -108,7 +108,7 @@ export async function runMedaiChat(input: MedaiChatInput): Promise<MedaiChatResu
   const message = input.message.trim()
   check(message.length >= 1 && message.length <= 2000, 'Keep your question under 2000 characters.')
 
-  const timed = input.progress?.tests[0]
+  const timed = input.progress?.tests?.[0]
   const timedActive = Boolean(timed && !timed.done && timed.until)
   const hideIds = new Set<string>()
   if (timedActive && timed) {

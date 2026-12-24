@@ -1,4 +1,4 @@
-# Profbank academic reliability dry-run — 24 December 2026
+# LockinDoc academic reliability dry-run — 24 December 2026
 
 This is a staging report. It is not a production release request approval, and it is not a claim that the published bank is medically correct.
 

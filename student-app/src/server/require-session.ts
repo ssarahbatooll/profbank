@@ -2,20 +2,20 @@ import { SESSION_REVOKED_MESSAGE } from '@/lib/session-codes'
 import { getDeviceSessionStatus, validateDeviceSession } from './device-sessions'
 import { readSessionCookie, renewSessionCookie } from './session'
 
-export type ProfbankSession = { userId: string; sessionId: string }
+export type LockinDocSession = { userId: string; sessionId: string }
 
-export type ProfbankSessionDenial = {
+export type LockinDocSessionDenial = {
   ok: false
   code: 'SESSION_REVOKED' | 'SESSION_EXPIRED' | 'SESSION_MISSING' | 'SESSION_INVALID'
   message: string
 }
 
-export type ProfbankSessionResult =
-  | ({ ok: true } & ProfbankSession)
-  | ProfbankSessionDenial
+export type LockinDocSessionResult =
+  | ({ ok: true } & LockinDocSession)
+  | LockinDocSessionDenial
 
 /** Signed-in student/staff: httpOnly pb_session + live device session (not Supabase JWT). */
-export async function requireProfbankSessionDetailed(): Promise<ProfbankSessionResult> {
+export async function requireLockinDocSessionDetailed(): Promise<LockinDocSessionResult> {
   const session = await readSessionCookie()
   if (!session?.sid) {
     return { ok: false, code: 'SESSION_MISSING', message: 'Sign in again.' }
@@ -39,8 +39,8 @@ export async function requireProfbankSessionDetailed(): Promise<ProfbankSessionR
   return { ok: false, code: 'SESSION_INVALID', message: 'Sign in again.' }
 }
 
-export async function requireProfbankSession(): Promise<ProfbankSession | null> {
-  const r = await requireProfbankSessionDetailed()
+export async function requireLockinDocSession(): Promise<LockinDocSession | null> {
+  const r = await requireLockinDocSessionDetailed()
   return r.ok ? { userId: r.userId, sessionId: r.sessionId } : null
 }
 

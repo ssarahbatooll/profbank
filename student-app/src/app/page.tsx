@@ -1,18 +1,18 @@
 import { LoginForm } from '@/components/LoginForm'
-import { ProfbankLogo } from '@/components/brand/ProfbankLogo'
+import { LockinDocLogo } from '@/components/brand/LockinDocLogo'
 
 export default function LoginPage() {
   return (
     <main>
       <div className="pb-auth-shell">
         <div className="pb-auth-card">
-          <ProfbankLogo />
+          <LockinDocLogo />
           <p className="pb-eyebrow" style={{ marginTop: 20 }}>
             Final year MBBS
           </p>
           <h1 className="pb-auth-title">Sign in</h1>
           <p className="pb-helper" style={{ marginBottom: 8 }}>
-            Profbank is a private study tool. Sign in with the approved account.
+            LockinDoc is a private study tool. Sign in with the approved account.
           </p>
 
           <LoginForm />

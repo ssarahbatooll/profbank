@@ -636,8 +636,16 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
       b.count = Math.min(n, remaining)
     }
     if (b.op === 'start') {
-      b.maxCount = paid ? Math.max(1, Number(b.count) || 200) : ent.questionLimit
-      if (paid && (!b.count || b.count === 'all')) b.count = 200
+      const bookTotal = b.bookCounts && typeof b.bookCounts === 'object'
+        ? Object.values(b.bookCounts as Record<string, unknown>).reduce((sum: number, value) => sum + Math.max(0, Number(value) || 0), 0)
+        : 0
+      const topicTotal = b.topicCounts && typeof b.topicCounts === 'object'
+        ? Object.values(b.topicCounts as Record<string, unknown>).reduce((sum: number, value) => sum + Math.max(0, Number(value) || 0), 0)
+        : 0
+      const requested = bookTotal || topicTotal || Number(b.count) || 0
+      b.maxCount = paid ? Math.max(1, Math.min(200, requested || 200)) : ent.questionLimit
+      if (paid && (!b.count || b.count === 'all') && !bookTotal && !topicTotal) b.count = 200
+      if (requested) b.count = Math.min(200, requested)
     }
     assertDemoMutation(ent, b.op as string, p, b as Record<string, unknown>)
     const activeBefore = p.tests[0]

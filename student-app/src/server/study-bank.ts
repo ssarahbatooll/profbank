@@ -101,11 +101,17 @@ export async function loadBankForMutation(
   if (!paid) return demoPool
 
   if (op === 'start') {
-    const subjects = Array.isArray(body.subjects)
-      ? (body.subjects as unknown[]).map(String).filter(Boolean)
-      : body.subject
-        ? [String(body.subject)]
-        : []
+    const bookCounts =
+      body.bookCounts && typeof body.bookCounts === 'object' && !Array.isArray(body.bookCounts)
+        ? (body.bookCounts as Record<string, unknown>)
+        : null
+    const subjects = bookCounts
+      ? Object.keys(bookCounts).filter((name) => Number(bookCounts[name]) > 0)
+      : Array.isArray(body.subjects)
+        ? (body.subjects as unknown[]).map(String).filter(Boolean)
+        : body.subject
+          ? [String(body.subject)]
+          : []
     if (subjects.length > 1) {
       const rows: BankRow[] = []
       for (const subject of subjects) {

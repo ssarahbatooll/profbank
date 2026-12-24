@@ -67,7 +67,7 @@ Apply in order after `008`–`013` on isolated DB first, then production with ow
 - `student-app/src/server/progress-relational.ts`
 - `student-app/src/app/api/study/route.ts`, `api/auth/session/route.ts`, `api/medai/chat/route.ts`
 - `student-app/src/components/study/StudyWorkspace.tsx`
-- `student-app/src/hooks/useProfbankSessionRefresh.ts`
+- `student-app/src/hooks/useLockinDocSessionRefresh.ts`
 - `student-app/src/server/admin/queries.ts`
 - `student-app/scripts/load-student-workload.mjs`
 - `DECISIONS.md`, `docs/authentication.md`
@@ -133,7 +133,7 @@ Failed counts return `null` and render **—** on dashboard (not silent zero).
 - Service role remains server-only.
 - Session revocation is server-enforced (not client navigation only).
 - Production mock checkout disabled (prior pass).
-- **Not verified this pass:** every billing route uses `requireProfbankSessionDetailed`.
+- **Not verified this pass:** every billing route uses `requireLockinDocSessionDetailed`.
 
 ---
 

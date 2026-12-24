@@ -1,5 +1,5 @@
 import { AppError } from '@/lib/engine'
-import { requireProfbankSessionDetailed, SessionRevokedError } from '@/server/require-session'
+import { requireLockinDocSessionDetailed, SessionRevokedError } from '@/server/require-session'
 import { jsonSessionDenied } from '@/server/session-response'
 import { getEnv } from '@/server/env'
 import { runMedaiChat } from '@/server/medai/run'
@@ -64,7 +64,7 @@ async function loadUser(userId: string) {
 
 export async function POST(req: Request) {
   try {
-    const session = await requireProfbankSessionDetailed()
+    const session = await requireLockinDocSessionDetailed()
     if (!session.ok) return jsonSessionDenied(session)
 
     const body = schema.parse(await req.json())

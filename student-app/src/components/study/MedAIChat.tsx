@@ -52,7 +52,7 @@ export function MedAIChat({
       <PageIntro
         label="MedAI"
         title="Ask MedAI"
-        description="Ask any study question. If a Profbank question is open, MedAI reads that question and the related bank items before explaining."
+        description="Ask any study question. If a LockinDoc question is open, MedAI reads that question and the related bank items before explaining."
       />
       {question && (
         <details className="pb-panel pb-details" open>

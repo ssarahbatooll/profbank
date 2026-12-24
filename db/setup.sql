@@ -37,7 +37,7 @@ revoke execute on function public.pb_reserve(uuid), public.pb_pay(uuid,uuid,text
 grant execute on function public.pb_reserve(uuid), public.pb_pay(uuid,uuid,text,text,int,int) to service_role;
 commit;
 
--- Install only on a dedicated Profbank project.
+-- Install only on a dedicated LockinDoc project.
 create function public.pb_register() returns trigger language plpgsql security definer set search_path='' as $$
 begin
 if (new.raw_user_meta_data->>'username') is null or (new.raw_user_meta_data->>'username') !~ '^[a-z0-9_]{3,24}$' or (new.raw_user_meta_data->>'college') is null then raise exception 'Invalid profile'; end if;

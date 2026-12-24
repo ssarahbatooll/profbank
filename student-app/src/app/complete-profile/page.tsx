@@ -1,6 +1,6 @@
 'use client'
 
-import { ProfbankLogo } from '@/components/brand/ProfbankLogo'
+import { LockinDocLogo } from '@/components/brand/LockinDocLogo'
 import { useEffect, useState } from 'react'
 
 export default function CompleteProfilePage() {
@@ -26,7 +26,7 @@ export default function CompleteProfilePage() {
         }
         setEmail(d.email ?? '')
       })
-      .catch(() => setError('Sign in again to finish your Profbank profile.'))
+      .catch(() => setError('Sign in again to finish your LockinDoc profile.'))
     })()
   }, [])
 
@@ -65,11 +65,11 @@ export default function CompleteProfilePage() {
     <main>
       <div className="pb-auth-shell pb-register-shell">
         <div className="pb-auth-card pb-flow">
-          <ProfbankLogo />
+          <LockinDocLogo />
           <p className="pb-eyebrow" style={{ marginTop: 20 }}>
             One more step
           </p>
-          <h1 className="pb-auth-title">Complete your Profbank profile</h1>
+          <h1 className="pb-auth-title">Complete your LockinDoc profile</h1>
           <p className="pb-helper">
             Google verified your email{email ? ` (${email})` : ''}. Add your name, college, and exam date to finish
             setting up your account.
@@ -93,7 +93,7 @@ export default function CompleteProfilePage() {
               </label>
             </div>
             <button type="submit" className="pb-button-primary pb-button-block" disabled={busy}>
-              {busy ? 'Saving…' : 'Continue to Profbank'}
+              {busy ? 'Saving…' : 'Continue to LockinDoc'}
             </button>
           </form>
           {error && <p className="pb-alert" role="alert">{error}</p>}

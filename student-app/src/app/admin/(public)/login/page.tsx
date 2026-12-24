@@ -1,5 +1,5 @@
 import { LoginForm } from '@/components/LoginForm'
-import { ProfbankLogo } from '@/components/brand/ProfbankLogo'
+import { LockinDocLogo } from '@/components/brand/LockinDocLogo'
 import Link from 'next/link'
 import { getAdminContext } from '@/server/admin/context'
 import { redirect } from 'next/navigation'
@@ -12,7 +12,7 @@ export default async function AdminLoginPage() {
     <main>
       <div className="pb-auth-shell">
         <div className="pb-auth-card">
-          <ProfbankLogo />
+          <LockinDocLogo />
           <p className="pb-eyebrow" style={{ marginTop: 20 }}>
             Administration
           </p>

@@ -34,6 +34,53 @@ describe('custom tests', () => {
     expect(p.tests[0].ids).toHaveLength(45)
     expect(p.tests[0].ids.every((id) => bank.find((q) => q.id === id)?.subject === 'Medicine I')).toBe(true)
   })
+
+  it('takes the requested number of questions from each book', () => {
+    const bank = Array.from({ length: 40 }, (_, i) => ({
+      ...sample[i % sample.length],
+      id: `q-${i}`,
+      subject: i < 20 ? 'Medicine I' : 'Surgery I',
+      topic: i < 20 ? 'Dermatology' : 'Breast',
+    }))
+    const p = change(fresh(), {
+      op: 'start',
+      bookCounts: { 'Medicine I': 4, 'Surgery I': 3 },
+      count: 7,
+      maxCount: 200,
+    }, bank)
+    const picked = p.tests[0].ids.map((id) => bank.find((q) => q.id === id)!)
+    expect(picked).toHaveLength(7)
+    expect(picked.filter((q) => q.subject === 'Medicine I')).toHaveLength(4)
+    expect(picked.filter((q) => q.subject === 'Surgery I')).toHaveLength(3)
+  })
+
+  it('takes the requested number of questions from each main topic in one book', () => {
+    const bank = [
+      ...Array.from({ length: 10 }, (_, i) => ({
+        ...sample[i % sample.length],
+        id: `p-${i}`,
+        subject: 'Medicine I',
+        topic: 'Obstructive Lung Diseases',
+      })),
+      ...Array.from({ length: 10 }, (_, i) => ({
+        ...sample[i % sample.length],
+        id: `c-${i}`,
+        subject: 'Medicine I',
+        topic: 'Coronary Artery Diseases',
+      })),
+    ]
+    const p = change(fresh(), {
+      op: 'start',
+      subject: 'Medicine I',
+      subjects: ['Medicine I'],
+      topicCounts: { Pulmonology: 2, Cardiology: 5 },
+      count: 7,
+      maxCount: 200,
+    }, bank)
+    const picked = p.tests[0].ids.map((id) => bank.find((q) => q.id === id)!)
+    expect(picked.filter((q) => q.topic === 'Obstructive Lung Diseases')).toHaveLength(2)
+    expect(picked.filter((q) => q.topic === 'Coronary Artery Diseases')).toHaveLength(5)
+  })
 })
 
 describe('timer', () => {

@@ -1,8 +1,8 @@
 import Link from 'next/link'
-import { ProfbankIcon } from './ProfbankIcon'
-import { ProfbankWordmark } from './ProfbankWordmark'
+import { LockinDocIcon } from './LockinDocIcon'
+import { LockinDocWordmark } from './LockinDocWordmark'
 
-export function ProfbankLogo({
+export function LockinDocLogo({
   href,
   onClick,
   expanded,
@@ -13,8 +13,8 @@ export function ProfbankLogo({
 }) {
   const inner = (
     <>
-      <ProfbankIcon />
-      <ProfbankWordmark />
+      <LockinDocIcon />
+      <LockinDocWordmark />
     </>
   )
   if (onClick) {

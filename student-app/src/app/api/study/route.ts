@@ -19,7 +19,7 @@ export async function POST(req: Request) {
     const body = (await req.json()) as StudyBody
     if (body.guest === true) {
       return NextResponse.json(
-        { error: 'Create a free account to use the Profbank demo.' },
+        { error: 'Create a free account to use the LockinDoc demo.' },
         { status: 400 },
       )
     }
@@ -50,7 +50,7 @@ export async function POST(req: Request) {
     slotOp = String(body.op ?? '')
     if (!tryAcquireStudySlot(slotUser, slotOp)) {
       return NextResponse.json(
-        { error: 'Profbank is busy. Try again in a moment.', code: 'SERVICE_UNAVAILABLE' },
+        { error: 'LockinDoc is busy. Try again in a moment.', code: 'SERVICE_UNAVAILABLE' },
         { status: 503, headers: { 'Retry-After': '1', 'Cache-Control': 'no-store' } },
       )
     }

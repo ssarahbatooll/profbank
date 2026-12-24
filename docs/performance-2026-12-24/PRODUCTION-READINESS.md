@@ -6,7 +6,7 @@ The Dublin Supabase Free project was left in place. Academic question content, k
 
 Vercel is signed in as `ssarahbatooll-2900` on the **ProfBank Hobby** team. The successful Dublin preview `dpl_AZ1VCehgHD5Jqw4S1oxgHhswAYsS` (`https://profbank-mlaf-nw5wphwif-prof-bank.vercel.app`) was promoted. Vercel created production deployment `dpl_2M25JkKcDkQgzNhvFxS24gMjyySx` from that preview (`originalDeploymentId` matches). The failed Dublin preview `dpl_GU7dVYZK42PXmLi89cBkcCTNfi1a` was not promoted.
 
-Production: `https://profbank-mlaf.vercel.app`  
+Production: `https://lockindoc.vercel.app`  
 Functions: `sin1::dub1`  
 Rollback remains available: previous production `dpl_6FaQGyMVVNAzJg5kkkw1WxmsCVWE` (`https://profbank-mlaf-ff7cwv3ln-prof-bank.vercel.app`) is still Ready.
 
@@ -47,5 +47,5 @@ There is currently no unpaid demo student on the live project, so demo-limit ent
 
 - Hobby CPU is 4 hours/month. Free Supabase egress is 5 GB/month.
 - 50–500 distinct students were not load-tested.
-- `vercel curl` previously added a Deployment Protection bypass secret to `profbank-mlaf`. Revoke it in Project Settings → Deployment Protection if it should not remain.
+- `vercel curl` previously added a Deployment Protection bypass secret to `lockindoc-mlaf`. Revoke it in Project Settings → Deployment Protection if it should not remain.
 - The Vercel account does not have 2FA enabled.

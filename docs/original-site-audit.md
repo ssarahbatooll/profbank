@@ -14,8 +14,8 @@
 
 ### Copy and behavior
 
-- Title: **Profbank · Final year MBBS**
-- Brand: emblem + **Profbank** wordmark
+- Title: **LockinDoc · Final year MBBS**
+- Brand: emblem + **LockinDoc** wordmark
 - Section label: **FINAL YEAR MBBS** (uppercase accent)
 - Heading: **Student login**
 - Help text: “Use the details issued after registration and payment review.”

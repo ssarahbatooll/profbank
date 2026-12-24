@@ -3,10 +3,10 @@
 import { ArrowRight, Check, History, LogOut, RefreshCw, Sparkles, X } from 'lucide-react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
-import { useProfbankSessionRefresh } from '@/hooks/useProfbankSessionRefresh'
+import { useLockinDocSessionRefresh } from '@/hooks/useLockinDocSessionRefresh'
 import { isSessionErrorCode, SESSION_REVOKED_MESSAGE } from '@/lib/session-codes'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ProfbankLogo } from '@/components/brand/ProfbankLogo'
+import { LockinDocLogo } from '@/components/brand/LockinDocLogo'
 import { DemoCompletionReport } from '@/components/demo/DemoCompletionReport'
 import { GuestConvertCard } from '@/components/demo/GuestConvertCard'
 import { MedAIExampleShowcase } from '@/components/demo/MedAIExampleShowcase'
@@ -150,7 +150,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
         throw new Error(payload.error || 'Connection interrupted — retrying may help.')
       }
       if (response.status === 401) setNeedsSignIn(true)
-      throw new Error(payload.error || 'Profbank could not complete this request. Try again.')
+      throw new Error(payload.error || 'LockinDoc could not complete this request. Try again.')
     }
     if (payload.profileComplete === false) {
       window.location.replace('/complete-profile')
@@ -248,7 +248,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
     } catch (reason) { handleError(reason) }
   }, [request])
   useEffect(() => { void reload() }, [reload])
-  useProfbankSessionRefresh(guest, (message) => {
+  useLockinDocSessionRefresh(guest, (message) => {
     setNeedsSignIn(true)
     setError(message)
   })
@@ -475,8 +475,8 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
       window.location.assign('/')
     } catch { setError('Could not sign out. Check your connection and try again.') }
   }
-  if (!data) return <main className="pb-bootstrap"><ProfbankLogo />
-    {error ? <EmptyState icon={RefreshCw} title="Couldn’t open Profbank" description={error}>
+  if (!data) return <main className="pb-bootstrap"><LockinDocLogo />
+    {error ? <EmptyState icon={RefreshCw} title="Couldn’t open LockinDoc" description={error}>
       {needsSignIn ? <Link className="pb-button-primary" href="/">Sign in</Link> : <button className="pb-button-primary" onClick={() => void reload()}>Retry</button>}
     </EmptyState> : <StudySkeleton />}</main>
 
@@ -583,12 +583,12 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
     <a className="pb-skip" href="#study-main">Skip to study content</a>
     <header className="pb-app-header"><div className="pb-app-header__inner">
       {solvingQuestions ? (
-        <ProfbankLogo onClick={() => setNavOpen((open) => !open)} expanded={navOpen} />
+        <LockinDocLogo onClick={() => setNavOpen((open) => !open)} expanded={navOpen} />
       ) : (
-        <ProfbankLogo href={guest ? '/demo' : '/study'} />
+        <LockinDocLogo href={guest ? '/demo' : '/study'} />
       )}
       <div className="pb-header-actions">
-        <span className="pb-badge">Profbank</span>
+        <span className="pb-badge">LockinDoc</span>
         {!guest && <button className="pb-header-link" onClick={() => openMedai(openQuestion)}><Sparkles size={17} aria-hidden="true" /> MedAI</button>}
         {guest ? <Link className="pb-header-link" href="/">Sign in</Link> : <button className="pb-header-link" onClick={() => void signOut()}><LogOut size={17} aria-hidden="true" /> Sign out</button>}
       </div>
@@ -738,6 +738,10 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
             onReport={hooks.onReport}
             onMedai={(question) => openMedai(question as Question)}
             onRetryReview={() => review && void retryReview(review.id)}
+            onFinish={() => void mutate('finish', {}, undefined, (response) => {
+              const updated = response.progress?.tests[0]
+              if (updated) openResults(updated.started, true)
+            })}
           />
         ) : !data.catalog.length ? <StudySkeleton /> : <PracticeSetup key={filterVersion} filters={filters} catalog={data.catalog} progress={p} timed={!guest && (ent?.timedMode ?? true)} max={ent?.paid ? 200 : ent?.questionLimit ?? 15}
               busy={busy} onStart={(fields) => void mutate('start', fields, undefined, () => { focusNext.current = true; setReview(null); setReviewQuestion(null); go('Custom test') })} />)}

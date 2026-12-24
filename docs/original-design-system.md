@@ -76,7 +76,7 @@ Source: pilot `style.css` fetched 2025-12-23. Theme block: `/* Emerald & Gold */
 
 ## CSS variables export (Tailwind)
 
-Authoritative tokens: `student-app/src/styles/profbank-tokens.css` (verified login values from the live pilot).
+Authoritative tokens: `student-app/src/styles/lockindoc-tokens.css` (verified login values from the live pilot).
 
 Global imports: `student-app/src/app/globals.css` → tokens, typography, components.
 

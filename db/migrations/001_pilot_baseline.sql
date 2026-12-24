@@ -1,4 +1,4 @@
--- Profbank pilot schema + session generation (run once on dedicated Supabase project).
+-- LockinDoc pilot schema + session generation (run once on dedicated Supabase project).
 -- Compatible with legacy web/api/study.js. See db/setup.sql lineage.
 
 begin;

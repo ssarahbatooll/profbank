@@ -1,6 +1,6 @@
 import { AppError } from '@/lib/engine'
 import { loadPbProfile } from '@/server/auth-finalize'
-import { requireProfbankSession } from '@/server/require-session'
+import { requireLockinDocSession } from '@/server/require-session'
 import { adminGetUser } from '@/server/supabase-admin-fetch'
 import { getEnv } from '@/server/env'
 import { NextResponse } from 'next/server'
@@ -15,7 +15,7 @@ const schema = z.object({
 
 export async function POST(req: Request) {
   try {
-    const session = await requireProfbankSession()
+    const session = await requireLockinDocSession()
     if (!session) throw new AppError('Sign in required.')
 
     const body = schema.parse(await req.json())

@@ -1,4 +1,4 @@
-import { ensurePbUserAfterOAuth, startProfbankSession } from '@/server/auth-finalize'
+import { ensurePbUserAfterOAuth, startLockinDocSession } from '@/server/auth-finalize'
 import { isAllowedSignInEmail, SIGNIN_CLOSED_MESSAGE } from '@/server/private-access'
 import { applySessionCookie } from '@/server/session'
 import { appOrigin, createSupabaseRouteClient } from '@/server/supabase-server'
@@ -52,7 +52,7 @@ export async function GET(request: NextRequest) {
   try {
     const profile = await ensurePbUserAfterOAuth(user.id, user.email)
     if (!profile) throw new Error('Profile could not be created.')
-    const sessionId = await startProfbankSession(user.id, request.headers.get('user-agent'))
+    const sessionId = await startLockinDocSession(user.id, request.headers.get('user-agent'))
     applySessionCookie(response, user.id, sessionId)
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Sign-in failed'

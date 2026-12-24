@@ -30,7 +30,7 @@ export const MEDAI_MODE_LABELS: Record<MedaiTutorMode, string> = {
 export function modeInstruction(mode: MedaiTutorMode): string {
   switch (mode) {
     case 'explain_question':
-      return 'Give a structured explanation: key clues, educational reasoning, underlying concept, and a concise high-yield takeaway. State the official Profbank answer when the key is supplied.'
+      return 'Give a structured explanation: key clues, educational reasoning, underlying concept, and a concise high-yield takeaway. State the official LockinDoc answer when the key is supplied.'
     case 'explain_options':
       return 'Explain every option: why the keyed answer fits and why each distractor does not (or when a distractor might apply elsewhere).'
     case 'simplify':
@@ -50,6 +50,6 @@ export function modeInstruction(mode: MedaiTutorMode): string {
     case 'test_understanding':
       return 'Create a tiny comprehension check (2–3 short questions). Label as AI-generated practice, not official bank content.'
     default:
-      return 'Answer the student follow-up directly. If a current MCQ is supplied, stay tied to it and prior turns. If no MCQ is supplied, teach from the related Profbank items and the student question.'
+      return 'Answer the student follow-up directly. If a current MCQ is supplied, stay tied to it and prior turns. If no MCQ is supplied, teach from the related LockinDoc items and the student question.'
   }
 }

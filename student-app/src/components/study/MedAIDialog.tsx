@@ -109,11 +109,11 @@ export function MedAIDialog({
           <button type="button" className="pb-button-ghost" onClick={onClose} aria-label="Close MedAI"><X aria-hidden="true" /> Close</button>
         </header>
         <div className="pb-medai-scroll pb-flow">
-          {stem ? <details className="pb-details" open><summary>{context || 'Current question'}</summary><p>{stem}</p></details> : <p className="pb-helper">Ask any study question. If a Profbank question is open, MedAI reads that question before explaining.</p>}
+          {stem ? <details className="pb-details" open><summary>{context || 'Current question'}</summary><p>{stem}</p></details> : <p className="pb-helper">Ask any study question. If a LockinDoc question is open, MedAI reads that question before explaining.</p>}
           {remaining !== undefined && <p className="pb-badge">{remaining} {plan === 'medai' ? '' : 'free '}{remaining === 1 ? 'request' : 'requests'} remaining{plan === 'medai' && ' · rolling 30-day allowance'}</p>}
           {!entitled && <div className="pb-callout pb-flow"><p>{guest ? 'Create a free account for three live question-specific explanations.' :
             remaining === 0 ? plan === 'medai' ? 'You’ve reached your rolling request limit. Requests become available as earlier usage leaves the 30-day window.' :
-              'You’ve used your free requests. Profbank + MedAI includes continued access.' :
+              'You’ve used your free requests. LockinDoc + MedAI includes continued access.' :
               'Live explanations are not available with your current access.'}</p>
             </div>}
           {entitled && !chat.length && stem && (

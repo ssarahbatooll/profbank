@@ -41,7 +41,7 @@ Idempotent upsert into **inactive** drafts by default (students only see `active
 
 ```bash
 npm run reconcile-sources
-npm run reconcile-sources -- /path/to/Profbank-Candidates.csv
+npm run reconcile-sources -- /path/to/LockinDoc-Candidates.csv
 ```
 
 Never serve CSV or `pb_source_records` to clients.

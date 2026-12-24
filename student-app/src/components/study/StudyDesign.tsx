@@ -269,7 +269,7 @@ export function StudyOverview({ name, guest, exam, catalog, catalogCount, meta, 
   }
   return <>
     <PageIntro label={guest ? 'Guest preview · Final-year MBBS' : 'Your study space · Final-year MBBS'}
-      title={guest ? 'Try Profbank' : `${greeting()}${name ? `, ${name}` : ''}.`}
+      title={guest ? 'Try LockinDoc' : `${greeting()}${name ? `, ${name}` : ''}.`}
       description="Practice with purpose. Understand the reasoning." />
     <section className="pb-hero pb-study-hero">
       <div><p className="pb-eyebrow">{active ? 'Continue practice' : 'Your next study session'}</p>

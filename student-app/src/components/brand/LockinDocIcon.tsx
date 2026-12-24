@@ -1,9 +1,9 @@
 import Image from 'next/image'
 
-export function ProfbankIcon({ size = 38 }: { size?: number }) {
+export function LockinDocIcon({ size = 48 }: { size?: number }) {
   return (
     <Image
-      src="/emblem.svg"
+      src="/logo.png"
       alt=""
       width={size}
       height={size}

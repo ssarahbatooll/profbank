@@ -4,7 +4,7 @@ export const sample=[
  ['Screening','Of 100 people with a condition, 85 test positive. What is the sensitivity?',['15%','50%','85%'],2,'Sensitivity is true positives divided by everyone with the condition.'],
  ['Screening','Of 200 people without a condition, 180 test negative. What is the specificity?',['90%','10%','80%'],0,'Divide true negatives by all people without the condition.'],
  ['Statistics','A sample has values 2, 3 and 10. What is the arithmetic mean?',['3','5','8'],1,'Add the three values and divide 15 by three.']
-].map(([topic,stem,choices,answer,why],i)=>({id:'demo-'+i,subject:'Research methods',topic,stem,choices,answer,why,ref:'Profbank demo',demo:true}))
+].map(([topic,stem,choices,answer,why],i)=>({id:'demo-'+i,subject:'Research methods',topic,stem,choices,answer,why,ref:'LockinDoc demo',demo:true}))
 export function check(ok,msg='Invalid request'){if(!ok)throw Object.assign(new Error(msg),{safe:true})}
 export function fresh(){return {tests:[],notes:{},flags:[],cards:[],tasks:[]}}
 export function change(p,b,bank){

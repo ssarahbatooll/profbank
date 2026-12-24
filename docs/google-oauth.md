@@ -1,4 +1,4 @@
-# Google sign-in & Profbank account verification
+# Google sign-in & LockinDoc account verification
 
 ## Supabase (you enabled Google)
 
@@ -18,9 +18,9 @@
 
 3. **Authentication → Providers → Google** — Client ID & secret (done).
 
-4. **Authentication → Email templates** (custom “Verify your Profbank account”):
+4. **Authentication → Email templates** (custom “Verify your LockinDoc account”):
    - Open **Confirm signup** (and optionally **Magic link**).
-   - Change subject/body to Profbank wording, e.g. “Verify your Profbank account”.
+   - Change subject/body to LockinDoc wording, e.g. “Verify your LockinDoc account”.
    - Set confirm link target to use `{{ .ConfirmationURL }}` — the app passes `emailRedirectTo` → `/verify-account?status=verified` on password signup.
 
 ## App env
@@ -42,7 +42,7 @@ Apply **`db/migrations/011_oauth_profiles.sql`** so Google-first users can finis
 | Path | Behavior |
 |------|----------|
 | **Google** | `/api/auth/google` → Supabase → `/auth/callback` → `/auth/complete` → study or `/complete-profile` |
-| **Password register** | Confirmation email redirects to **`/verify-account`** (Profbank copy) when email confirmation is required |
+| **Password register** | Confirmation email redirects to **`/verify-account`** (LockinDoc copy) when email confirmation is required |
 | **Password sign-in** | Unchanged (Student ID or email) |
 
 Google users do **not** need a separate Supabase verification email; Google has already verified the email.

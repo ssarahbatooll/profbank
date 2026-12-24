@@ -1,4 +1,4 @@
-# Profbank visual regression
+# LockinDoc visual regression
 
 ## Status (2025-12-23)
 
@@ -14,7 +14,7 @@
 
 Source: https://wardseven-medicine-pilot.courageouspoppy128.chatgpt.site/
 
-Implemented in `student-app/src/styles/profbank-tokens.css` and auth pages.
+Implemented in `student-app/src/styles/lockindoc-tokens.css` and auth pages.
 
 ## How to run comparisons
 

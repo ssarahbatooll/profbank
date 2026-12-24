@@ -34,6 +34,7 @@ export function QuestionWorkspace({
   onMedai,
   onRetryReview,
   onBackToTopics,
+  onFinish,
   catalog,
   moduleTopic,
   onTopic,
@@ -59,6 +60,7 @@ export function QuestionWorkspace({
   onMedai: (q: Question) => void
   onRetryReview?: () => void
   onBackToTopics?: () => void
+  onFinish?: () => void
   catalog?: CatalogItem[]
   moduleTopic?: string
   onTopic?: (topic: string) => void
@@ -66,6 +68,8 @@ export function QuestionWorkspace({
   const [pick, setPick] = useState<number | null>(null)
   const [page, setPage] = useState(0)
   const [jump, setJump] = useState('')
+  const [ending, setEnding] = useState(false)
+  const expired = timedRemaining === 0
   const reviewing = Boolean(review && attempt && review.answer !== undefined)
   const q = (reviewing ? review : question) as Question | undefined
   const ids = useMemo(() => navIds ?? moduleState?.ids ?? [], [navIds, moduleState?.ids])
@@ -200,7 +204,7 @@ export function QuestionWorkspace({
           <>
             <p className="stem" id="pb-stem">{q.stem}</p>
             <form className="pb-flow" onSubmit={(e) => e.preventDefault()}>
-              <fieldset aria-describedby="pb-stem" disabled={busy}>
+              <fieldset aria-describedby="pb-stem" disabled={busy || expired}>
                 <legend className="sr-only">Choose one answer</legend>
                 {q.choices.map((choice, i) => (
                   <label
@@ -225,13 +229,29 @@ export function QuestionWorkspace({
                 ))}
               </fieldset>
               <div className="pb-actions">
-                <button type="button" className="pb-button-ghost" disabled={busy} onClick={onSkip}>
+                <button type="button" className="pb-button-ghost" disabled={busy || expired} onClick={onSkip}>
                   Skip question
                 </button>
               </div>
             </form>
           </>
         )}
+        {onFinish && expired ? (
+          <div className="pb-callout" role="status">
+            <p>Time is up. See the results for the answers you submitted.</p>
+            <button type="button" className="pb-button-primary" disabled={busy} onClick={onFinish}>View results</button>
+          </div>
+        ) : onFinish && ending ? (
+          <div className="pb-callout pb-flow">
+            <p>End this test now? The remaining questions will be counted as unanswered.</p>
+            <div className="pb-actions">
+              <button type="button" className="pb-button-primary" onClick={onFinish} disabled={busy}>End and see results</button>
+              <button type="button" className="pb-button-ghost" onClick={() => setEnding(false)}>Keep studying</button>
+            </div>
+          </div>
+        ) : onFinish ? (
+          <button type="button" className="pb-button-ghost pb-end-test" disabled={busy} onClick={() => setEnding(true)}>End test</button>
+        ) : null}
         {attempt && !reviewing && timedRemaining == null && (
           <div className="pb-callout pb-flow" role="status">
             <p>Your answer was saved. The explanation could not be loaded yet.</p>

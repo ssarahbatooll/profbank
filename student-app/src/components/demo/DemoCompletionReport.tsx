@@ -27,7 +27,7 @@ export function DemoCompletionReport({
     <section className="pb-panel pb-flow">
       <div className="pb-ring-card"><ScoreRing label="Demo accuracy" value={acc} /><div>
         <p className="pb-eyebrow">Demo complete</p>
-        <h2>Your Profbank practice report</h2>
+        <h2>Your LockinDoc practice report</h2>
       </div></div>
       <p className="pb-helper">
         You reached all {questionLimit} questions in the free demo. Across your submitted answers, {correct} were correct and {incorrect} are worth revisiting.

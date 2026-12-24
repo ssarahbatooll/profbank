@@ -1,4 +1,4 @@
-# Profbank documentation
+# LockinDoc documentation
 
 Start here for production development.
 

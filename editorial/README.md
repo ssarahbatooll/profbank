@@ -1,4 +1,4 @@
-# Profbank • Private question review
+# LockinDoc • Private question review
 
 Unzip the entire folder. Open Review.html locally on a trusted computer. Start with Editor notes for nine examples. Search by original ID, topic or OCR text. Compare with the PDF named under Raw OCR before changing any clinical detail. The source PDFs are separate. Save draft in memory and use Export edits before closing. Load edits restores one export and replaces the current session. Retain dated backups. This offline tool has no account sync or publication action.
 

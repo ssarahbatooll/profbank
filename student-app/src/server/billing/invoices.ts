@@ -45,7 +45,7 @@ export async function issueInvoice(input: {
         method: 'POST',
         body: {
           invoice_id: invoiceId,
-          description: `Profbank ${input.planCode} subscription · ref ${input.receiptRef}`,
+          description: `LockinDoc ${input.planCode} subscription · ref ${input.receiptRef}`,
           amount_paisa: input.amountPaisa,
         },
         prefer: 'return=minimal',
