@@ -25,7 +25,7 @@ export function LoginForm({ destination = 'study' }: { destination?: 'study' | '
       const d = await r.json()
       if (!r.ok || !d.token) { setError(d.error || 'Could not sign in. Try again.'); return }
       sessionStorage.setItem('pb', d.token)
-      window.location.assign((d.redirectTo as string) || '/study')
+      window.location.assign(d.mustChangePassword ? '/change-password' : ((d.redirectTo as string) || '/study'))
     } catch { setError('Your connection was interrupted. Check your connection and try again.') }
     finally { setBusy(false) }
   }

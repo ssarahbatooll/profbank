@@ -29,6 +29,52 @@ export async function adminConfirmUser(userId: string) {
   return r.ok
 }
 
+export async function adminUpdatePassword(userId: string, password: string) {
+  const env = getEnv()
+  const r = await fetch(`${env.SUPABASE_URL}/auth/v1/admin/users/${userId}`, {
+    method: 'PUT',
+    headers: adminHeaders(),
+    body: JSON.stringify({ password }),
+  })
+  if (!r.ok) {
+    const body = (await r.json().catch(() => ({}))) as { msg?: string; error_description?: string; message?: string }
+    throw new Error(body.msg || body.error_description || body.message || 'Could not update the password.')
+  }
+}
+
+export async function updatePasswordWithAccessToken(accessToken: string, password: string) {
+  const env = getEnv()
+  const anon = env.SUPABASE_ANON_KEY
+  if (!anon) throw new Error('SUPABASE_ANON_KEY is not configured')
+  const r = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
+    method: 'PUT',
+    headers: {
+      apikey: anon,
+      Authorization: 'Bearer ' + accessToken,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ password }),
+  })
+  if (!r.ok) {
+    const body = (await r.json().catch(() => ({}))) as { msg?: string; error_description?: string; message?: string }
+    throw new Error(body.msg || body.error_description || body.message || 'Could not update the password.')
+  }
+}
+
+export async function userFromAccessToken(accessToken: string) {
+  const env = getEnv()
+  const anon = env.SUPABASE_ANON_KEY
+  if (!anon) return null
+  const r = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
+    headers: {
+      apikey: anon,
+      Authorization: 'Bearer ' + accessToken,
+    },
+  })
+  if (!r.ok) return null
+  return r.json() as Promise<{ id: string; email?: string }>
+}
+
 export async function passwordGrant(email: string, password: string) {
   const env = getEnv()
   const anon = env.SUPABASE_ANON_KEY

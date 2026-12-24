@@ -23,6 +23,9 @@
 | Route | Purpose |
 |-------|---------|
 | `POST /api/auth/sign-in` | Password grant + device session + cookie |
+| `POST /api/auth/change-password` | Signed-in allowlisted account changes its password |
+| `POST /api/auth/forgot-password` | Sends a reset email only for allowlisted accounts |
+| `POST /api/auth/reset-password` | Sets a new password from a recovery link |
 | `POST /api/auth/sign-out` | Revoke current device (GET returns 405 — never prefetches logout) |
 | `POST /api/auth/sign-out-all` | Revoke all devices (optional password re-check) |
 | `GET /api/auth/devices` | List active device sessions |

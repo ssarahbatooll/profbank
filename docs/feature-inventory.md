@@ -48,7 +48,7 @@
 
 - Whole-profile JSON saves
 - No single-session enforcement yet
-- No password recovery UI
+- Password recovery and signed-in change password for allowlisted accounts
 - No RLS tests in CI
 - Full bank fetch for signed-in users in `study.js`
 - Keys in `display()` gated by tutor/timed rules — verify for timed mode

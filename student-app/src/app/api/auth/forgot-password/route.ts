@@ -1,6 +1,7 @@
 import { getEnv, supabaseConfigured } from '@/server/env'
 import { resolveEmailForStudentId } from '@/server/supabase'
 import { isAllowedSignInEmail } from '@/server/private-access'
+import { appOrigin } from '@/server/supabase-server'
 import { NextResponse } from 'next/server'
 
 export async function POST(req: Request) {
@@ -13,13 +14,14 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true })
   }
   const env = getEnv()
-  await fetch(`${env.SUPABASE_URL}/auth/v1/recover`, {
+  const redirectTo = `${appOrigin(req)}/reset-password`
+  await fetch(`${env.SUPABASE_URL}/auth/v1/recover?redirect_to=${encodeURIComponent(redirectTo)}`, {
     method: 'POST',
     headers: {
       apikey: env.SUPABASE_ANON_KEY!,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ email }),
+    body: JSON.stringify({ email, redirect_to: redirectTo }),
   })
   return NextResponse.json({
     ok: true,

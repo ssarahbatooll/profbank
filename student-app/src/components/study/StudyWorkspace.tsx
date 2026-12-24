@@ -13,6 +13,7 @@ import { MedAIExampleShowcase } from '@/components/demo/MedAIExampleShowcase'
 import { fresh, testSize, type Answer, type Progress } from '@/lib/engine'
 import type { EffectiveEntitlements } from '@/lib/demo-entitlements'
 import { milestoneName, studyDate, type CatalogItem } from '@/lib/study-insights'
+import { AccountChangePassword } from './AccountChangePassword'
 import { AccountDevicesPanel } from './AccountDevicesPanel'
 import { ReportQuestionDialog } from './ReportQuestionDialog'
 import { PracticeSetup, TestResults, type PracticeFilters, type Question } from './Practice'
@@ -769,7 +770,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
             <PageIntro
               label="Account"
               title="Your account"
-              description="Devices and profile."
+              description="Password, devices, and profile."
             />
             <section className="pb-panel pb-flow">
               <h2>{data.fullName || data.username}</h2>
@@ -781,6 +782,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
                 <div><dt>Expected exam date</dt><dd>{data.exam || '—'}</dd></div>
               </dl>
             </section>
+            <AccountChangePassword />
             <AccountDevicesPanel />
           </>
         )}

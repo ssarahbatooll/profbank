@@ -90,7 +90,9 @@ export async function POST(req: Request) {
       if (rows[0]) {
         role = rows[0].role
         mustChangePassword = !!rows[0].must_change_password
-        if (destination === 'admin' && (role === 'admin' || role === 'superadmin')) {
+        if (mustChangePassword) {
+          redirectTo = '/change-password'
+        } else if (destination === 'admin' && (role === 'admin' || role === 'superadmin')) {
           redirectTo = '/admin/dashboard'
         }
       }
@@ -107,7 +109,7 @@ export async function POST(req: Request) {
     }).catch(() => null)
 
     const next = new URL(req.url).searchParams.get('next')
-    if (next && next.startsWith('/admin') && (role === 'admin' || role === 'superadmin')) {
+    if (!mustChangePassword && next && next.startsWith('/admin') && (role === 'admin' || role === 'superadmin')) {
       redirectTo = next
     }
 

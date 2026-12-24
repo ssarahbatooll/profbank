@@ -1,0 +1,40 @@
+'use client'
+
+import { AccountChangePassword } from '@/components/study/AccountChangePassword'
+import { LockinDocLogo } from '@/components/brand/LockinDocLogo'
+import { useEffect, useState } from 'react'
+
+export default function ChangePasswordPage() {
+  const [ready, setReady] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    void (async () => {
+      const session = await fetch('/api/auth/session', { credentials: 'include' }).then((r) => r.json())
+      if (!session.ok) {
+        window.location.replace('/')
+        return
+      }
+      setReady(true)
+    })().catch(() => setError('Sign in again to change your password.'))
+  }, [])
+
+  return (
+    <main>
+      <div className="pb-auth-shell pb-register-shell">
+        <div className="pb-auth-card pb-flow">
+          <LockinDocLogo />
+          <p className="pb-eyebrow" style={{ marginTop: 20 }}>Account</p>
+          <h1 className="pb-auth-title">Change your password</h1>
+          {error && <p className="pb-alert" role="alert">{error}</p>}
+          {ready ? <AccountChangePassword /> : <p className="pb-helper">Checking your session…</p>}
+          {ready && (
+            <p className="pb-helper">
+              <a className="pb-link" href="/study">Back to LockinDoc</a>
+            </p>
+          )}
+        </div>
+      </div>
+    </main>
+  )
+}
