@@ -2,9 +2,12 @@ import { canUseMedAi as paidMedAi, isPaid, type Plan } from './entitlements'
 
 export type DemoConfig = {
   enabled?: boolean
+  /** @deprecated guest demo removed — one signed-in demo only */
   guestEnabled?: boolean
   guestQuestionCount?: number
   poolSize?: number
+  /** Max demo MCQs per module/subject (signed-in free tier). */
+  questionsPerModule?: number
   medaiLifetimeLimit?: number
   bookmarkLimit?: number
   noteLimit?: number
@@ -35,9 +38,8 @@ export type EffectiveEntitlements = {
 }
 
 const DEFAULT_DEMO: DemoConfig = {
-  guestQuestionCount: 3,
-  poolSize: 35,
-  medaiLifetimeLimit: 5,
+  questionsPerModule: 15,
+  medaiLifetimeLimit: 3,
   bookmarkLimit: 5,
   noteLimit: 5,
   flashcardLimit: 5,
@@ -54,27 +56,8 @@ export function resolveEntitlements(input: {
   const cfg = { ...DEFAULT_DEMO, ...input.demoConfig }
   const paid = isPaid(input.plan as Plan, input.expires)
 
-  if (input.guest) {
-    return {
-      plan: 'guest',
-      questionAccess: 'guest_sample',
-      questionLimit: cfg.guestQuestionCount ?? 3,
-      medaiEnabled: true,
-      medaiLifetimeLimit: 0,
-      medaiLifetimeUsed: 0,
-      medaiLiveRemaining: 0,
-      bookmarkLimit: 0,
-      noteLimit: 0,
-      flashcardLimit: 0,
-      plannerDays: 0,
-      analyticsLevel: 'basic',
-      communityAccess: 'none',
-      tutorMode: true,
-      timedMode: false,
-      multipleDevices: false,
-      paid: false,
-    }
-  }
+  const perModule =
+    cfg.questionsPerModule ?? cfg.poolSize ?? cfg.guestQuestionCount ?? 15
 
   if (!paid) {
     const limit = cfg.medaiLifetimeLimit ?? 5
@@ -82,7 +65,7 @@ export function resolveEntitlements(input: {
     return {
       plan: 'demo',
       questionAccess: 'demo_pool',
-      questionLimit: cfg.poolSize ?? 35,
+      questionLimit: perModule,
       medaiEnabled: true,
       medaiLifetimeLimit: limit,
       medaiLifetimeUsed: used,
@@ -108,7 +91,9 @@ export function resolveEntitlements(input: {
     medaiEnabled: medaiPaid,
     medaiLifetimeLimit: 0,
     medaiLifetimeUsed: input.demoMedaiUsed ?? 0,
-    medaiLiveRemaining: medaiPaid ? 100 : Math.max(0, (cfg.medaiLifetimeLimit ?? 5) - (input.demoMedaiUsed ?? 0)),
+    medaiLiveRemaining: medaiPaid
+      ? 0
+      : Math.max(0, (cfg.medaiLifetimeLimit ?? 3) - (input.demoMedaiUsed ?? 0)),
     bookmarkLimit: 1_000_000,
     noteLimit: 1_000_000,
     flashcardLimit: 1_000_000,
@@ -127,6 +112,21 @@ export function uniqueDemoAttempts<T extends { answers: { id: string }[] }>(p: {
   for (const t of p.tests) {
     for (const a of t.answers) {
       if (a.id) ids.add(a.id)
+    }
+  }
+  return ids
+}
+
+export function uniqueDemoAttemptsInSubject<T extends { answers: { id: string }[] }>(
+  p: { tests: T[] },
+  subject: string,
+  catalog: { id: string; subject: string }[],
+): Set<string> {
+  const poolIds = new Set(catalog.filter((q) => q.subject === subject).map((q) => q.id))
+  const ids = new Set<string>()
+  for (const t of p.tests) {
+    for (const a of t.answers) {
+      if (a.id && poolIds.has(a.id)) ids.add(a.id)
     }
   }
   return ids

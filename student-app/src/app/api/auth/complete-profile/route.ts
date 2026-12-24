@@ -1,5 +1,7 @@
 import { AppError } from '@/lib/engine'
 import { loadPbProfile } from '@/server/auth-finalize'
+import { requireProfbankSession } from '@/server/require-session'
+import { adminGetUser } from '@/server/supabase-admin-fetch'
 import { getEnv } from '@/server/env'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
@@ -13,19 +15,13 @@ const schema = z.object({
 
 export async function POST(req: Request) {
   try {
-    const token = req.headers.get('authorization')?.replace(/^Bearer /, '')
-    if (!token) throw new AppError('Sign in required.')
+    const session = await requireProfbankSession()
+    if (!session) throw new AppError('Sign in required.')
 
     const body = schema.parse(await req.json())
     const env = getEnv()
-    const userRes = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
-      headers: {
-        apikey: env.SUPABASE_SERVICE_ROLE_KEY!,
-        Authorization: 'Bearer ' + token,
-      },
-    })
-    if (!userRes.ok) throw new AppError('Sign in again.')
-    const user = (await userRes.json()) as { id: string; email?: string }
+    const authUser = await adminGetUser(session.userId)
+    const user = { id: session.userId, email: authUser?.email }
 
     const profile = await loadPbProfile(user.id)
     if (!profile) throw new AppError('Profile not found.')

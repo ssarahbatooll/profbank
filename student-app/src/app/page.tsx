@@ -24,8 +24,8 @@ export default function LoginPage() {
           </p>
 
           <p className="pb-helper" style={{ marginTop: 24, textAlign: 'center' }}>
-            <Link href="/demo" className="pb-link">
-              Try 3 free questions
+            <Link href="/register" className="pb-link">
+              Start free demo
             </Link>
             {' · '}
             <Link href="/register" className="pb-link">

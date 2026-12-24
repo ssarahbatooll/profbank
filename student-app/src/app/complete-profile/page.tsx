@@ -9,14 +9,14 @@ export default function CompleteProfilePage() {
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    const token = sessionStorage.getItem('pb')
-    if (!token) {
-      window.location.replace('/')
-      return
-    }
-    fetch('/api/auth/profile', {
-      headers: { Authorization: 'Bearer ' + token },
-    })
+    void (async () => {
+      const session = await fetch('/api/auth/session', { credentials: 'include' }).then((r) => r.json())
+      if (!session.ok) {
+        window.location.replace('/')
+        return
+      }
+      if (session.accessToken) sessionStorage.setItem('pb', session.accessToken)
+      fetch('/api/auth/profile', { credentials: 'include' })
       .then((r) => r.json())
       .then((d) => {
         if (d.error) throw new Error(d.error)
@@ -27,6 +27,7 @@ export default function CompleteProfilePage() {
         setEmail(d.email ?? '')
       })
       .catch(() => setError('Sign in again to finish your Profbank profile.'))
+    })()
   }, [])
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -34,15 +35,12 @@ export default function CompleteProfilePage() {
     if (busy) return
     setError('')
     setBusy(true)
-    const token = sessionStorage.getItem('pb')
     const fd = new FormData(e.currentTarget)
     try {
       const r = await fetch('/api/auth/complete-profile', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: 'Bearer ' + token,
-        },
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           username: fd.get('username'),
           fullName: fd.get('fullName'),

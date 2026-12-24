@@ -20,7 +20,9 @@ import { Bookmarks, Community, Notebook, StudyList, Subscription, type ForumPost
 type Data = {
   username: string; fullName?: string; college?: string; role: string; exam?: string; plan: string; expires?: string | null;
   rev: number; progress: Progress; bank: Question[]; catalog: CatalogItem[]; demoAttempted?: number;
-  entitlements?: EffectiveEntitlements; catalogMeta?: { subject: string; publishedCount: number }[]; medaiMonthlyRemaining?: number;
+  entitlements?: EffectiveEntitlements
+  catalogMeta?: { subject: string; publishedCount: number; demoAvailable?: number; locked?: boolean }[]
+  medaiMonthlyRemaining?: number
 }
 type Result = Partial<Data> & {
   error?: string
@@ -66,14 +68,12 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
   const request = useCallback(async (op: string, fields: Record<string, unknown> = {}) => {
     const token = guest ? null : sessionStorage.getItem('pb')
     const current = state.current
-    if (!guest && !token) {
-      setNeedsSignIn(true)
-      throw new Error('Sign in to open your study space.')
-    }
     let response: Response
     try {
       response = await fetch('/api/study', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        method: 'POST',
+        credentials: guest ? 'same-origin' : 'include',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify({ ...fields, op, guest, ...(guest ? { progress: current?.progress ?? readGuest() } : { rev: current?.rev }) }),
       })
     } catch { throw new Error('Your connection was interrupted. Check your connection and try again.') }
@@ -193,7 +193,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
   }
   async function signOut() {
     try {
-      const response = await fetch('/api/auth/sign-out', { method: 'POST' })
+      const response = await fetch('/api/auth/sign-out', { method: 'POST', credentials: 'include' })
       if (!response.ok) throw new Error('Could not sign out. Try again.')
       sessionStorage.removeItem('pb')
       window.location.assign('/')
@@ -217,7 +217,24 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
   }
   const nav = guest ? guestViews : [...views, ...(data.role === 'student' ? [] : ['Admin'])]
   const resultTest = results && p.tests.find((item) => item.started === results.started)
-  const completedDemo = (data.demoAttempted ?? 0) >= (ent?.questionLimit ?? (guest ? 3 : 35))
+  const moduleLimit = ent?.questionLimit ?? 15
+  const completedDemo =
+    !guest &&
+    !!ent &&
+    !ent.paid &&
+    (data.catalogMeta ?? []).filter((m) => (m.demoAvailable ?? 0) > 0).length > 0 &&
+    (data.catalogMeta ?? [])
+      .filter((m) => (m.demoAvailable ?? 0) > 0)
+      .every((m) => {
+        const ids = new Set(data.catalog.filter((q) => q.subject === m.subject).map((q) => q.id))
+        const unique = new Set<string>()
+        for (const t of p.tests) {
+          for (const a of t.answers) {
+            if (a.id && ids.has(a.id)) unique.add(a.id)
+          }
+        }
+        return unique.size >= Math.min(moduleLimit, m.demoAvailable ?? moduleLimit)
+      })
   const demoAnswers = guest && completedDemo ? p.tests.flatMap((item) => item.answers.filter((a) => a.pick >= 0)) : []
   const q = question(questionId ?? '')
   return <div className="pb-workspace">
@@ -236,7 +253,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
           {needsSignIn ? <Link className="pb-button-ghost" href="/">Sign in</Link> : <button className="pb-button-ghost" onClick={() => view === 'Plans' || view === 'Discussion' ? void loadSection(view) : void reload()}>Refresh</button>}
           <button className="pb-icon-button" aria-label="Dismiss error" onClick={() => setError('')}><X aria-hidden="true" /></button></div></div>}
         {(view === 'Dashboard' || view === 'Performance') && <StudyOverview name={name} guest={guest} exam={data.exam} catalog={data.catalog} meta={data.catalogMeta} progress={p}
-          mode={view === 'Dashboard' ? 'home' : 'performance'} limit={ent?.paid ? undefined : ent?.questionLimit} attempted={data.demoAttempted} onGo={go} onPractice={practice} />}
+          mode={view === 'Dashboard' ? 'home' : 'performance'} limit={ent?.paid ? undefined : ent?.questionLimit} onGo={go} onPractice={practice} />}
         {view === 'Create test' && (review ? <AnswerReview key={review.id} q={question(review.id)} answer={review} hooks={hooks} last={test?.done}
           next={() => { focusNext.current = true; setReview(null); if (test?.done) openResults(test.started, true) }} /> : active && test ? q ?
             <LiveQuestion key={`${test.started}:${questionId}`} q={q} test={test} remaining={test.until ? seconds : null} hooks={hooks} onAnswer={answer}
@@ -280,17 +297,37 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
       remaining={guest ? undefined : ent?.paid ? data.medaiMonthlyRemaining : ent?.medaiLiveRemaining}
       entitled={!guest && !!ent?.medaiEnabled && (ent.paid ? data.plan === 'medai' && data.medaiMonthlyRemaining !== 0 : ent.medaiLiveRemaining > 0)}
       onClose={() => setMedai(null)}
-      onAsk={async (text) => {
-        const reply = await request('ai', { id: medai.id, text })
+      onAsk={async (text, mode, history) => {
+        const response = await fetch('/api/medai/chat', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ questionId: medai.id, text, mode, history }),
+        })
+        const reply = await response.json()
+        if (!response.ok || reply.error) throw new Error(reply.error || 'MedAI could not respond.')
         if (typeof reply.medaiRemaining === 'number' && state.current?.entitlements) {
           const current = state.current
-          const entitlements = { ...current.entitlements!, medaiLiveRemaining: reply.medaiRemaining, medaiLifetimeUsed: Math.max(0, current.entitlements!.medaiLifetimeLimit - reply.medaiRemaining) }
-          state.current = { ...current, entitlements }
-          setData(state.current)
+          const entitlements = {
+            ...current.entitlements!,
+            medaiLiveRemaining: reply.medaiRemaining,
+            medaiLifetimeUsed: Math.max(0, current.entitlements!.medaiLifetimeLimit - reply.medaiRemaining),
+          }
+          const next = {
+            ...current,
+            entitlements,
+            medaiMonthlyRemaining:
+              ent?.paid && typeof reply.medaiRemaining === 'number'
+                ? reply.medaiRemaining
+                : current.medaiMonthlyRemaining,
+          }
+          state.current = next
+          setData(next)
+        } else {
+          await request('load').catch(() => null)
         }
-        await request('load').catch(() => null)
         if (!reply.reply) throw new Error('MedAI returned no explanation. Try asking again.')
-        return reply.reply
+        return String(reply.reply)
       }}
       onSave={hooks.onNote ? async (text) => hooks.onNote?.(medai.id, [p.notes[medai.id], text].filter(Boolean).join('\n\n').slice(0, 2000)) ?? false : undefined}
       onFlashcard={guest ? undefined : (front, back) => mutate('cards', { text: front, detail: back }, 'Flashcard created.')} />}

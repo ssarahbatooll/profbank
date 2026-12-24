@@ -103,10 +103,10 @@ export function ActivityCalendar({ insights, length = 28 }: { insights: ReturnTy
   )
 }
 
-export function StudyOverview({ name, guest, exam, catalog, meta, progress, mode, limit, attempted, onGo, onPractice }: {
+export function StudyOverview({ name, guest, exam, catalog, meta, progress, mode, limit, onGo, onPractice }: {
   name?: string; guest: boolean; exam?: string; catalog: CatalogItem[];
   meta?: { subject: string; publishedCount: number }[]; progress: Progress;
-  mode: 'home' | 'performance'; limit?: number; attempted?: number;
+  mode: 'home' | 'performance'; limit?: number;
   onGo: (view: string) => void; onPractice: (filters?: { subject?: string; pool?: string }) => void;
 }) {
   const s = studyInsights(progress, catalog)
@@ -191,7 +191,7 @@ export function StudyOverview({ name, guest, exam, catalog, meta, progress, mode
       </dl>
     </section>
     <section className="pb-recommend"><span className="pb-icon-tile"><RotateCcw aria-hidden="true" /></span><div><p className="pb-eyebrow">Recommended for you</p><h2>{next[0]}</h2><p>{next[1]}</p></div><button className="pb-button-ghost" onClick={next[2]} aria-label={next[0]}>Open <ArrowRight aria-hidden="true" /></button></section>
-    <div className="pb-section-title pb-subject-heading"><h2>Question banks</h2><span className="pb-helper">{limit == null ? `${catalog.length.toLocaleString()} available` : `${Math.max(0, limit - (attempted ?? 0))} demo questions remaining`}</span></div>
+    <div className="pb-section-title pb-subject-heading"><h2>Question banks</h2><span className="pb-helper">{limit == null ? `${catalog.length.toLocaleString()} available` : `${limit} free demo questions per module`}</span></div>
     <div className="pb-subject-grid">
       {subjects.map((name) => {
         const rows = catalog.filter((q) => q.subject === name)

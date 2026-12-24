@@ -14,20 +14,23 @@ export default function OnboardingPage() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    const token = sessionStorage.getItem('pb')
-    if (!token) {
-      window.location.replace('/register')
-      return
-    }
-    if (sessionStorage.getItem('pbWelcome') === 'new') {
-      setAnimate(true)
-      sessionStorage.setItem('pbWelcome', 'shown')
-    }
-    fetch('/api/study', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-      body: JSON.stringify({ op: 'load' }),
-    })
+    void (async () => {
+      const session = await fetch('/api/auth/session', { credentials: 'include' }).then((r) => r.json())
+      if (!session.ok) {
+        window.location.replace('/register')
+        return
+      }
+      if (session.accessToken) sessionStorage.setItem('pb', session.accessToken)
+      if (sessionStorage.getItem('pbWelcome') === 'new') {
+        setAnimate(true)
+        sessionStorage.setItem('pbWelcome', 'shown')
+      }
+      fetch('/api/study', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ op: 'load' }),
+      })
       .then((r) => r.json())
       .then((d) => {
         if (d.demoOnboarded) { window.location.replace('/study'); return }
@@ -35,6 +38,7 @@ export default function OnboardingPage() {
         if (d.exam) setExam(d.exam)
       })
       .catch(() => null)
+    })()
   }, [])
 
   const days = examDays(exam)
@@ -45,7 +49,8 @@ export default function OnboardingPage() {
     try {
       const response = await fetch('/api/study', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionStorage.getItem('pb') ?? ''}` },
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ op: 'onboard' }),
       })
       if (!response.ok) throw new Error()
@@ -63,7 +68,7 @@ export default function OnboardingPage() {
         <h2>Your journey to becoming a doctor continues here.</h2>
         <p>Practice with purpose, understand the reasoning, and prepare for your final-year examinations with confidence.</p>
         <div className="pb-welcome-facts">
-          <span><BookOpen aria-hidden="true" /> 35 demo questions</span><span><Sparkles aria-hidden="true" /> 5 free MedAI requests</span>
+          <span><BookOpen aria-hidden="true" /> 15 demo questions per module</span><span><Sparkles aria-hidden="true" /> 3 free MedAI requests</span>
           {days !== null && <span><CalendarClock aria-hidden="true" /> {days === 0 ? 'Exam day' : `${days} days to your exam`}</span>}
         </div>
         <button className="pb-button-primary" disabled={busy} onClick={() => void continueToStudy()}>{busy ? 'Opening your study space…' : 'Continue'} <ArrowRight aria-hidden="true" /></button>

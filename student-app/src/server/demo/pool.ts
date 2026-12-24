@@ -20,34 +20,32 @@ export async function getDemoConfig(): Promise<DemoConfig> {
   return (raw ?? {}) as DemoConfig
 }
 
-export async function loadDemoPoolItems(): Promise<PoolItem[]> {
+export function capDemoPoolPerSubject(items: PoolItem[], perModule: number): PoolItem[] {
+  const bySubject = new Map<string, PoolItem[]>()
+  for (const q of items) {
+    const list = bySubject.get(q.subject) ?? []
+    if (list.length < perModule) list.push(q)
+    bySubject.set(q.subject, list)
+  }
+  return [...bySubject.values()].flat()
+}
+
+export async function loadDemoPoolItems(perModule = 15): Promise<PoolItem[]> {
   try {
     const rows = await adminRest<
       { question_id: string; guest_visible: boolean; active: boolean }[]
     >('pb_demo_pool?active=eq.true&select=question_id,guest_visible,active&order=subject,slot')
-    if (!rows.length) return fallbackPool()
+    if (!rows.length) return capDemoPoolPerSubject(fallbackPool(), perModule)
     const ids = rows.map((r) => r.question_id)
     const items = await adminRest<PoolItem[]>(
       `pb_items?id=in.(${ids.join(',')})&select=*`,
     )
     const order = new Map(ids.map((id, i) => [id, i]))
-    return items.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))
+    const sorted = items.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))
+    return capDemoPoolPerSubject(sorted, perModule)
   } catch {
-    return fallbackPool()
+    return capDemoPoolPerSubject(fallbackPool(), perModule)
   }
-}
-
-export async function guestQuestionIds(): Promise<string[]> {
-  try {
-    const rows = await adminRest<{ question_id: string }[]>(
-      'pb_demo_pool?guest_visible=eq.true&active=eq.true&select=question_id&order=slot&limit=3',
-    )
-    if (rows.length >= 3) return rows.map((r) => r.question_id)
-  } catch {
-    /* use fallback */
-  }
-  const pool = await loadDemoPoolItems()
-  return pool.slice(0, 3).map((q) => q.id)
 }
 
 function fallbackPool(): PoolItem[] {

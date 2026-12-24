@@ -61,7 +61,33 @@ export async function passwordGrant(email: string, password: string) {
     }
   }
   if (!userId) return { error: 'Sign in failed' }
-  return { access_token: body.access_token as string, user: { id: userId } }
+  return {
+    access_token: body.access_token as string,
+    refresh_token: body.refresh_token as string | undefined,
+    user: { id: userId },
+  }
+}
+
+export async function refreshAccessToken(refreshToken: string) {
+  const env = getEnv()
+  const anon = env.SUPABASE_ANON_KEY
+  if (!anon) return { error: 'SUPABASE_ANON_KEY is not configured' }
+  const r = await fetch(`${env.SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+    method: 'POST',
+    headers: {
+      apikey: anon,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ refresh_token: refreshToken }),
+  })
+  const body = await r.json()
+  if (!r.ok) {
+    return { error: (body.error_description || body.error || 'Refresh failed') as string }
+  }
+  return {
+    access_token: body.access_token as string,
+    refresh_token: (body.refresh_token as string | undefined) ?? refreshToken,
+  }
 }
 
 export async function adminFindUserByEmail(email: string) {

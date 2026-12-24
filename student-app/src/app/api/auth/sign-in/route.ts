@@ -1,6 +1,6 @@
 import { AppError } from '@/lib/engine'
 import { getEnv, supabaseConfigured } from '@/server/env'
-import { clearSessionCookie, setSessionCookie } from '@/server/session'
+import { clearSessionCookie, setRefreshCookie, setSessionCookie } from '@/server/session'
 import { startUserSession } from '@/server/study'
 import { passwordGrant } from '@/server/supabase-admin-fetch'
 import { resolveEmailForStudentId } from '@/server/supabase'
@@ -52,6 +52,7 @@ export async function POST(req: Request) {
     }
     await clearSessionCookie()
     await setSessionCookie(auth.user.id, sessionId)
+    if (auth.refresh_token) await setRefreshCookie(auth.refresh_token)
 
     const env = getEnv()
     let redirectTo = '/study'

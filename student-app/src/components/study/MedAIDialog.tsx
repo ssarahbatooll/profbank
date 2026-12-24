@@ -7,12 +7,17 @@ import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { Dialog } from '@/components/ui/Dialog'
 
-const PROMPTS = [
-  'Explain this question',
-  'What clue did I miss?',
-  'Why is my answer wrong?',
-  'Explain the other options',
-  'Make this easier to remember',
+import type { MedaiTutorMode } from '@/server/medai/modes'
+import { MEDAI_MODE_LABELS } from '@/server/medai/modes'
+
+const QUICK_MODES: MedaiTutorMode[] = [
+  'explain_question',
+  'explain_options',
+  'simplify',
+  'clinical_reasoning',
+  'compare_conditions',
+  'high_yield',
+  'viva',
 ]
 
 export function MedAIDialog({
@@ -36,7 +41,11 @@ export function MedAIDialog({
   remaining?: number
   entitled: boolean
   onClose: () => void
-  onAsk: (text: string) => Promise<string>
+  onAsk: (
+    text: string,
+    mode: MedaiTutorMode | undefined,
+    history: { role: 'user' | 'assistant'; content: string }[],
+  ) => Promise<string>
   onSave?: (text: string) => Promise<boolean>
   onFlashcard?: (front: string, back: string) => Promise<boolean>
 }) {
@@ -48,6 +57,23 @@ export function MedAIDialog({
   const [saving, setSaving] = useState(false)
   if (!open) return null
 
+  async function runQuick(mode: MedaiTutorMode) {
+    if (!entitled || loading) return
+    const prompt = MEDAI_MODE_LABELS[mode]
+    setLoading(true)
+    setError('')
+    setStatus('')
+    try {
+      const reply = await onAsk(prompt, mode, [])
+      setChat((c) => [...c, { prompt, reply }])
+      setText('')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'MedAI could not respond. Try again.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     const prompt = text.trim()
@@ -56,7 +82,11 @@ export function MedAIDialog({
     setError('')
     setStatus('')
     try {
-      const reply = await onAsk(prompt)
+      const history = chat.flatMap((turn) => [
+        { role: 'user' as const, content: turn.prompt },
+        { role: 'assistant' as const, content: turn.reply },
+      ])
+      const reply = await onAsk(prompt, 'follow_up', history)
       setChat((c) => [...c, { prompt, reply }])
       setText('')
     } catch (err) {
@@ -71,20 +101,31 @@ export function MedAIDialog({
       <div className="pb-medai-layout">
         <header className="pb-medai-head">
           <span className="pb-icon-tile"><Sparkles aria-hidden="true" /></span>
-          <div><h2 id="medai-title">MedAI</h2><p className="pb-helper">Question-specific study support</p></div>
+          <div><h2 id="medai-title">MedAI</h2><p className="pb-helper">Your personal medical study companion</p></div>
           <button type="button" className="pb-icon-button" onClick={onClose} aria-label="Close MedAI"><X aria-hidden="true" /></button>
         </header>
         <div className="pb-medai-scroll pb-flow">
           <details className="pb-details"><summary>{context}</summary><p>{stem}</p></details>
-          {remaining !== undefined && <p className="pb-badge">{remaining} {plan === 'medai' ? '' : 'free '}{remaining === 1 ? 'request' : 'requests'} remaining{plan === 'medai' && ' · rolling 30 days'}</p>}
-          {!entitled && <div className="pb-callout pb-flow"><p>{guest ? 'Create a free account for five live question-specific explanations.' :
+          {remaining !== undefined && <p className="pb-badge">{remaining} {plan === 'medai' ? '' : 'free '}{remaining === 1 ? 'request' : 'requests'} remaining{plan === 'medai' && ' · rolling 30-day allowance'}</p>}
+          {!entitled && <div className="pb-callout pb-flow"><p>{guest ? 'Create a free account for three live question-specific explanations.' :
             remaining === 0 ? plan === 'medai' ? 'You’ve reached your rolling request limit. Requests become available as earlier usage leaves the 30-day window.' :
               'You’ve used your free requests. Profbank + MedAI includes continued access.' :
               'Live explanations are not available with your current access.'}</p>
             <Link href={guest ? '/register' : '/pricing'} className="pb-link">{guest ? 'Create a free account' : 'Explore plans'}</Link></div>}
-          {entitled && !chat.length && <div className="pb-medai-prompts">{PROMPTS.map((prompt) =>
-            <button type="button" key={prompt} disabled={loading} onClick={() => { setText(prompt); document.getElementById('pb-medai-input')?.focus() }}>{prompt}</button>
-          )}</div>}
+          {entitled && !chat.length && (
+            <div className="pb-medai-prompts">
+              {QUICK_MODES.map((mode) => (
+                <button
+                  type="button"
+                  key={mode}
+                  disabled={loading}
+                  onClick={() => void runQuick(mode)}
+                >
+                  {MEDAI_MODE_LABELS[mode]}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="pb-flow" role="log" aria-label="MedAI conversation" aria-live="polite">
             {chat.map(({ prompt, reply }, index) => <section key={index} className="pb-medai-turn pb-flow">
               <p className="pb-medai-prompt"><strong>You</strong><br />{prompt}</p>
@@ -109,7 +150,7 @@ export function MedAIDialog({
         </div>
         <form onSubmit={submit} className="pb-medai-compose pb-flow">
           <label htmlFor="pb-medai-input">Ask about this question</label>
-          <textarea id="pb-medai-input" className="pb-textarea" rows={2} maxLength={400} required disabled={!entitled || loading}
+          <textarea id="pb-medai-input" className="pb-textarea" rows={2} maxLength={2000} required disabled={!entitled || loading}
             placeholder="What would you like to understand?" value={text} onChange={(e) => setText(e.target.value)} />
           <div className="pb-actions pb-end"><span className="pb-helper">Verify clinical details. No patient information.</span>
             <button type="submit" className="pb-button-primary" disabled={!entitled || loading || !text.trim()}><Send aria-hidden="true" />{loading ? 'Asking…' : 'Ask MedAI'}</button></div>

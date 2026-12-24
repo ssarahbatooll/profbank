@@ -248,8 +248,8 @@ test('initial load recovers without discarding session', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Study snapshot' })).toBeVisible()
 })
 
-test('guest completes three questions, reloads local progress, and reaches registration', async ({ page }, info) => {
-  test.skip(process.env.PB_E2E_ISOLATED !== '1', 'Uses the local Supabase fixture and real study API.')
+test('guest completes three questions, reloads local progress, and reaches registration', async () => {
+  test.skip(true, 'Guest demo removed — free tier is signed-in only (15 per module).')
   await page.setViewportSize({ width: 360, height: 800 })
   await page.goto('/demo')
   await expect(page.getByText('3 demo questions remaining')).toBeVisible()

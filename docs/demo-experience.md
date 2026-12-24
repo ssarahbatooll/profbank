@@ -4,11 +4,10 @@
 
 | Stage | Access |
 |-------|--------|
-| **Guest** (`/demo`) | 3 MCQs from assigned pool, tutor mode, local progress in `localStorage` |
-| **Registered demo** | 35 MCQs, 5 **lifetime** live MedAI requests (server `demo_medai_used`), limits on notes/bookmarks/flashcards |
+| **Free demo** (signed in, unpaid) | **15 MCQs per module** from `pb_demo_pool`, 5 **lifetime** live MedAI requests (`demo_medai_used`), limits on notes/bookmarks/flashcards |
 | **Paid** | Full published bank + plan MedAI |
 
-Guest progress merges on register (no duplicate question IDs).
+`/demo` redirects to registration — there is no separate guest demo.
 
 ## Database
 

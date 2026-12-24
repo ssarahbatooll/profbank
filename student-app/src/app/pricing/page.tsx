@@ -51,8 +51,8 @@ export default function PricingPage() {
 
         <p className="pb-helper">Prices shown are introductory for the first month. Renewal prices and payment availability are shown with your subscription options.</p>
         <div className="pb-actions">
-          <Link href="/demo" className="pb-link">
-            Try 3 free questions
+          <Link href="/register" className="pb-link">
+            Start free demo
           </Link>
           <Link href="/" className="pb-link">
             Sign in

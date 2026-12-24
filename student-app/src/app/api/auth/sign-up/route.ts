@@ -1,6 +1,6 @@
 import { AppError } from '@/lib/engine'
 import { getEnv, supabaseConfigured } from '@/server/env'
-import { setSessionCookie } from '@/server/session'
+import { setRefreshCookie, setSessionCookie } from '@/server/session'
 import { startUserSession } from '@/server/study'
 import {
   adminConfirmUser,
@@ -66,6 +66,10 @@ export async function POST(req: Request) {
     }
 
     const token = 'access_token' in session ? session.access_token : data.session!.access_token
+    const refreshToken =
+      'refresh_token' in session
+        ? session.refresh_token
+        : data.session?.refresh_token
     const userId = 'user' in session ? session.user.id : data.user.id
     const sessionId = await startUserSession(userId, req.headers.get('user-agent'))
 
@@ -95,6 +99,7 @@ export async function POST(req: Request) {
     }
 
     await setSessionCookie(userId, sessionId)
+    if (refreshToken) await setRefreshCookie(refreshToken)
     return NextResponse.json({ token, sessionId, redirectTo: '/onboarding' })
   } catch (e) {
     if (e instanceof z.ZodError) {

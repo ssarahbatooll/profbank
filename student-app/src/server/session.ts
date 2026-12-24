@@ -4,6 +4,9 @@ import type { NextResponse } from 'next/server'
 import { getEnv } from './env'
 
 const COOKIE = 'pb_session'
+const REFRESH_COOKIE = 'pb_refresh'
+
+const SESSION_MAX_AGE = 60 * 60 * 24 * 90
 
 export type SessionPayload = { uid: string; sid: string; exp: number; gen?: number }
 
@@ -32,7 +35,7 @@ export function verifySessionToken(token: string, secret: string): SessionPayloa
 }
 
 function sessionCookieOptions(secret: string, uid: string, sessionId: string) {
-  const exp = Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 30
+  const exp = Math.floor(Date.now() / 1000) + SESSION_MAX_AGE
   const value = sign({ uid, sid: sessionId, exp }, secret)
   return {
     name: COOKIE,
@@ -42,7 +45,7 @@ function sessionCookieOptions(secret: string, uid: string, sessionId: string) {
       sameSite: 'lax' as const,
       secure: process.env.NODE_ENV === 'production',
       path: '/',
-      maxAge: 60 * 60 * 24 * 30,
+      maxAge: SESSION_MAX_AGE,
     },
   }
 }
@@ -65,6 +68,29 @@ export async function setSessionCookie(uid: string, sessionId: string) {
 export async function clearSessionCookie() {
   const jar = await cookies()
   jar.delete(COOKIE)
+  jar.delete(REFRESH_COOKIE)
+}
+
+const refreshCookieOptions = {
+  httpOnly: true,
+  sameSite: 'lax' as const,
+  secure: process.env.NODE_ENV === 'production',
+  path: '/',
+  maxAge: SESSION_MAX_AGE,
+}
+
+export function applyRefreshCookie(response: NextResponse, refreshToken: string) {
+  response.cookies.set(REFRESH_COOKIE, refreshToken, refreshCookieOptions)
+}
+
+export async function setRefreshCookie(refreshToken: string) {
+  const jar = await cookies()
+  jar.set(REFRESH_COOKIE, refreshToken, refreshCookieOptions)
+}
+
+export async function readRefreshCookie(): Promise<string | null> {
+  const jar = await cookies()
+  return jar.get(REFRESH_COOKIE)?.value ?? null
 }
 
 export async function readSessionCookie(): Promise<SessionPayload | null> {
