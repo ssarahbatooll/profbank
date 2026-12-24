@@ -356,6 +356,8 @@ progress::-moz-progress-bar { background: var(--pb-primary); border-radius: 20px
 .pb-topic-card { display: flex; justify-content: space-between; gap: 12px; align-items: center; text-align: left; cursor: pointer; }
 .pb-topic-card strong { min-width: 0; }
 .pb-topic-card span { color: var(--pb-muted, #5b6b60); font-weight: 700; white-space: nowrap; flex-shrink: 0; }
+.pb-question-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; margin-left: auto; }
+.pb-subtopic-ref { margin: 0; color: var(--pb-text-muted, #5b6b60); font-weight: 700; text-align: right; }
 .pb-topic-layout { display: grid; grid-template-columns: minmax(200px, 240px) minmax(0, 1fr); gap: 16px; align-items: start; width: 100%; }
 .pb-topic-rail { padding: 12px; border: 1px solid var(--pb-border); border-radius: 16px; background: #fff; display: grid; gap: 6px; max-height: calc(100dvh - 140px); overflow: auto; position: sticky; top: 12px; }
 .pb-topic-rail__item { display: flex; justify-content: space-between; gap: 8px; width: 100%; border: 0; background: transparent; text-align: left; padding: 8px 10px; border-radius: 10px; cursor: pointer; }

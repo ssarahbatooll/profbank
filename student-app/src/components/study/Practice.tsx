@@ -4,6 +4,7 @@ import { ArrowRight, Bookmark, Check, CircleCheck, CircleX, Clock, Flag, HelpCir
 import { useEffect, useState } from 'react'
 import { testSize, type Answer, type Progress, type Test } from '@/lib/engine'
 import { comparableImprovement, scoreOf, SUBSTANTIVE_TEST, type CatalogItem } from '@/lib/study-insights'
+import { mainTopicFor, questionSubtopic, topicMatches } from '@/lib/topic-groups'
 import { EmptyState, PageIntro, ScoreRing } from './StudyDesign'
 
 export type Question = CatalogItem & { stem: string; choices: string[]; answer?: number; why?: string; ref?: string }
@@ -45,7 +46,7 @@ export function PracticeSetup({ catalog, filters, progress, timed, max, busy, on
   }
   const allSubjects = [...new Set(catalog.map((q) => q.subject))].sort()
   const scoped = catalog.filter((q) => !subjects.length || subjects.includes(q.subject))
-  const available = scoped.filter((q) => (!topic || topic === q.topic) &&
+  const available = scoped.filter((q) => (!topic || topicMatches(q.subject, q.topic, topic)) &&
     (pool === 'Unused' || pool === 'Unattempted' ? !past.has(q.id) :
       pool === 'Incorrect' ? past.get(q.id) === false && !skipped.has(q.id) :
       pool === 'Skipped' ? skipped.has(q.id) :
@@ -92,7 +93,7 @@ export function PracticeSetup({ catalog, filters, progress, timed, max, busy, on
           </div>
         </fieldset>
         <label>Topic<select className="pb-select" value={topic} onChange={(e) => setTopic(e.target.value)}>
-          <option value="">All topics</option>{[...new Set(scoped.map((q) => q.topic))].sort().map((s) => <option key={s}>{s}</option>)}
+          <option value="">All topics</option>{[...new Set(scoped.map((q) => mainTopicFor(q.subject, q.topic)))].sort().map((s) => <option key={s}>{s}</option>)}
         </select></label>
         <label>Question pool<select className="pb-select" value={pool} onChange={(e) => setPool(e.target.value)}>
           <option value="All">All questions</option><option value="Unused">Unattempted questions</option><option value="Incorrect">Incorrect questions</option><option value="Skipped">Skipped questions</option><option value="Marked">Bookmarked</option><option value="Attempted">Previously attempted</option>
@@ -128,7 +129,10 @@ export function LiveQuestion({ q, test, remaining, hooks, onAnswer, onFinish }: 
   const [ending, setEnding] = useState(false)
   const expired = remaining === 0
   return <article className="pb-panel pb-quiz pb-flow">
-    <p className="pb-eyebrow">{q.subject} / {q.topic}</p>
+    <div className="pb-section-title">
+      <p className="pb-eyebrow">{q.subject} / {mainTopicFor(q.subject, q.topic)}</p>
+      {questionSubtopic(q.subject, q.topic) && <p className="pb-subtopic-ref">{questionSubtopic(q.subject, q.topic)}</p>}
+    </div>
     <div className="pb-section-title"><h1>Question {test.answers.length + 1} of {test.ids.length}</h1>
       {remaining !== null && <span className="pb-badge" role="timer" aria-label="Time remaining"><Clock size={16} aria-hidden="true" />{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}</span>}</div>
     <progress aria-label="Test progress" value={test.answers.length} max={test.ids.length} />
@@ -175,7 +179,10 @@ export function AnswerReview({ q, answer, hooks, next, last, onRetry }: { q?: Qu
   }
   const status = answer.ok ? 'Correct answer' : answer.pick < 0 ? 'Question skipped' : 'Not quite — review the reasoning';
   return <article className="pb-panel pb-quiz pb-flow">
-    <p className="pb-eyebrow">{q.subject} / {q.topic}</p>
+    <div className="pb-section-title">
+      <p className="pb-eyebrow">{q.subject} / {mainTopicFor(q.subject, q.topic)}</p>
+      {questionSubtopic(q.subject, q.topic) && <p className="pb-subtopic-ref">{questionSubtopic(q.subject, q.topic)}</p>}
+    </div>
     {next ? <h1 className={`pb-answer-status ${answer.ok ? 'is-correct' : ''}`} aria-live="polite">
       {answer.ok ? <CircleCheck aria-hidden="true" /> : answer.pick < 0 ? <HelpCircle aria-hidden="true" /> : <CircleX aria-hidden="true" />}
       {status}

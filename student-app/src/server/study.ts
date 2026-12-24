@@ -288,6 +288,7 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
   const { loadBankForMutation, loadNeededStudyItems } = await import('./study-bank')
   const {
     loadCatalogRows,
+    loadGroupedStoredModule,
     loadModuleIds,
     loadPublicQuestions,
     loadStoredModule,
@@ -441,7 +442,9 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     const progressKey = topic ? `${subject}::${topic}` : subject
     let storedStamp: string | null = null
     if (!guest && subject) {
-      const storedPromise = loadStoredModule(db, user.id, progressKey)
+      const storedPromise = topic
+        ? loadGroupedStoredModule(db, user.id, progressKey, subject, topic, p.modules)
+        : loadStoredModule(db, user.id, progressKey)
       const idsPromise =
         b.op === 'module_answer' || b.op === 'module_skip'
           ? Promise.resolve([] as string[])

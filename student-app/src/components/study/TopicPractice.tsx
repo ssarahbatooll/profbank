@@ -3,6 +3,7 @@
 import type { CatalogItem } from '@/lib/study-insights'
 import type { Progress } from '@/lib/engine'
 import { latestByQuestion } from '@/lib/module-practice'
+import { groupsForSubject, mainTopicFor } from '@/lib/topic-groups'
 import { PageIntro } from './StudyDesign'
 
 export type TopicSummary = {
@@ -14,14 +15,24 @@ export type TopicSummary = {
 export function topicSummaries(subject: string, catalog: CatalogItem[], progress: Progress): TopicSummary[] {
   const latest = latestByQuestion(progress)
   const map = new Map<string, TopicSummary>()
+  for (const group of groupsForSubject(subject)) {
+    map.set(group.topic, { topic: group.topic, count: 0, attempted: 0 })
+  }
   for (const item of catalog) {
     if (item.subject !== subject) continue
-    const current = map.get(item.topic) ?? { topic: item.topic, count: 0, attempted: 0 }
+    const topic = mainTopicFor(subject, item.topic)
+    const current = map.get(topic) ?? { topic, count: 0, attempted: 0 }
     current.count++
     if (latest.has(item.id)) current.attempted++
-    map.set(item.topic, current)
+    map.set(topic, current)
   }
-  return [...map.values()]
+  const ordered = groupsForSubject(subject)
+    .map((group) => map.get(group.topic))
+    .filter((row): row is TopicSummary => Boolean(row && row.count))
+  const extras = [...map.values()].filter(
+    (row) => row.count && !ordered.some((known) => known.topic === row.topic),
+  )
+  return [...ordered, ...extras]
 }
 
 export function TopicPicker({
@@ -45,7 +56,7 @@ export function TopicPicker({
       <PageIntro
         label={subject}
         title="Choose a topic"
-        description="Each module is divided into topics. Open a topic to practise its questions."
+        description="Open a main topic to practise its questions. Each question keeps its book subtopic as a reference."
       />
       <p className="pb-helper">
         {attempted} of {total} questions attempted in this module

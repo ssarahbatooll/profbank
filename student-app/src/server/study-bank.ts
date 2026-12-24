@@ -1,4 +1,5 @@
 import type { Progress } from '@/lib/engine'
+import { topicMatches } from '@/lib/topic-groups'
 
 export type BankRow = {
   id: string
@@ -78,10 +79,10 @@ export async function loadPaidPool(
   const bank: BankRow[] = []
   let path = `items?active=eq.true&order=id&select=${ITEM_FIELDS}&limit=500`
   if (subject) path += `&subject=eq.${encodeURIComponent(String(subject))}`
-  if (topic) path += `&topic=eq.${encodeURIComponent(String(topic))}`
+  const wanted = topic ? String(topic) : ''
   for (let offset = 0; offset < 20000; offset += 500) {
     const rows = (await db(`${path}&offset=${offset}`)) as BankRow[]
-    bank.push(...rows)
+    bank.push(...rows.filter((row) => topicMatches(row.subject, row.topic, wanted)))
     if (rows.length < 500) break
   }
   return bank

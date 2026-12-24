@@ -9,6 +9,7 @@ import {
 import { revealQuestion, stripQuestion, type ReviewPayload } from '@/lib/review-payload'
 import type { BankRow } from './study-bank'
 import { nextEligibleIndex } from '@/lib/module-resume'
+import { legacyTopicKeys, sortIdsByBookOrder, topicMatches } from '@/lib/topic-groups'
 import { loadItemsByIds } from './study-bank'
 import { readStudyCache, writeStudyCache } from './study-cache'
 
@@ -56,22 +57,22 @@ export async function loadModuleIds(
   const topicName = String(topic ?? '').trim()
   if (!paid) {
     return demoPool
-      .filter((q) => q.subject === subject && (!topicName || q.topic === topicName))
+      .filter((q) => q.subject === subject && topicMatches(subject, q.topic, topicName))
       .slice(0, demoLimit)
       .map((q) => q.id)
   }
   const cacheKey = `module-ids:${subject}:${topicName || '*'}`
   const cached = readStudyCache<string[]>(cacheKey)
   if (cached) return cached
-  const ids: string[] = []
-  const topicFilter = topicName ? `&topic=eq.${encodeURIComponent(topicName)}` : ''
+  const rows: { id: string; topic: string }[] = []
   for (let offset = 0; offset < 20000; offset += 1000) {
-    const rows = (await db(
-      `items?active=eq.true&subject=eq.${encodeURIComponent(subject)}${topicFilter}&order=id&select=id&limit=1000&offset=${offset}`,
-    )) as { id: string }[]
-    ids.push(...rows.map((q) => q.id))
-    if (rows.length < 1000) break
+    const page = (await db(
+      `items?active=eq.true&subject=eq.${encodeURIComponent(subject)}&order=id&select=id,topic&limit=1000&offset=${offset}`,
+    )) as { id: string; topic: string }[]
+    rows.push(...page.filter((q) => topicMatches(subject, q.topic, topicName)))
+    if (page.length < 1000) break
   }
+  const ids = topicName ? sortIdsByBookOrder(subject, topicName, rows) : rows.map((q) => q.id)
   writeStudyCache(cacheKey, ids)
   return ids
 }
@@ -159,6 +160,35 @@ export async function loadStoredModule(
   } catch {
     return null
   }
+}
+
+export async function loadGroupedStoredModule(
+  db: DbCall,
+  studentId: string,
+  progressKey: string,
+  subject: string,
+  mainTopic: string,
+  progressModules?: Record<string, ModuleState>,
+): Promise<StoredModule | null> {
+  let merged = await loadStoredModule(db, studentId, progressKey)
+  const absorb = (state: ModuleState | null | undefined) => {
+    if (!state) return
+    if (!merged) {
+      merged = { ...state, updatedAt: null }
+      return
+    }
+    const next = mergeModuleWrites(
+      { ids: merged.ids, index: merged.index, latest: merged.latest, attempts: merged.attempts },
+      state,
+    )
+    merged = { ...next, ids: merged.ids.length ? merged.ids : next.ids, index: merged.index, updatedAt: merged.updatedAt }
+  }
+  absorb(progressModules?.[progressKey])
+  for (const key of legacyTopicKeys(subject, mainTopic)) {
+    absorb(progressModules?.[key])
+    absorb(await loadStoredModule(db, studentId, key))
+  }
+  return merged
 }
 
 function moduleHeaders(minimal = false) {
@@ -278,7 +308,7 @@ export async function openModule(input: {
   const publishedSet = new Set(published)
   const keepSession =
     !input.restart &&
-    current.ids.length > 0 &&
+    current.ids.length === published.length &&
     current.ids.every((id) => publishedSet.has(id))
   const ids = keepSession ? current.ids : published
   const next: ModuleState = {
@@ -288,6 +318,10 @@ export async function openModule(input: {
     attempts: current.attempts ?? [],
   }
   if (keepSession) next.index = current.index
+  else {
+    const resume = ids.findIndex((id) => !next.latest[id])
+    next.index = resume >= 0 ? resume : 0
+  }
   if (typeof input.index === 'number') next.index = input.index
   next.index = Math.max(0, Math.min(ids.length - 1, next.index))
   next.index = nextEligibleIndex(ids, next.index, new Set(published), next.latest)

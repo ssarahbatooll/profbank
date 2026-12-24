@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Bookmark, Flag } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { Answer, Progress } from '@/lib/engine'
 import type { ModuleState, PublicQuestion } from '@/lib/module-practice'
+import { mainTopicFor, questionSubtopic } from '@/lib/topic-groups'
 import { AnswerReview, type Question } from './Practice'
 
 type Status = 'correct' | 'incorrect' | 'skipped' | 'unattempted'
@@ -140,12 +141,17 @@ export function QuestionWorkspace({
     <div className="pb-question-layout">
       <article className="pb-panel pb-quiz pb-flow">
         <div className="pb-section-title">
-          <p className="pb-eyebrow">{q.subject} / {q.topic}</p>
-          {onBackToTopics && (
-            <button type="button" className="pb-button-ghost" onClick={onBackToTopics}>
-              All topics
-            </button>
-          )}
+          <p className="pb-eyebrow">{q.subject} / {mainTopicFor(q.subject, q.topic)}</p>
+          <div className="pb-question-meta">
+            {questionSubtopic(q.subject, q.topic) && (
+              <p className="pb-subtopic-ref">{questionSubtopic(q.subject, q.topic)}</p>
+            )}
+            {onBackToTopics && (
+              <button type="button" className="pb-button-ghost" onClick={onBackToTopics}>
+                All topics
+              </button>
+            )}
+          </div>
         </div>
         <div className="pb-section-title">
           <h1>Question {index + 1} of {total}</h1>

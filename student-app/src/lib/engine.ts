@@ -1,3 +1,5 @@
+import { topicMatches } from './topic-groups'
+
 export type DemoQuestion = {
   id: string
   subject: string
@@ -120,7 +122,7 @@ export function change(
     let pool = bank.filter(
       (x) =>
         (!subjects.length || subjects.includes(x.subject)) &&
-        (!b.topic || x.topic === b.topic),
+        topicMatches(x.subject, x.topic, String(b.topic ?? '')),
     )
     const past = new Map<string, boolean>()
     const skipped = new Set<string>()
