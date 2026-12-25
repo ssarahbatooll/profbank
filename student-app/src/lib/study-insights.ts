@@ -75,9 +75,13 @@ export function studyInsights(p: Progress, catalog: CatalogItem[], now = Date.no
     if (!days.has(key)) days.set(key, { questions: new Set(), cards: new Set(), correct: 0, answered: 0, task: false })
     return days.get(key)!
   }
-  const moduleAttempts = Object.values(p.modules ?? {}).flatMap((m) =>
-    m.attempts.filter((a) => a.pick >= 0).map((a) => ({ id: a.id, pick: a.pick, ok: a.ok, at: a.at })),
-  )
+  const moduleAttempts = Object.values(p.modules ?? {}).flatMap((m) => {
+    const attempts = m.attempts.filter((a) => a.pick >= 0).map((a) => ({ id: a.id, pick: a.pick, ok: a.ok, at: a.at }))
+    if (attempts.length) return attempts
+    return Object.entries(m.latest ?? {})
+      .filter(([, status]) => !status.skipped && status.pick >= 0)
+      .map(([id, status]) => ({ id, pick: status.pick, ok: status.ok, at: status.at }))
+  })
   const attempts = [...p.tests.flatMap((t) => t.answers), ...moduleAttempts].filter((a) => a.pick >= 0)
   const unique = new Set(attempts.map((a) => a.id))
   const covered = catalog.filter((q) => unique.has(q.id)).length
@@ -101,7 +105,10 @@ export function studyInsights(p: Progress, catalog: CatalogItem[], now = Date.no
     }
   }
   for (const state of Object.values(p.modules ?? {})) {
-    for (const attempt of state.attempts) {
+    const rows = state.attempts.length
+      ? state.attempts
+      : Object.entries(state.latest ?? {}).map(([id, status]) => ({ id, ...status }))
+    for (const attempt of rows) {
       if (attempt.pick >= 0) latest.set(attempt.id, attempt.ok)
       if (attempt.at && attempt.pick >= 0) {
         const d = day(attempt.at)
@@ -132,8 +139,16 @@ export function studyInsights(p: Progress, catalog: CatalogItem[], now = Date.no
     answered: attempts.length,
     accuracy: attempts.length ? Math.round((100 * correct) / attempts.length) : null,
     coverage: catalog.length ? Math.round((100 * covered) / catalog.length) : null,
-    completed: p.tests.filter((t) => t.done).length,
+    completed: p.tests.filter((t) => t.done && t.answers.some((a) => a.pick >= 0)).length,
   }
+}
+
+export function coverageLabel(unique: number, bankSize: number) {
+  if (!bankSize) return '—'
+  if (!unique) return '0%'
+  const pct = (100 * unique) / bankSize
+  if (pct < 1) return '<1%'
+  return `${Math.round(pct)}%`
 }
 
 export function scoreOf(t: Test) {

@@ -141,6 +141,10 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     u = auth.user ?? (await loadStudyUser(uid)) ?? ({} as PbUser)
     check(u && (u as PbUser).id && !(u as PbUser).blocked, 'Account unavailable')
     check(isAllowedSignInEmail((u as PbUser).email), 'Account unavailable')
+    delete b.progress
+    if (b.uid && String(b.uid) !== uid) {
+      check(['admin', 'superadmin'].includes((u as PbUser).role), 'Account unavailable')
+    }
   }
 
   const user = u as PbUser

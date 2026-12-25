@@ -10,7 +10,7 @@ import {
 import { useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import type { Progress } from '@/lib/engine'
-import { DAILY_FLASHCARDS, DAILY_QUESTIONS, drCatGreeting, examDays, milestones, milestoneName, shiftDate, studyDate, studyInsights, type CatalogItem } from '@/lib/study-insights'
+import { coverageLabel, DAILY_FLASHCARDS, DAILY_QUESTIONS, drCatGreeting, examDays, milestones, milestoneName, shiftDate, studyDate, studyInsights, type CatalogItem } from '@/lib/study-insights'
 
 export const icons: Record<string, LucideIcon> = {
   Dashboard: LayoutDashboard,
@@ -220,7 +220,7 @@ export function StudyOverview({ name, guest, exam, catalog, catalogCount, meta, 
   const unlearned = progress.cards.filter((card) => !card.done).length
   const subjects = [...new Set([...(meta ?? []).map((q) => q.subject), ...catalog.map((q) => q.subject)])]
   const next = active ? ['Resume your practice test', `${test.answers.length} of ${test.ids.length} questions submitted.`, () => onPractice()] as const :
-    incorrect ? ['Review incorrect questions', `${incorrect} available question${incorrect === 1 ? ' was' : 's were'} missed on your most recent attempt.`, () => onPractice({ pool: 'Incorrect' })] as const :
+    incorrect ? ['Review incorrect questions', `${incorrect} question${incorrect === 1 ? '' : 's'} still missed on your latest attempt.`, () => onPractice({ pool: 'Incorrect' })] as const :
     availableBookmarks ? ['Review your bookmarks', `${availableBookmarks} available question${availableBookmarks === 1 ? '' : 's'} saved for later.`, () => onPractice({ pool: 'Marked' })] as const :
     due ? ['Return to your study plan', `${due} open ${due === 1 ? 'task is' : 'tasks are'} due today or earlier.`, () => onGo('Planner')] as const :
     unlearned ? ['Review your flashcards', `${unlearned} ${unlearned === 1 ? 'card is' : 'cards are'} not yet marked learned.`, () => onGo('Flashcards')] as const :
@@ -285,7 +285,7 @@ export function StudyOverview({ name, guest, exam, catalog, catalogCount, meta, 
       <div className="pb-section-title"><h2>Study snapshot</h2><button className="pb-link" onClick={() => onGo('Performance')}>View progress <ChevronRight aria-hidden="true" /></button></div>
       <dl className="pb-stats">
         {([[BookOpen, s.unique.size.toLocaleString(), 'Questions answered'], [Target, s.accuracy === null ? '—' : `${s.accuracy}%`, 'Accuracy'],
-          [Activity, bankSize ? `${Math.round((100 * s.unique.size) / bankSize)}%` : s.coverage === null ? '—' : `${s.coverage}%`, 'Available bank covered'], [Flame, `${s.current}d`, 'Current streak'],
+          [Activity, coverageLabel(s.unique.size, bankSize), 'Available bank covered'], [Flame, `${s.current}d`, 'Current streak'],
           [ClipboardList, s.completed, 'Tests completed'], [Clock, studyTime(s.seconds), 'Est. answering time']] as const).map(([Icon, value, label]) =>
           <div key={label}><dt><Icon aria-hidden="true" />{label}</dt><dd>{value}</dd></div>)}
       </dl>

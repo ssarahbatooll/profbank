@@ -129,6 +129,7 @@ export function mergeRelationalTests(progress: Progress, relational: Test[]): Pr
   const merged = { ...progress, tests: [...progress.tests] }
   for (const t of relational) {
     if (t.sessionId && known.has(t.sessionId)) continue
+    if (!t.answers.some((answer) => answer.pick >= 0)) continue
     merged.tests.push(t)
     if (t.sessionId) known.add(t.sessionId)
   }

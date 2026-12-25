@@ -246,8 +246,9 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
     setError('')
     try {
       await request('load')
+      void ensureCatalog()
     } catch (reason) { handleError(reason) }
-  }, [request])
+  }, [request, ensureCatalog])
   useEffect(() => { void reload() }, [reload])
   useLockinDocSessionRefresh(guest, (message) => {
     setNeedsSignIn(true)
@@ -359,10 +360,28 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
       go('Custom test')
       return
     }
+    if (next.pool) {
+      void startRevision(next.pool, next.subject)
+      return
+    }
     setFilters(next)
     setFilterVersion((version) => version + 1)
     focusNext.current = true
-    go(next.pool || next.subject ? 'Custom test' : 'Create test')
+    go(next.subject ? 'Custom test' : 'Create test')
+  }
+  async function startRevision(pool: string, subject?: string) {
+    const unfinished = state.current?.progress.tests[0]
+    if (unfinished && !unfinished.done) {
+      go('Custom test')
+      return
+    }
+    const started = await mutate('start', { pool, subject, count: 'all', timed: false }, undefined, () => {
+      focusNext.current = true
+      setReview(null)
+      setReviewQuestion(null)
+      go('Custom test')
+    })
+    if (!started) go('Create test')
   }
   async function prefetchModule(subject: string, ids: string[], index: number) {
     const missing = nearbyIds(ids, index).filter((id) => !questionCache.current.has(id))

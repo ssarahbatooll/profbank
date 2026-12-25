@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fresh, type Test } from './engine'
-import { awardMilestones, comparableImprovement, drCatGreeting, drCatReaffirmation, examDays, greeting, studyDate, studyInsights } from './study-insights'
+import { awardMilestones, comparableImprovement, coverageLabel, drCatGreeting, drCatReaffirmation, examDays, greeting, studyDate, studyInsights } from './study-insights'
 
 const start = Date.parse('2026-12-22T18:55:00Z')
 const round = (answers: Test['answers'], started = start): Test => ({
@@ -51,6 +51,33 @@ describe('Karachi study calendar', () => {
     s = studyInsights(p, catalog, start + 10 * 60_000, 2)
     expect(s.current).toBe(1)
     expect(s.longest).toBe(1)
+  })
+
+  it('counts module latest answers after reload and ignores empty finished tests', () => {
+    const p = fresh()
+    p.tests = [
+      round([{ id: 'a', pick: 0, ok: true, at: start + 1000 }]),
+      { ids: ['b', 'c'], answers: [], started: start + 2000, until: 0, done: true },
+    ]
+    p.modules = {
+      'Paediatrics::Nutrition': {
+        ids: ['p1'],
+        index: 0,
+        latest: { p1: { pick: 1, ok: false, skipped: false, at: start + 3000 } },
+        attempts: [],
+      },
+    }
+    const catalog = [
+      { id: 'a', subject: 'Medicine I', topic: 'Demo' },
+      { id: 'p1', subject: 'Paediatrics', topic: 'Nutrition' },
+    ]
+    const s = studyInsights(p, catalog, start + 10_000)
+    expect(s.unique.size).toBe(2)
+    expect(s.covered).toBe(2)
+    expect(s.completed).toBe(1)
+    expect(s.accuracy).toBe(50)
+    expect(coverageLabel(6, 5680)).toBe('<1%')
+    expect(coverageLabel(0, 5680)).toBe('0%')
   })
 
   it('does not count long inactive gaps as time spent studying', () => {

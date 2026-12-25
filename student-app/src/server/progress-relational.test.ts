@@ -32,8 +32,16 @@ describe('mergeRelationalTests', () => {
       {
         sessionId: 'b',
         ids: ['q2'],
-        answers: [],
+        answers: [{ id: 'q2', pick: 0, ok: false, at: 210 }],
         started: 200,
+        until: 0,
+        done: true,
+      },
+      {
+        sessionId: 'empty',
+        ids: ['q3'],
+        answers: [],
+        started: 300,
         until: 0,
         done: true,
       },
@@ -41,5 +49,6 @@ describe('mergeRelationalTests', () => {
     const merged = mergeRelationalTests(base, relational)
     expect(merged.tests).toHaveLength(2)
     expect(merged.tests[0].sessionId).toBe('b')
+    expect(merged.tests.some((test) => test.sessionId === 'empty')).toBe(false)
   })
 })
