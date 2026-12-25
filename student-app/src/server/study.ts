@@ -373,6 +373,8 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
   if (b.op === 'ai') {
     check(!guest, 'Sign in for Dr Cat.')
     const { runMedaiChat } = await import('./medai/run')
+    const { historyForModel, loadMedaiThread, appendMedaiTurn } = await import('./medai/history')
+    const saved = await loadMedaiThread(user.id, { questionId: String(b.id) }).catch(() => null)
     const result = await runMedaiChat({
       user: {
         id: user.id,
@@ -385,7 +387,14 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
       questionId: String(b.id),
       message: String(b.text),
       progress: p,
+      history: saved ? historyForModel(saved.messages) : undefined,
     })
+    await appendMedaiTurn({
+      userId: user.id,
+      questionId: String(b.id),
+      prompt: String(b.text),
+      reply: result.reply,
+    }).catch(() => null)
     if (!paid) {
       user.demo_medai_used = (user.demo_medai_used ?? 0) + 1
       void logDemoEvent('demo_medai_request', { userId: user.id, meta: { used: user.demo_medai_used } })

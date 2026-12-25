@@ -3,6 +3,7 @@ import { requireLockinDocSessionDetailed, SessionRevokedError } from '@/server/r
 import { jsonSessionDenied } from '@/server/session-response'
 import { getEnv } from '@/server/env'
 import { runMedaiChat } from '@/server/medai/run'
+import { appendMedaiTurn, historyForModel, loadMedaiThread } from '@/server/medai/history'
 import type { MedaiTutorMode } from '@/server/medai/modes'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
@@ -76,16 +77,30 @@ export async function POST(req: Request) {
     const mode =
       body.mode && MODES.has(body.mode) ? (body.mode as MedaiTutorMode) : undefined
 
+    const saved = await loadMedaiThread(session.userId, { questionId: body.questionId ?? null }).catch(() => null)
+    const history = saved ? historyForModel(saved.messages) : body.history
+
     const result = await runMedaiChat({
       user,
       questionId: body.questionId ?? null,
       message: body.text,
       mode,
       progress: user.progress,
-      history: body.history,
+      history,
     })
 
-    return NextResponse.json(result, { headers: { 'Cache-Control': 'no-store' } })
+    const thread = await appendMedaiTurn({
+      userId: session.userId,
+      questionId: body.questionId ?? null,
+      prompt: body.text,
+      reply: result.reply,
+      mode,
+    }).catch(() => null)
+
+    return NextResponse.json(
+      { ...result, threadId: thread?.id ?? saved?.thread.id ?? null },
+      { headers: { 'Cache-Control': 'no-store' } },
+    )
   } catch (e) {
     if (e instanceof SessionRevokedError) {
       return NextResponse.json(

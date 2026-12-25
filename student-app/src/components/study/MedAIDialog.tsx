@@ -1,7 +1,7 @@
 'use client'
 
-import { BookmarkPlus, Copy, Layers, Send, Sparkles, X } from 'lucide-react'
-import { useState } from 'react'
+import { BookmarkPlus, Copy, History, Layers, Send, Sparkles, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { Dialog } from '@/components/ui/Dialog'
@@ -24,11 +24,19 @@ const MORE_MODES: MedaiTutorMode[] = [
   'test_understanding',
 ]
 
+type HistoryThread = {
+  id: string
+  question_id: string | null
+  title: string
+  updated_at: string
+}
+
 export function MedAIDialog({
   open,
   plan,
   context,
   stem,
+  questionId,
   guest,
   remaining,
   entitled,
@@ -41,6 +49,7 @@ export function MedAIDialog({
   plan: string
   context?: string
   stem?: string
+  questionId?: string
   guest: boolean
   remaining?: number
   entitled: boolean
@@ -49,6 +58,7 @@ export function MedAIDialog({
     text: string,
     mode: MedaiTutorMode | undefined,
     history: { role: 'user' | 'assistant'; content: string }[],
+    questionId?: string,
   ) => Promise<string>
   onSave?: (text: string) => Promise<boolean>
   onFlashcard?: (front: string, back: string) => Promise<boolean>
@@ -59,7 +69,71 @@ export function MedAIDialog({
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
   const [saving, setSaving] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [threads, setThreads] = useState<HistoryThread[]>([])
+  const [activeQuestionId, setActiveQuestionId] = useState(questionId)
+  const [activeStem, setActiveStem] = useState(stem)
+  const [activeContext, setActiveContext] = useState(context)
+
+  useEffect(() => {
+    if (!open || guest) return
+    let cancelled = false
+    setHistoryOpen(false)
+    const query = questionId
+      ? `/api/medai/history?questionId=${encodeURIComponent(questionId)}`
+      : '/api/medai/history?general=1'
+    void fetch(query, { credentials: 'include' })
+      .then((r) => r.json())
+      .then((payload: { turns?: { prompt: string; reply: string }[]; thread?: HistoryThread | null }) => {
+        if (cancelled) return
+        setActiveQuestionId(questionId)
+        setActiveStem(stem)
+        setActiveContext(context)
+        setChat(payload.turns ?? [])
+      })
+      .catch(() => null)
+    return () => {
+      cancelled = true
+    }
+  }, [open, guest, questionId, stem, context])
+
   if (!open) return null
+
+  async function openHistory() {
+    setHistoryOpen(true)
+    setError('')
+    try {
+      const r = await fetch('/api/medai/history', { credentials: 'include' })
+      const payload = (await r.json()) as { threads?: HistoryThread[]; error?: string }
+      if (!r.ok) throw new Error(payload.error || 'Could not load past chats.')
+      setThreads(payload.threads ?? [])
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load past chats.')
+    }
+  }
+
+  async function openThread(thread: HistoryThread) {
+    setLoading(true)
+    setError('')
+    try {
+      const r = await fetch(`/api/medai/history?threadId=${encodeURIComponent(thread.id)}`, { credentials: 'include' })
+      const payload = (await r.json()) as {
+        turns?: { prompt: string; reply: string }[]
+        thread?: HistoryThread | null
+        error?: string
+      }
+      if (!r.ok) throw new Error(payload.error || 'Could not open that chat.')
+      setChat(payload.turns ?? [])
+      setActiveQuestionId(thread.question_id ?? undefined)
+      setActiveContext(thread.title)
+      setActiveStem(thread.question_id ? thread.title : undefined)
+      setHistoryOpen(false)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not open that chat.')
+    } finally {
+      setLoading(false)
+    }
+  }
 
   async function runQuick(mode: MedaiTutorMode) {
     if (!entitled || loading) return
@@ -68,7 +142,11 @@ export function MedAIDialog({
     setError('')
     setStatus('')
     try {
-      const reply = await onAsk(prompt, mode, [])
+      const history = chat.flatMap((turn) => [
+        { role: 'user' as const, content: turn.prompt },
+        { role: 'assistant' as const, content: turn.reply },
+      ])
+      const reply = await onAsk(prompt, mode, history, activeQuestionId)
       setChat((c) => [...c, { prompt, reply }])
       setText('')
     } catch (err) {
@@ -90,7 +168,7 @@ export function MedAIDialog({
         { role: 'user' as const, content: turn.prompt },
         { role: 'assistant' as const, content: turn.reply },
       ])
-      const reply = await onAsk(prompt, 'follow_up', history)
+      const reply = await onAsk(prompt, 'follow_up', history, activeQuestionId)
       setChat((c) => [...c, { prompt, reply }])
       setText('')
     } catch (err) {
@@ -106,17 +184,33 @@ export function MedAIDialog({
         <header className="pb-medai-head">
           <span className="pb-icon-tile"><Sparkles aria-hidden="true" /></span>
           <div><h2 id="medai-title">Dr Cat</h2><p className="pb-helper">Your personal medical study companion</p></div>
-          <button type="button" className="pb-button-ghost" onClick={onClose} aria-label="Close Dr Cat"><X aria-hidden="true" /> Close</button>
+          <div className="pb-actions">
+            {!guest && <button type="button" className="pb-button-ghost" onClick={() => void openHistory()}><History aria-hidden="true" /> Past chats</button>}
+            <button type="button" className="pb-button-ghost" onClick={onClose} aria-label="Close Dr Cat"><X aria-hidden="true" /> Close</button>
+          </div>
         </header>
         <div className="pb-medai-scroll pb-flow">
-          {stem ? <details className="pb-details" open><summary>{context || 'Current question'}</summary><p>{stem}</p></details> : <p className="pb-helper">Ask any study question. If a LockinDoc question is open, Dr Cat reads that question before explaining.</p>}
+          {historyOpen ? (
+            <section className="pb-flow" aria-label="Past Dr Cat chats">
+              <h3>Your saved chats</h3>
+              {!threads.length && <p className="pb-helper">No saved chats yet. Ask Dr Cat about a question and it will stay here.</p>}
+              {threads.map((thread) => (
+                <button type="button" key={thread.id} className="pb-button-ghost pb-medai-history-item" onClick={() => void openThread(thread)}>
+                  <strong>{thread.title}</strong>
+                  <span className="pb-helper">{new Date(thread.updated_at).toLocaleString()}</span>
+                </button>
+              ))}
+            </section>
+          ) : (
+            <>
+          {activeStem ? <details className="pb-details" open><summary>{activeContext || 'Current question'}</summary><p>{activeStem}</p></details> : <p className="pb-helper">Ask any study question. If a LockinDoc question is open, Dr Cat reads that question before explaining.</p>}
           {remaining !== undefined && <p className="pb-badge">{remaining} {plan === 'medai' ? '' : 'free '}{remaining === 1 ? 'request' : 'requests'} remaining{plan === 'medai' && ' · rolling 30-day allowance'}</p>}
           {!entitled && <div className="pb-callout pb-flow"><p>{guest ? 'Create a free account for three live question-specific explanations.' :
             remaining === 0 ? plan === 'medai' ? 'You’ve reached your rolling request limit. Requests become available as earlier usage leaves the 30-day window.' :
               'You’ve used your free requests. LockinDoc + Dr Cat includes continued access.' :
               'Live explanations are not available with your current access.'}</p>
             </div>}
-          {entitled && !chat.length && stem && (
+          {entitled && !chat.length && activeStem && (
             <>
               <div className="pb-medai-prompts">
                 {QUICK_MODES.map((mode) => (
@@ -162,12 +256,15 @@ export function MedAIDialog({
             {loading && <p className="pb-medai-wait"><Sparkles size={16} aria-hidden="true" /> Looking at the clinical reasoning…</p>}
           </div>
           {status && <p role="status" className="pb-helper">{status}</p>}
-          {error && <p role="alert" className="pb-alert">{error}</p>}
+            {error && <p role="alert" className="pb-alert">{error}</p>}
+            </>
+          )}
+          {historyOpen && error && <p role="alert" className="pb-alert">{error}</p>}
         </div>
         <form onSubmit={submit} className="pb-medai-compose pb-flow">
-          <label htmlFor="pb-medai-input">{stem ? 'Ask about this question' : 'Your question'}</label>
+          <label htmlFor="pb-medai-input">{activeStem ? 'Ask about this question' : 'Your question'}</label>
           <textarea id="pb-medai-input" className="pb-textarea" rows={2} maxLength={2000} required disabled={!entitled || loading}
-            placeholder={stem ? 'What would you like to understand?' : 'Ask any medical study question'} value={text} onChange={(e) => setText(e.target.value)} />
+            placeholder={activeStem ? 'What would you like to understand?' : 'Ask any medical study question'} value={text} onChange={(e) => setText(e.target.value)} />
           <div className="pb-actions pb-end"><span className="pb-helper">Verify clinical details. No patient information.</span>
             <button type="submit" className="pb-button-primary" disabled={!entitled || loading || !text.trim()}><Send aria-hidden="true" />{loading ? 'Asking…' : 'Ask Dr Cat'}</button></div>
         </form>

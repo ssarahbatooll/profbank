@@ -1,12 +1,12 @@
 'use client'
 
-import { ArrowLeft, ArrowRight, Bookmark, Flag } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Bookmark, Flag, NotebookPen } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import type { Answer, Progress } from '@/lib/engine'
 import type { ModuleState, PublicQuestion } from '@/lib/module-practice'
 import type { CatalogItem } from '@/lib/study-insights'
 import { mainTopicFor, questionSubtopic } from '@/lib/topic-groups'
-import { AnswerReview, type Question } from './Practice'
+import { AnswerReview, QuestionNote, type Question } from './Practice'
 import { SubtopicSelect } from './TopicPractice'
 
 type Status = 'correct' | 'incorrect' | 'skipped' | 'unattempted'
@@ -30,6 +30,7 @@ export function QuestionWorkspace({
   onNext,
   onGoto,
   onBookmark,
+  onNote,
   onReport,
   onMedai,
   onRetryReview,
@@ -57,6 +58,7 @@ export function QuestionWorkspace({
   onNext: () => void
   onGoto: (index: number) => void
   onBookmark: (id: string) => void
+  onNote?: (id: string, text: string) => Promise<boolean>
   onReport?: (id: string) => void
   onMedai: (q: Question) => void
   onRetryReview?: () => void
@@ -196,6 +198,7 @@ export function QuestionWorkspace({
                 onBookmark(id)
                 return true
               },
+              onNote,
               onMedai,
               onReport,
             }}
@@ -277,6 +280,11 @@ export function QuestionWorkspace({
               <Bookmark aria-hidden="true" /> Bookmark
             </button>
           )}
+          {!reviewing && onNote && (
+            <button type="button" className="pb-button-ghost" onClick={() => document.getElementById(`pb-note-${q.id}`)?.focus()}>
+              <NotebookPen aria-hidden="true" /> Note
+            </button>
+          )}
           {!reviewing && onReport && (
             <button type="button" className="pb-button-ghost" onClick={() => onReport(q.id)}>
               <Flag aria-hidden="true" /> Report issue
@@ -288,6 +296,12 @@ export function QuestionWorkspace({
             </button>
           )}
         </div>
+        {!reviewing && onNote && (
+          <QuestionNote
+            q={q}
+            hooks={{ busy, progress, onNote }}
+          />
+        )}
       </article>
       {ids.length > 0 && (
         <nav className="pb-qnav" aria-label="Question navigator">

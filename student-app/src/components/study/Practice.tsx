@@ -159,12 +159,61 @@ export function PracticeSetup({ catalog, filters, progress, timed, max, busy, on
   </>
 }
 
+export function QuestionNote({ q, hooks }: { q: Question; hooks: Pick<Hooks, 'busy' | 'progress' | 'onNote'> }) {
+  const saved = hooks.progress.notes[q.id] ?? ''
+  const [draft, setDraft] = useState(saved)
+  useEffect(() => {
+    setDraft(saved)
+  }, [q.id, saved])
+  if (!hooks.onNote) return null
+  return (
+    <form
+      className="pb-question-note pb-flow"
+      onSubmit={(e) => {
+        e.preventDefault()
+        void hooks.onNote?.(q.id, draft)
+      }}
+    >
+      <label>
+        Your note
+        <textarea
+          id={`pb-note-${q.id}`}
+          className="pb-textarea"
+          name="note"
+          maxLength={2000}
+          rows={3}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          placeholder="Write your own reminder for this question"
+        />
+      </label>
+      <button type="submit" className="pb-button-ghost" disabled={hooks.busy}>
+        {hooks.busy ? 'Saving…' : 'Save note'}
+      </button>
+    </form>
+  )
+}
+
 function QuestionTools({ q, hooks, reviewed }: { q: Question; hooks: Hooks; reviewed?: boolean }) {
-  return <div className="pb-actions pb-question-tools">
-    {reviewed && <button className="pb-button-ghost" onClick={() => hooks.onMedai(q)}><Sparkles aria-hidden="true" /> Need Dr Cat help?</button>}
-    {hooks.canBookmark && <button className="pb-button-ghost" disabled={hooks.busy} aria-pressed={hooks.progress.flags.includes(q.id)} onClick={() => void hooks.onBookmark(q.id)}><Bookmark aria-hidden="true" /> Bookmark</button>}
-    {hooks.onReport && <button className="pb-button-ghost" onClick={() => hooks.onReport?.(q.id)}><Flag aria-hidden="true" /> Report issue</button>}
-  </div>
+  return (
+    <div className="pb-flow">
+      <div className="pb-actions pb-question-tools">
+        {reviewed && <button className="pb-button-ghost" onClick={() => hooks.onMedai(q)}><Sparkles aria-hidden="true" /> Need Dr Cat help?</button>}
+        {hooks.canBookmark && <button className="pb-button-ghost" disabled={hooks.busy} aria-pressed={hooks.progress.flags.includes(q.id)} onClick={() => void hooks.onBookmark(q.id)}><Bookmark aria-hidden="true" /> Bookmark</button>}
+        {hooks.onNote && (
+          <button
+            type="button"
+            className="pb-button-ghost"
+            onClick={() => document.getElementById(`pb-note-${q.id}`)?.focus()}
+          >
+            <NotebookPen aria-hidden="true" /> Note
+          </button>
+        )}
+        {hooks.onReport && <button className="pb-button-ghost" onClick={() => hooks.onReport?.(q.id)}><Flag aria-hidden="true" /> Report issue</button>}
+      </div>
+      <QuestionNote q={q} hooks={hooks} />
+    </div>
+  )
 }
 
 export function LiveQuestion({ q, test, remaining, hooks, onAnswer, onFinish }: {
@@ -254,11 +303,6 @@ export function AnswerReview({ q, answer, hooks, next, last, onRetry }: { q?: Qu
     {next && !answer.ok && answer.pick >= 0 && !hooks.progress.tests.flatMap((t) => t.answers).filter((a) => !a.ok && a.pick >= 0 && a !== answer).length &&
       <p className="pb-callout">Want to know which clue mattered most? Open Dr Cat for a question-specific explanation.</p>}
     <QuestionTools q={q} hooks={hooks} reviewed />
-    {hooks.onNote && <details className="pb-details"><summary><NotebookPen size={17} aria-hidden="true" /> {hooks.progress.notes[q.id] ? 'Edit revision note' : 'Save a revision note'}</summary>
-      <form className="pb-flow" onSubmit={(e) => { e.preventDefault(); void hooks.onNote?.(q.id, String(new FormData(e.currentTarget).get('note'))) }}>
-        <label>Your note<textarea className="pb-textarea" name="note" maxLength={2000} defaultValue={hooks.progress.notes[q.id]} /></label>
-        <button className="pb-button-ghost" disabled={hooks.busy}>{hooks.busy ? 'Saving…' : 'Save note'}</button>
-      </form></details>}
     {next && <div className="pb-actions pb-end"><button className="pb-button-primary" onClick={next}>{last ? 'See results' : 'Next question'} <ArrowRight aria-hidden="true" /></button></div>}
   </article>
 }

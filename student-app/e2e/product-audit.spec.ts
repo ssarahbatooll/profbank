@@ -170,7 +170,6 @@ for (const width of [1440, 390]) test(`registration through revision at ${width}
   await expect(page.locator('.pb-drcat-note').getByText('Dr Cat', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Bookmark', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Bookmark', exact: true })).toHaveAttribute('aria-pressed', 'true')
-  await page.getByText('Save a revision note', { exact: true }).click()
   await page.getByLabel('Your note').fill('Compare the groups before choosing the study design.')
   await page.getByRole('button', { name: 'Save note', exact: true }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Note saved' })).toBeVisible()

@@ -713,6 +713,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
               gotoModule(index)
             }}
             onBookmark={(id) => void hooks.onBookmark(id)}
+            onNote={hooks.onNote}
             onReport={hooks.onReport}
             onMedai={(question) => openMedai(question as Question)}
             onRetryReview={() => moduleQuestion && void retryReview(moduleQuestion.id)}
@@ -758,6 +759,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
               void retryReview(answered.id)
             }}
             onBookmark={(id) => void hooks.onBookmark(id)}
+            onNote={hooks.onNote}
             onReport={hooks.onReport}
             onMedai={(question) => openMedai(question as Question)}
             onRetryReview={() => review && void retryReview(review.id)}
@@ -817,11 +819,11 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
     </div>
     {report && <ReportQuestionDialog key={report} questionId={report} open onClose={() => setReport(null)}
       onSubmit={async (category, comment) => { await request('report', { id: report, category, comment }); setNotice('Report sent to the editors.') }} />}
-    {medaiOpen && <MedAIDialog key={chatQuestion?.id ?? 'general'} open plan={data.plan} context={chatQuestion ? `${chatQuestion.subject} · ${chatQuestion.topic}` : undefined} stem={chatQuestion?.stem} guest={guest}
+    {medaiOpen && <MedAIDialog key={chatQuestion?.id ?? 'general'} open plan={data.plan} context={chatQuestion ? `${chatQuestion.subject} · ${chatQuestion.topic}` : undefined} stem={chatQuestion?.stem} questionId={chatQuestion?.id} guest={guest}
       remaining={guest ? undefined : ent?.paid ? data.medaiMonthlyRemaining : ent?.medaiLiveRemaining}
       entitled={!guest && !!ent?.medaiEnabled && data.medaiMonthlyRemaining !== 0}
       onClose={() => setMedaiOpen(false)}
-      onAsk={(text, mode, history) => askMedai(chatQuestion?.id, text, history, mode)}
+      onAsk={(text, mode, history, questionId) => askMedai(questionId, text, history, mode)}
       onSave={hooks.onNote && chatQuestion ? async (text) => hooks.onNote?.(chatQuestion.id, [p.notes[chatQuestion.id], text].filter(Boolean).join('\n\n').slice(0, 2000)) ?? false : undefined}
       onFlashcard={guest ? undefined : (front, back) => mutate('cards', { text: front, detail: back }, 'Flashcard created.')} />}
     {notice && <div className="pb-notice" role="status"><Check aria-hidden="true" /><span>{notice}</span><button className="pb-icon-button" aria-label="Dismiss notification" onClick={() => setNotice('')}><X aria-hidden="true" /></button></div>}
