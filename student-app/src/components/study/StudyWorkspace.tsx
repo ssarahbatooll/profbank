@@ -23,6 +23,7 @@ import { QuestionWorkspace } from './QuestionWorkspace'
 import { mergeQuestions } from '@/lib/review-payload'
 import { nearbyIds, rememberQuestions } from '@/lib/question-cache'
 import type { ModuleState, PublicQuestion } from '@/lib/module-practice'
+import { clearStudyPlace, readStudyPlace, writeStudyPlace } from '@/lib/study-place'
 import {
   Achievements,
   EmptyState,
@@ -114,6 +115,9 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
   const catalogReady = useRef(false)
   const moduleIndex = useRef(0)
   const answerMutation = useRef<string | null>(null)
+  const placeRestored = useRef(false)
+  const restoringPlace = useRef(false)
+  const [placeReady, setPlaceReady] = useState(false)
 
   const request = useCallback(async (op: string, fields: Record<string, unknown> = {}, signal?: AbortSignal, retried = false): Promise<Result> => {
     const current = state.current
@@ -175,13 +179,14 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
         payload.review,
         ...(payload.questions ?? []),
       ])
+      const latestState = state.current
       const next = {
         ...current,
         ...payload,
-        rev: payload.rev ?? current?.rev ?? 0,
+        rev: payload.rev ?? latestState?.rev ?? current?.rev ?? 0,
         progress,
-        catalog: payload.catalog ?? current?.catalog ?? [],
-        bank: mergeQuestions(current?.bank, [
+        catalog: payload.catalog?.length ? payload.catalog : (latestState?.catalog?.length ? latestState.catalog : (current?.catalog ?? [])),
+        bank: mergeQuestions(latestState?.bank ?? current?.bank, [
           ...(payload.bank ?? []),
           payload.question,
           payload.nextQuestion,
@@ -250,6 +255,37 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
     } catch (reason) { handleError(reason) }
   }, [request, ensureCatalog])
   useEffect(() => { void reload() }, [reload])
+  useEffect(() => {
+    if (!data || placeRestored.current) return
+    placeRestored.current = true
+    const place = readStudyPlace()
+    if (place && place.view !== 'Dashboard') {
+      restoringPlace.current = true
+      if (place.view === 'Module' && place.moduleSubject) {
+        void ensureCatalog()
+        if (place.moduleTopic) void openTopic(place.moduleSubject, place.moduleTopic)
+        else void openModule(place.moduleSubject)
+      } else if ((place.view === 'Custom test' || place.view === 'Revision') && data.progress.tests[0] && !data.progress.tests[0].done) {
+        go(place.view)
+      } else {
+        go(place.view)
+      }
+    }
+    setPlaceReady(true)
+  }, [data])
+  useEffect(() => {
+    if (!data || !placeReady) return
+    if (restoringPlace.current) {
+      if (view === 'Dashboard') return
+      restoringPlace.current = false
+    }
+    writeStudyPlace({
+      view,
+      moduleSubject: moduleSubject || undefined,
+      moduleTopic: moduleTopic || undefined,
+      moduleIndex: moduleView?.index,
+    })
+  }, [data, placeReady, view, moduleSubject, moduleTopic, moduleView?.index])
   useLockinDocSessionRefresh(guest, (message) => {
     setNeedsSignIn(true)
     setError(message)
@@ -493,6 +529,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
       })
       if (!response.ok) throw new Error('Could not sign out. Try again.')
       sessionStorage.removeItem('pb')
+      clearStudyPlace()
       window.location.assign('/')
     } catch { setError('Could not sign out. Check your connection and try again.') }
   }

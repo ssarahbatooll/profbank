@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nextEligibleIndex } from './module-resume'
+import { nextEligibleIndex, resumeModuleIndex } from './module-resume'
 
 describe('module resume after a question is unpublished', () => {
   it('keeps an answered unavailable question so review remains reachable', () => {
@@ -16,5 +16,10 @@ describe('module resume after a question is unpublished', () => {
     const ids = ['a', 'b', 'c', 'd']
     expect(nextEligibleIndex(ids, 0, new Set(['a', 'c', 'd']), {})).toBe(0)
     expect(ids).toEqual(['a', 'b', 'c', 'd'])
+  })
+
+  it('resumes at the next unanswered question', () => {
+    expect(resumeModuleIndex(['a', 'b', 'c'], { a: {}, b: {} }, 0)).toBe(2)
+    expect(resumeModuleIndex(['a', 'b'], { a: {}, b: {} }, 1)).toBe(1)
   })
 })

@@ -189,9 +189,9 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     ])
     if (relational.length) p = mergeRelationalTests(p, relational)
     for (const row of stored) {
-      if (!row.question_ids?.length) continue
+      if (!row.question_ids?.length && !Object.keys(row.latest ?? {}).length) continue
       p.modules![row.subject] = {
-        ids: row.question_ids,
+        ids: row.question_ids ?? [],
         index: row.position ?? 0,
         latest: row.latest ?? {},
         attempts: [],
@@ -479,9 +479,9 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
           latest: Record<string, { pick: number; ok: boolean; skipped: boolean; at: number }>
         }[]
         for (const row of stored) {
-          if (!row.question_ids?.length) continue
+          if (!row.question_ids?.length && !Object.keys(row.latest ?? {}).length) continue
           p.modules![row.subject] = {
-            ids: row.question_ids,
+            ids: row.question_ids ?? [],
             index: row.position ?? 0,
             latest: row.latest ?? {},
             attempts: [],

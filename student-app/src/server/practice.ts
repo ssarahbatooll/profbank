@@ -8,7 +8,7 @@ import {
 } from '@/lib/module-practice'
 import { revealQuestion, stripQuestion, type ReviewPayload } from '@/lib/review-payload'
 import type { BankRow } from './study-bank'
-import { nextEligibleIndex } from '@/lib/module-resume'
+import { nextEligibleIndex, resumeModuleIndex } from '@/lib/module-resume'
 import { legacyTopicKeys, sortIdsByBookOrder, topicMatches } from '@/lib/topic-groups'
 import { loadItemsByIds } from './study-bank'
 import { readStudyCache, writeStudyCache } from './study-cache'
@@ -216,6 +216,25 @@ export async function persistModuleProgress(
     }
     let next = state
     let stamp = expectedUpdatedAt ?? null
+    const currentRow = (await fetch(
+      `${env.SUPABASE_URL}/rest/v1/pb_module_progress?student_id=eq.${encodeURIComponent(studentId)}&subject=eq.${encodeURIComponent(subject)}&select=question_ids,position,latest,attempts,updated_at&limit=1`,
+      { headers },
+    ).then(async (response) => (response.ok ? ((await response.json()) as {
+      question_ids: string[]
+      position: number
+      latest: ModuleState['latest']
+      attempts: ModuleState['attempts']
+      updated_at?: string
+    }[]) : [])))[0]
+    if (currentRow) {
+      next = mergeModuleWrites(next, {
+        ids: currentRow.question_ids ?? [],
+        index: next.index,
+        latest: currentRow.latest ?? {},
+        attempts: currentRow.attempts ?? [],
+      })
+      if (!stamp) stamp = currentRow.updated_at ?? null
+    }
     for (let attempt = 0; attempt < 3; attempt++) {
       const payload = {
         question_ids: next.ids,
@@ -317,12 +336,8 @@ export async function openModule(input: {
     latest: current.latest ?? {},
     attempts: current.attempts ?? [],
   }
-  if (keepSession) next.index = current.index
-  else {
-    const resume = ids.findIndex((id) => !next.latest[id])
-    next.index = resume >= 0 ? resume : 0
-  }
   if (typeof input.index === 'number') next.index = input.index
+  else next.index = resumeModuleIndex(ids, next.latest, keepSession ? current.index : 0)
   next.index = Math.max(0, Math.min(ids.length - 1, next.index))
   next.index = nextEligibleIndex(ids, next.index, new Set(published), next.latest)
   modules[progressKey] = next

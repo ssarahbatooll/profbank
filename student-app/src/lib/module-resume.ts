@@ -1,3 +1,14 @@
+export function resumeModuleIndex(
+  ids: string[],
+  latest: Record<string, unknown>,
+  fallback = 0,
+): number {
+  if (!ids.length) return 0
+  const next = ids.findIndex((id) => !latest[id])
+  if (next >= 0) return next
+  return Math.max(0, Math.min(ids.length - 1, fallback))
+}
+
 export function nextEligibleIndex(
   ids: string[],
   from: number,
