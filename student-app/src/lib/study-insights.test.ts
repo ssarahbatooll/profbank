@@ -25,7 +25,9 @@ describe('Karachi study calendar', () => {
   it('gives Dr Cat notes for right and wrong answers', () => {
     expect(drCatReaffirmation(true, 1, 'q1', 'Arsalan')).toMatch(/Meow|Purr-fect|happy dance|whiskers|reasoning/)
     expect(drCatReaffirmation(true, 1, 'q1', 'Arsalan')).toContain('Arsalan')
-    expect(drCatReaffirmation(false, 0, 'q1', 'Arsalan')).toMatch(/kitten|okay|stick|chart/)
+    expect(drCatReaffirmation(false, 0, 'q1', 'Arsalan')).toMatch(/my doctor|okay|stick|chart/)
+    expect(drCatReaffirmation(false, 0, 'q1', 'Arsalan')).not.toMatch(/kitten/i)
+    expect(drCatReaffirmation(false, -1, 'q1', 'Arsalan')).not.toMatch(/kitten/i)
     expect(drCatReaffirmation(false, 0, 'q1', 'Arsalan')).toContain('Arsalan')
     expect(drCatReaffirmation(false, -1, 'q1', 'Arsalan')).toMatch(/Skipped|ready/)
     expect(drCatReaffirmation(true, 1, 'q1')).not.toMatch(/\{name\}/)

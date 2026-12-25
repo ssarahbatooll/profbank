@@ -40,14 +40,14 @@ const DR_CAT_RIGHT = [
   'That’s the clue, {name}. Keep those whiskers sharp.',
 ]
 const DR_CAT_WRONG = [
-  'Don’t worry, my kitten, {name}. We’ll catch the next one.',
+  'Don’t worry, my doctor, {name}. We’ll catch the next one.',
   'Meow, it’s okay, {name}. Missed it, but this is how the hard ones stick.',
-  'A gentle miss, my kitten. Read the clue once more, then keep going, {name}.',
+  'A gentle miss, my doctor. Read the clue once more, then keep going, {name}.',
   'Wrong answers are just notes in Dr Cat’s chart, {name}. You’ve got this.',
 ]
 const DR_CAT_SKIP = [
   'Skipped for now, {name}. I’ll keep this one warm for later.',
-  'That’s fine, my kitten. Come back when you’re ready, {name}.',
+  'That’s fine, my doctor. Come back when you’re ready, {name}.',
 ]
 
 function catLine(template: string, name?: string) {
