@@ -22,12 +22,12 @@ export function MedAIExampleShowcase({ questionId }: { questionId: string }) {
 
   return (
     <section className="pb-panel pb-flow">
-      <div className="pb-section-title"><h2><Sparkles aria-hidden="true" /> See how MedAI helps</h2></div>
+      <div className="pb-section-title"><h2><Sparkles aria-hidden="true" /> See how Dr Cat helps</h2></div>
       <p className="pb-helper">
-        Preview a reviewed example, then create a free account for five live, question-specific MedAI requests.
+        Preview a reviewed example, then create a free account for five live, question-specific Dr Cat requests.
       </p>
       <button type="button" className="pb-button-ghost" aria-expanded={open} aria-controls="pb-example" onClick={() => setOpen(!open)}>
-        {open ? 'Hide examples' : 'View example MedAI explanation'}
+        {open ? 'Hide examples' : 'View example Dr Cat explanation'}
       </button>
       <div id="pb-example" hidden={!open}>
       {open &&

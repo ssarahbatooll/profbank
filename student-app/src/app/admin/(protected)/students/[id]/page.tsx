@@ -56,7 +56,7 @@ export default async function AdminStudentProfilePage({
         </p>
         <p>Accuracy (submitted) · {acc != null ? `${acc}%` : '—'}</p>
         <p>Tests in progress data · {tests}</p>
-        <p>MedAI estimated usage (USD micro) · {usage}</p>
+        <p>Dr Cat estimated usage (USD micro) · {usage}</p>
       </section>
 
       <section className="pb-panel">

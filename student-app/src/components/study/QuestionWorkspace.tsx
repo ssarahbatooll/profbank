@@ -38,6 +38,7 @@ export function QuestionWorkspace({
   catalog,
   moduleTopic,
   onTopic,
+  name,
 }: {
   question?: PublicQuestion | null
   review?: Question | null
@@ -64,6 +65,7 @@ export function QuestionWorkspace({
   catalog?: CatalogItem[]
   moduleTopic?: string
   onTopic?: (topic: string) => void
+  name?: string
 }) {
   const [pick, setPick] = useState<number | null>(null)
   const [page, setPage] = useState(0)
@@ -189,6 +191,7 @@ export function QuestionWorkspace({
               busy,
               progress,
               canBookmark: true,
+              name,
               onBookmark: async (id) => {
                 onBookmark(id)
                 return true

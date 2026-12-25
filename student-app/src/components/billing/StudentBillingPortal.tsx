@@ -100,7 +100,7 @@ export function StudentBillingPortal({ initialPlan }: { initialPlan?: string }) 
               Plan:{' '}
               <strong>
                 {data.plan === 'medai'
-                  ? 'LockinDoc + MedAI'
+                  ? 'LockinDoc + Dr Cat'
                   : data.plan === 'standard'
                     ? 'LockinDoc Standard'
                     : 'Demo'}
@@ -128,7 +128,7 @@ export function StudentBillingPortal({ initialPlan }: { initialPlan?: string }) 
           {initialPlan === 'medai' && data.paid && data.plan === 'medai' && (
             <section className="pb-panel pb-flow pb-card--accent">
               <h2>
-                <Sparkles size={20} aria-hidden="true" /> Meet MedAI
+                <Sparkles size={20} aria-hidden="true" /> Meet Dr Cat
               </h2>
               <p className="pb-helper">
                 Your personal study companion for question-specific explanations. Usage limits reset each billing period.
@@ -161,7 +161,7 @@ export function StudentBillingPortal({ initialPlan }: { initialPlan?: string }) 
                 <div>
                   <p className="pb-eyebrow">{o.reference ?? o.id.slice(0, 8)}</p>
                   <p>
-                    {o.plan === 'medai' ? 'LockinDoc + MedAI' : 'LockinDoc'} · Rs.{' '}
+                    {o.plan === 'medai' ? 'LockinDoc + Dr Cat' : 'LockinDoc'} · Rs.{' '}
                     {o.amountPkr.toLocaleString()}
                   </p>
                   <p className="pb-helper">
@@ -202,7 +202,7 @@ export function StudentBillingPortal({ initialPlan }: { initialPlan?: string }) 
                 key={q.planCode}
                 className={`pb-panel pb-plan pb-flow ${q.planCode === 'medai' ? 'pb-card--accent' : ''}`}
               >
-                <h3>{q.planCode === 'medai' ? 'LockinDoc + MedAI' : 'LockinDoc Standard'}</h3>
+                <h3>{q.planCode === 'medai' ? 'LockinDoc + Dr Cat' : 'LockinDoc Standard'}</h3>
                 <p className="pb-price">{q.payableLabel}</p>
                 {q.pricingLine && <p className="pb-helper">{q.pricingLine}</p>}
                 {!q.checkoutAllowed && (

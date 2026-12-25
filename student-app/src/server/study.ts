@@ -367,7 +367,7 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
   }
 
   if (b.op === 'ai') {
-    check(!guest, 'Sign in for MedAI.')
+    check(!guest, 'Sign in for Dr Cat.')
     const { runMedaiChat } = await import('./medai/run')
     const result = await runMedaiChat({
       user: {

@@ -80,7 +80,7 @@ export function DemoPoolControls({ subjects }: { subjects: string[] }) {
         Add / update pool slot
       </button>
       <hr style={{ margin: '16px 0', border: 'none', borderTop: '1px solid var(--pb-border)' }} />
-      <label className="pb-label">Lifetime MedAI credits (registered demo)</label>
+      <label className="pb-label">Lifetime Dr Cat credits (registered demo)</label>
       <input
         type="number"
         className="pb-input"
@@ -90,7 +90,7 @@ export function DemoPoolControls({ subjects }: { subjects: string[] }) {
         onChange={(e) => setMedaiLimit(Number(e.target.value))}
       />
       <button type="button" className="pb-button-ghost" style={{ marginTop: 8 }} onClick={saveSettings}>
-        Save MedAI limit setting
+        Save Dr Cat limit setting
       </button>
       {err && <p className="pb-alert">{err}</p>}
       {msg && <p className="pb-helper">{msg}</p>}

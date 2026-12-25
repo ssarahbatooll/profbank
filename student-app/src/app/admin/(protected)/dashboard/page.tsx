@@ -58,7 +58,7 @@ export default async function AdminDashboardPage() {
               </Link>
             </li>
           )}
-          {stats.medai.paused && <li>MedAI is paused</li>}
+          {stats.medai.paused && <li>Dr Cat is paused</li>}
           {stats.attention.pendingPayments === 0 &&
             stats.attention.openReports === 0 &&
             stats.attention.openSupport === 0 &&
@@ -71,7 +71,7 @@ export default async function AdminDashboardPage() {
         <Stat label="Registered students" value={stats.students.registered} />
         <Stat label="Paying students" value={stats.students.paying} />
         <Stat label="Standard plan" value={stats.students.standard} />
-        <Stat label="MedAI plan" value={stats.students.medai} />
+        <Stat label="Dr Cat plan" value={stats.students.medai} />
         <Stat label="Demo users" value={stats.students.demo} />
         <Stat label="Expired paid access" value={stats.students.expiredPaid ?? null} />
         <Stat label="Revenue this month (PKR)" value={stats.revenue} />
@@ -91,7 +91,7 @@ export default async function AdminDashboardPage() {
         <Stat label="Tests completed today" value={stats.engagement.testsCompletedToday} />
       </div>
 
-      <div className="pb-section-title"><h2><Sparkles aria-hidden="true" /> MedAI</h2></div>
+      <div className="pb-section-title"><h2><Sparkles aria-hidden="true" /> Dr Cat</h2></div>
       <div className="pb-admin-stat-grid">
         <Stat label="Requests today" value={stats.medai.requestsToday} />
         <Stat label="Total requests" value={stats.medai.requestsTotal} />

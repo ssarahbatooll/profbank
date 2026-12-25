@@ -1,9 +1,10 @@
 'use client'
 
 import { ArrowRight, Bookmark, Check, CircleCheck, CircleX, Clock, Flag, HelpCircle, NotebookPen, Sparkles, Trophy } from 'lucide-react'
+import Image from 'next/image'
 import { useEffect, useState } from 'react'
 import { testSize, type Answer, type Progress, type Test } from '@/lib/engine'
-import { comparableImprovement, scoreOf, SUBSTANTIVE_TEST, type CatalogItem } from '@/lib/study-insights'
+import { comparableImprovement, drCatReaffirmation, scoreOf, SUBSTANTIVE_TEST, type CatalogItem } from '@/lib/study-insights'
 import { PRACTICE_MODULES } from '@/lib/module-practice'
 import { groupsForSubject, mainTopicFor, questionSubtopic } from '@/lib/topic-groups'
 import { EmptyState, PageIntro, ScoreRing } from './StudyDesign'
@@ -18,6 +19,7 @@ type Hooks = {
   onReport?: (id: string) => void
   onNote?: (id: string, value: string) => Promise<boolean>
   canBookmark: boolean
+  name?: string
 }
 
 function poolMatch(
@@ -159,7 +161,7 @@ export function PracticeSetup({ catalog, filters, progress, timed, max, busy, on
 
 function QuestionTools({ q, hooks, reviewed }: { q: Question; hooks: Hooks; reviewed?: boolean }) {
   return <div className="pb-actions pb-question-tools">
-    {reviewed && <button className="pb-button-ghost" onClick={() => hooks.onMedai(q)}><Sparkles aria-hidden="true" /> Need MedAI help?</button>}
+    {reviewed && <button className="pb-button-ghost" onClick={() => hooks.onMedai(q)}><Sparkles aria-hidden="true" /> Need Dr Cat help?</button>}
     {hooks.canBookmark && <button className="pb-button-ghost" disabled={hooks.busy} aria-pressed={hooks.progress.flags.includes(q.id)} onClick={() => void hooks.onBookmark(q.id)}><Bookmark aria-hidden="true" /> Bookmark</button>}
     {hooks.onReport && <button className="pb-button-ghost" onClick={() => hooks.onReport?.(q.id)}><Flag aria-hidden="true" /> Report issue</button>}
   </div>
@@ -232,6 +234,13 @@ export function AnswerReview({ q, answer, hooks, next, last, onRetry }: { q?: Qu
     </h1> : <h2 className={`pb-answer-status ${answer.ok ? 'is-correct' : ''}`}>
       {answer.ok ? <CircleCheck aria-hidden="true" /> : answer.pick < 0 ? <HelpCircle aria-hidden="true" /> : <CircleX aria-hidden="true" />}{status}
     </h2>}
+    <div className={`pb-drcat-note ${answer.ok ? 'is-correct' : ''}`} role="status">
+      <Image src="/logo.png" alt="" width={40} height={40} />
+      <div>
+        <strong>Dr Cat</strong>
+        <p>{drCatReaffirmation(answer.ok, answer.pick, q.id, hooks.name)}</p>
+      </div>
+    </div>
     <p className="stem">{q.stem}</p>
     <ol className="pb-review-options">
       {q.choices.map((choice, i) => {
@@ -243,7 +252,7 @@ export function AnswerReview({ q, answer, hooks, next, last, onRetry }: { q?: Qu
     </ol>
     <section className="pb-explain pb-flow">{next ? <h2>Explanation</h2> : <h3>Explanation</h3>}<p>{q.why || 'An explanation has not been published for this question.'}</p>{q.ref && <small>Reference: {q.ref}</small>}</section>
     {next && !answer.ok && answer.pick >= 0 && !hooks.progress.tests.flatMap((t) => t.answers).filter((a) => !a.ok && a.pick >= 0 && a !== answer).length &&
-      <p className="pb-callout">Want to know which clue mattered most? Open MedAI for a question-specific explanation.</p>}
+      <p className="pb-callout">Want to know which clue mattered most? Open Dr Cat for a question-specific explanation.</p>}
     <QuestionTools q={q} hooks={hooks} reviewed />
     {hooks.onNote && <details className="pb-details"><summary><NotebookPen size={17} aria-hidden="true" /> {hooks.progress.notes[q.id] ? 'Edit revision note' : 'Save a revision note'}</summary>
       <form className="pb-flow" onSubmit={(e) => { e.preventDefault(); void hooks.onNote?.(q.id, String(new FormData(e.currentTarget).get('note'))) }}>

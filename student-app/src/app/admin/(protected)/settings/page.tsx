@@ -8,7 +8,7 @@ export default async function AdminSettingsPage() {
     <>
       <h1 className="pb-page-title">Platform settings</h1>
       <section className="pb-panel">
-        <h2 className="pb-auth-title">MedAI</h2>
+        <h2 className="pb-auth-title">Dr Cat</h2>
         <pre className="pb-helper" style={{ whiteSpace: 'pre-wrap' }}>
           {JSON.stringify(medai, null, 2)}
         </pre>

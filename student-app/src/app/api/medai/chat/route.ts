@@ -94,14 +94,14 @@ export async function POST(req: Request) {
       )
     }
     if (e instanceof z.ZodError) {
-      return NextResponse.json({ error: 'Invalid MedAI request.' }, { status: 400 })
+      return NextResponse.json({ error: 'Invalid Dr Cat request.' }, { status: 400 })
     }
     const message =
       e instanceof AppError
         ? e.message
         : e instanceof Error
           ? e.message
-          : 'MedAI is temporarily unavailable. You can continue studying normally.'
+          : 'Dr Cat is temporarily unavailable. You can continue studying normally.'
     return NextResponse.json({ error: message }, { status: e instanceof AppError ? 400 : 503 })
   }
 }

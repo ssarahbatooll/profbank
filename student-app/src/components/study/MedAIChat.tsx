@@ -41,7 +41,7 @@ export function MedAIChat({
       setChat((current) => [...current, { prompt, reply }])
       setText('')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'MedAI could not respond. Try again.')
+      setError(err instanceof Error ? err.message : 'Dr Cat could not respond. Try again.')
     } finally {
       setLoading(false)
     }
@@ -50,9 +50,9 @@ export function MedAIChat({
   return (
     <section className="pb-medai-page">
       <PageIntro
-        label="MedAI"
-        title="Ask MedAI"
-        description="Ask any study question. If a LockinDoc question is open, MedAI reads that question and the related bank items before explaining."
+        label="Dr Cat"
+        title="Ask Dr Cat"
+        description="Ask any study question. If a LockinDoc question is open, Dr Cat reads that question and the related bank items before explaining."
       />
       {question && (
         <details className="pb-panel pb-details" open>
@@ -69,10 +69,10 @@ export function MedAIChat({
       )}
       {!entitled && (
         <div className="pb-callout">
-          <p>MedAI is not available on this account right now.</p>
+          <p>Dr Cat is not available on this account right now.</p>
         </div>
       )}
-      <div className="pb-panel pb-medai-page__log" role="log" aria-label="MedAI conversation" aria-live="polite">
+      <div className="pb-panel pb-medai-page__log" role="log" aria-label="Dr Cat conversation" aria-live="polite">
         {!chat.length && (
           <p className="pb-helper">
             Try “Explain this question”, “Why is the other option wrong?”, or any topic from the bank.
@@ -132,7 +132,7 @@ export function MedAIChat({
           <span className="pb-helper">Study explanations only. No patient information.</span>
           <button type="submit" className="pb-button-primary" disabled={!entitled || loading || !text.trim()}>
             <Send aria-hidden="true" />
-            {loading ? 'Asking…' : 'Ask MedAI'}
+            {loading ? 'Asking…' : 'Ask Dr Cat'}
           </button>
         </div>
       </form>

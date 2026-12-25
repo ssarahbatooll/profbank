@@ -23,7 +23,7 @@ async function sync(op='load',body={}){
 function review(a){
  const q=question(a.id)
  if(!q)return box('Question unavailable')
- return box('<small>'+esc(q.topic)+' · '+esc(q.id)+'</small><h3>'+esc(q.stem)+'</h3><p>Your answer · '+esc(q.choices[a.pick]??'Omitted')+'</p>'+(q.why?'<b>Answer · '+esc(q.choices[q.answer])+'</b><p>'+esc(q.why)+'</p><small>'+esc(q.ref)+'</small><p>'+btn('ai','Need MedAI help?',q.id)+'</p>':'Explanation available after submission.')+btn('flag',p.flags.includes(q.id)?'Unmark':'Mark for later',q.id)+form('note','<textarea name=text placeholder="Private note">'+esc(p.notes[q.id])+'</textarea>','Save note',q.id))
+ return box('<small>'+esc(q.topic)+' · '+esc(q.id)+'</small><h3>'+esc(q.stem)+'</h3><p>Your answer · '+esc(q.choices[a.pick]??'Omitted')+'</p>'+(q.why?'<b>Answer · '+esc(q.choices[q.answer])+'</b><p>'+esc(q.why)+'</p><small>'+esc(q.ref)+'</small><p>'+btn('ai','Need Dr Cat help?',q.id)+'</p>':'Explanation available after submission.')+btn('flag',p.flags.includes(q.id)?'Unmark':'Mark for later',q.id)+form('note','<textarea name=text placeholder="Private note">'+esc(p.notes[q.id])+'</textarea>','Save note',q.id))
 }
 async function draw(page=view){
  clearInterval(timer);view=page
@@ -64,7 +64,7 @@ async function draw(page=view){
  }
  }else if(page==='Plans'){
  const offers=guest?[{tier:'standard',price:1000,first:true},{tier:'medai',price:2500,first:true}]:(await api('billing')).offers
- h+=offers.map(x=>box('<h2>'+ (x.tier==='standard'?'LockinDoc':'LockinDoc + MedAI')+'</h2>All published MCQs'+(x.tier==='medai'?' · 100 tutor requests per rolling 30 days, subject to pilot availability':'')+'<p>'+(x.price?'PKR '+x.price+(x.first?' · first month':' · monthly renewal'):'Renewal price pending')+'</p>'+(x.price&&x.link?.startsWith('https://')?'<a target=_blank rel=noopener href="'+esc(x.link)+'">Pay via AbhiPay</a><p>Keep your receipt for manual activation.</p>':guest?btn('logout','Sign in'):'Payments unavailable'))).join('')
+ h+=offers.map(x=>box('<h2>'+ (x.tier==='standard'?'LockinDoc':'LockinDoc + Dr Cat')+'</h2>All published MCQs'+(x.tier==='medai'?' · 100 tutor requests per rolling 30 days, subject to pilot availability':'')+'<p>'+(x.price?'PKR '+x.price+(x.first?' · first month':' · monthly renewal'):'Renewal price pending')+'</p>'+(x.price&&x.link?.startsWith('https://')?'<a target=_blank rel=noopener href="'+esc(x.link)+'">Pay via AbhiPay</a><p>Keep your receipt for manual activation.</p>':guest?btn('logout','Sign in'):'Payments unavailable'))).join('')
  }else if(page==='Admin'){
  const users=(await api('admin',{offset})).users
  h+=btn('page','Previous',-50)+btn('page','Next',50)+users.map(x=>box('<b>'+esc(x.username)+'</b> · '+esc(x.college+' · '+x.exam+' · '+x.plan)+'<p>Expiry · '+esc(x.expires||'—')+'</p>'+(x.role==='student'?btn(x.blocked?'enable':'disable',x.blocked?'Enable':'Suspend',x.id):'')+(data.role==='superadmin'?'<details><summary>Confirm verified AbhiPay receipt</summary>'+form('pay',field('txn','Merchant transaction ID')+field('amount','Amount in PKR','number')+select('tier','Plan',['standard','medai']),'Activate month',x.id)+'</details>':''))).join('')
@@ -81,7 +81,7 @@ async function act(op,id='',b={}){
  if(op==='demo'){guest=true;token='';p=JSON.parse(localStorage.pbDemo||'null');await sync();return await draw('Dashboard')}
  if(op==='go'){if(!guest)await sync();return await draw(id)}
  if(op==='results'){const t=p.tests[+id];main.innerHTML=title('Score · '+score(t))+box((t.ids.length-t.answers.filter(a=>a.pick>=0).length)+' omitted')+t.answers.map(review).join('');scrollTo(0,0);return}
- if(op==='ai'){focusId=id;$('#chat').textContent=data.plan==='medai'?'Ask about the answer or a distractor.':'MedAI is available with the MedAI plan.';$('#ask').hidden=data.plan!=='medai';dialog.showModal();return}
+ if(op==='ai'){focusId=id;$('#chat').textContent=data.plan==='medai'?'Ask about the answer or a distractor.':'Dr Cat is available with the Dr Cat plan.';$('#ask').hidden=data.plan!=='medai';dialog.showModal();return}
  if(op==='ask'){$('#chat').textContent+='\n\nYou · '+b.text+'\n\n'+(await api('ai',{id:focusId,text:b.text})).reply;$('#ask').reset();return}
  if(op==='page'){offset=Math.max(0,offset+Number(id));return await draw()}
  if(['disable','enable','pay','post','delete'].includes(op)){

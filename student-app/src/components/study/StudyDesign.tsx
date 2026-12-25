@@ -10,7 +10,7 @@ import {
 import { useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import type { Progress } from '@/lib/engine'
-import { DAILY_FLASHCARDS, DAILY_QUESTIONS, examDays, greeting, milestones, milestoneName, shiftDate, studyDate, studyInsights, type CatalogItem } from '@/lib/study-insights'
+import { DAILY_FLASHCARDS, DAILY_QUESTIONS, drCatGreeting, examDays, milestones, milestoneName, shiftDate, studyDate, studyInsights, type CatalogItem } from '@/lib/study-insights'
 
 export const icons: Record<string, LucideIcon> = {
   Dashboard: LayoutDashboard,
@@ -38,6 +38,7 @@ const labels: Record<string, string> = {
   Account: 'Account',
   Discussion: 'Community',
   Planner: 'Planner',
+  MedAI: 'Dr Cat',
 }
 const primary = ['Dashboard', 'Create test', 'Progress', 'Saved', 'Account']
 
@@ -269,7 +270,7 @@ export function StudyOverview({ name, guest, exam, catalog, catalogCount, meta, 
   }
   return <>
     <PageIntro label={guest ? 'Guest preview · Final-year MBBS' : 'Your study space · Final-year MBBS'}
-      title={guest ? 'Try LockinDoc' : `${greeting()}${name ? `, ${name}` : ''}.`}
+      title={guest ? 'Try LockinDoc' : drCatGreeting(name)}
       description="Practice with purpose. Understand the reasoning." />
     <section className="pb-hero pb-study-hero">
       <div><p className="pb-eyebrow">{active ? 'Continue practice' : 'Your next study session'}</p>

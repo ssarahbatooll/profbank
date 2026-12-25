@@ -56,7 +56,7 @@ export function PaymentVerifyForm({
   return (
     <form className="pb-flow" onSubmit={verify}>
       <p className="pb-helper">
-        {plan === 'medai' ? 'LockinDoc + MedAI' : 'LockinDoc'} · Expected Rs. {expectedPkr.toLocaleString()}
+        {plan === 'medai' ? 'LockinDoc + Dr Cat' : 'LockinDoc'} · Expected Rs. {expectedPkr.toLocaleString()}
       </p>
       <p className="pb-callout">Match the payer, plan, and settled amount against the merchant record before activating access.</p>
       <div className="pb-form-grid"><label>Merchant transaction ID<input

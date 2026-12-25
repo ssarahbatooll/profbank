@@ -8,7 +8,7 @@ export default async function AdminMedaiPage() {
   const settings = await getSetting('medai')
   return (
     <>
-      <h1 className="pb-page-title">MedAI</h1>
+      <h1 className="pb-page-title">Dr Cat</h1>
       <div className="pb-admin-stat-grid">
         <Stat label="Requests today" value={stats.medai.requestsToday} />
         <Stat

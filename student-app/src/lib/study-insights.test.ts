@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fresh, type Test } from './engine'
-import { awardMilestones, comparableImprovement, examDays, greeting, studyDate, studyInsights } from './study-insights'
+import { awardMilestones, comparableImprovement, drCatGreeting, drCatReaffirmation, examDays, greeting, studyDate, studyInsights } from './study-insights'
 
 const start = Date.parse('2026-12-22T18:55:00Z')
 const round = (answers: Test['answers'], started = start): Test => ({
@@ -13,8 +13,23 @@ describe('Karachi study calendar', () => {
     expect(studyDate(start + 5 * 60_000)).toBe('2026-12-23')
     expect(examDays('2026-12-23', start)).toBe(1)
     expect(examDays('2026-12-23', start + 5 * 60_000)).toBe(0)
-    expect(greeting(start + 5 * 60_000)).toBe('Good morning')
+    expect(greeting(start)).toBe('Good night')
+    expect(greeting(start + 5 * 60_000)).toBe('Good night')
+    expect(greeting(Date.parse('2026-12-23T03:00:00Z'))).toBe('Good morning')
+    expect(greeting(Date.parse('2026-12-23T08:00:00Z'))).toBe('Good afternoon')
+    expect(greeting(Date.parse('2026-12-23T13:00:00Z'))).toBe('Good evening')
+    expect(drCatGreeting('va500ke', Date.parse('2026-12-23T03:00:00Z'))).toBe('Good morning from Dr Cat, va500ke.')
     expect(examDays('2026-12-22', start + 5 * 60_000)).toBeNull()
+  })
+
+  it('gives Dr Cat notes for right and wrong answers', () => {
+    expect(drCatReaffirmation(true, 1, 'q1', 'Arsalan')).toMatch(/Meow|Purr-fect|happy dance|whiskers|reasoning/)
+    expect(drCatReaffirmation(true, 1, 'q1', 'Arsalan')).toContain('Arsalan')
+    expect(drCatReaffirmation(false, 0, 'q1', 'Arsalan')).toMatch(/kitten|okay|stick|chart/)
+    expect(drCatReaffirmation(false, 0, 'q1', 'Arsalan')).toContain('Arsalan')
+    expect(drCatReaffirmation(false, -1, 'q1', 'Arsalan')).toMatch(/Skipped|ready/)
+    expect(drCatReaffirmation(true, 1, 'q1')).not.toMatch(/\{name\}/)
+    expect(drCatReaffirmation(false, 0, 'q1')).not.toMatch(/\{name\}/)
   })
 
   it('excludes skips, undated legacy answers, and duplicate questions from the daily threshold', () => {

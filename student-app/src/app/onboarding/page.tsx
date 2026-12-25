@@ -68,7 +68,7 @@ export default function OnboardingPage() {
         <h2>Your journey to becoming a doctor continues here.</h2>
         <p>Practice with purpose, understand the reasoning, and prepare for your final-year examinations with confidence.</p>
         <div className="pb-welcome-facts">
-          <span><BookOpen aria-hidden="true" /> 15 demo questions per module</span><span><Sparkles aria-hidden="true" /> 3 free MedAI requests</span>
+          <span><BookOpen aria-hidden="true" /> 15 demo questions per module</span><span><Sparkles aria-hidden="true" /> 3 free Dr Cat requests</span>
           {days !== null && <span><CalendarClock aria-hidden="true" /> {days === 0 ? 'Exam day' : `${days} days to your exam`}</span>}
         </div>
         <button className="pb-button-primary" disabled={busy} onClick={() => void continueToStudy()}>{busy ? 'Opening your study space…' : 'Continue'} <ArrowRight aria-hidden="true" /></button>

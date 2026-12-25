@@ -6,7 +6,7 @@ export function MedaiAdminControls({ paused }: { paused: boolean }) {
   const [msg, setMsg] = useState('')
 
   async function toggle(pause: boolean) {
-    const reason = window.prompt(pause ? 'Reason for pausing MedAI?' : 'Reason for resuming MedAI?')
+    const reason = window.prompt(pause ? 'Reason for pausing Dr Cat?' : 'Reason for resuming Dr Cat?')
     if (!reason) return
     const r = await fetch('/api/admin', {
       method: 'POST',
@@ -27,11 +27,11 @@ export function MedaiAdminControls({ paused }: { paused: boolean }) {
       <p className="pb-helper">Status · {paused ? 'Paused' : 'Active'}</p>
       {paused ? (
         <button type="button" className="pb-button-primary" onClick={() => toggle(false)}>
-          Resume MedAI
+          Resume Dr Cat
         </button>
       ) : (
         <button type="button" className="pb-button-primary" onClick={() => toggle(true)}>
-          Pause MedAI
+          Pause Dr Cat
         </button>
       )}
       {msg && <p className="pb-alert">{msg}</p>}

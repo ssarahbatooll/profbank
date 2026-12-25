@@ -33,7 +33,7 @@ export function DemoCompletionReport({
         You reached all {questionLimit} questions in the free demo. Across your submitted answers, {correct} were correct and {incorrect} are worth revisiting.
       </p>
       <ul className="pb-helper">
-        <li>MedAI requests used · {medaiUsed} / {medaiLimit}</li>
+        <li>Dr Cat requests used · {medaiUsed} / {medaiLimit}</li>
         <li>Flashcards created · {cards}</li>
       </ul>
       <p className="pb-helper">

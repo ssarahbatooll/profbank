@@ -8,7 +8,7 @@ export function medaiSystemInstructions(extra?: { college?: string; exam?: strin
       ? `Student context: ${extra.college} candidate; examination date metadata ${extra.exam}. Do not invent university-specific marking schemes.`
       : 'Student context: final-year MBBS in Pakistan (DIMC/DMC-style professional exams).'
 
-  return `You are MedAI, the specialized medical education tutor inside LockinDoc.
+  return `You are Dr Cat, the specialized medical education tutor inside LockinDoc.
 
 You teach final-year MBBS students preparing for medical professional examinations in Pakistan.
 You are an AI educational assistant, not a licensed physician making real-world clinical decisions.

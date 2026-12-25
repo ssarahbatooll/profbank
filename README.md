@@ -26,11 +26,11 @@ Use editorial/Review.html and editorial/README.md. The 5,410 records and source 
 
 Inspect imported inactive items. Activate only approved IDs explicitly with an owner update to pb_items.active. Retire previous versions when activating replacements. Keep the PDF sources for resolving merges. Active accounts see the same full published pool on both plans. Avoid activating incomplete material.
 
-## MedAI
+## Dr Cat
 
-Payments are closed. Signed-in allowlisted users have full published-bank access and question-specific MedAI.
+Payments are closed. Signed-in allowlisted users have full published-bank access and question-specific Dr Cat.
 
-Optional OpenAI Responses API uses gpt-6-luna and the server key. At USD 0.10 input and 0.50 output per million tokens, 1,000 input plus 400 output costs about USD 0.00030 per reply, or about 16,666 such replies for USD 5. Follow-ups count separately. See https://developers.openai.com/api/docs/models/gpt-6-luna and verify rates before enabling. Budget is a local estimate in microdollars. The database reserves 1,500 per request and replaces it with estimated usage when available. Failed calls can keep reservations. Shared cap USD 5, assumed 100 requests per rolling 30 days per MedAI student. Use a dedicated project, monitor provider spend and disable auto-recharge. No money added. Each reply includes the question and latest prompt only.
+Optional OpenAI Responses API uses gpt-6-luna and the server key. At USD 0.10 input and 0.50 output per million tokens, 1,000 input plus 400 output costs about USD 0.00030 per reply, or about 16,666 such replies for USD 5. Follow-ups count separately. See https://developers.openai.com/api/docs/models/gpt-6-luna and verify rates before enabling. Budget is a local estimate in microdollars. The database reserves 1,500 per request and replaces it with estimated usage when available. Failed calls can keep reservations. Shared cap USD 5, assumed 100 requests per rolling 30 days per Dr Cat student. Use a dedicated project, monitor provider spend and disable auto-recharge. No money added. Each reply includes the question and latest prompt only.
 
 ## Before public release
 

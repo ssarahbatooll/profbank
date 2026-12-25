@@ -83,9 +83,9 @@ export type MedaiChatResult = {
 }
 
 export async function runMedaiChat(input: MedaiChatInput): Promise<MedaiChatResult> {
-  check(medaiEnabledInEnv(), 'MedAI is not enabled on this environment.')
+  check(medaiEnabledInEnv(), 'Dr Cat is not enabled on this environment.')
   const settings = await loadMedaiSettings()
-  check(settings.enabled !== false && !settings.paused, 'MedAI is temporarily paused.')
+  check(settings.enabled !== false && !settings.paused, 'Dr Cat is temporarily paused.')
 
   const access = resolveMedaiAccess({
     plan: input.user.plan,
@@ -93,7 +93,7 @@ export async function runMedaiChat(input: MedaiChatInput): Promise<MedaiChatResu
     demoMedaiUsed: input.user.demo_medai_used ?? 0,
     settings,
   })
-  check(access.allowed, access.reason ?? 'MedAI is not available with your current access.')
+  check(access.allowed, access.reason ?? 'Dr Cat is not available with your current access.')
 
   const paid = isPaid(input.user.plan as Plan, input.user.expires)
   if (access.tier === 'medai_paid') {
@@ -101,8 +101,8 @@ export async function runMedaiChat(input: MedaiChatInput): Promise<MedaiChatResu
       countMedaiUsage(input.user.id, 30),
       countMedaiUsageToday(input.user.id),
     ])
-    check(monthly < access.monthlyLimit, 'You have reached your monthly MedAI allowance.')
-    check(daily < access.dailyLimit, 'You have reached today’s MedAI limit. Try again tomorrow.')
+    check(monthly < access.monthlyLimit, 'You have reached your monthly Dr Cat allowance.')
+    check(daily < access.dailyLimit, 'You have reached today’s Dr Cat limit. Try again tomorrow.')
   }
 
   const message = input.message.trim()
@@ -128,10 +128,10 @@ export async function runMedaiChat(input: MedaiChatInput): Promise<MedaiChatResu
     ctx = await loadMedaiQuestionContext(input.questionId, input.progress)
     check(ctx, 'Question not found or not available.')
     if (ctx.attempt?.timedTestActive && ctx.attempt.answeredCorrectly === null) {
-      throw new AppError('Finish or submit this timed question before using MedAI.')
+      throw new AppError('Finish or submit this timed question before using Dr Cat.')
     }
   } else if (timedActive) {
-    throw new AppError('Finish or submit the timed test before using open MedAI chat.')
+    throw new AppError('Finish or submit the timed test before using open Dr Cat chat.')
   }
 
   const history = (input.history ?? []).filter(
@@ -182,7 +182,7 @@ export async function runMedaiChat(input: MedaiChatInput): Promise<MedaiChatResu
 
   if (!r.ok) {
     const errText = await r.text().catch(() => '')
-    throw new AppError(errText.includes('model') ? 'MedAI model unavailable.' : 'MedAI unavailable. Try again.')
+    throw new AppError(errText.includes('model') ? 'Dr Cat model unavailable.' : 'Dr Cat unavailable. Try again.')
   }
 
   const j = (await r.json()) as {

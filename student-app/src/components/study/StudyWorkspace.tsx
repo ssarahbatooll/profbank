@@ -255,9 +255,10 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
   })
   const test = data?.progress.tests[0]
   const active = !!test && !test.done
+  const reviewingTutor = !!review && !!test && !test.until
   const solvingQuestions =
     (view === 'Module' && !!moduleTopic && !!moduleView) ||
-    ((view === 'Custom test' || view === 'Revision') && active)
+    ((view === 'Custom test' || view === 'Revision') && (active || reviewingTutor))
   useEffect(() => {
     setNavOpen(!solvingQuestions)
   }, [solvingQuestions])
@@ -483,9 +484,9 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
 
   const p = data.progress
   const ent = data.entitlements
-  const name = data.fullName?.trim().split(/\s+/)[0]
+  const name = data.fullName?.trim().split(/\s+/)[0] || data.username
   const hooks = {
-    busy, progress: p,
+    busy, progress: p, name,
     canBookmark: !guest && (ent?.bookmarkLimit ?? 1) > 0,
     onBookmark: (id: string) => {
       const current = state.current
@@ -556,7 +557,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
       body: JSON.stringify({ questionId: questionIdForChat, text, mode, history }),
     })
     const reply = await response.json()
-    if (!response.ok || reply.error) throw new Error(reply.error || 'MedAI could not respond.')
+    if (!response.ok || reply.error) throw new Error(reply.error || 'Dr Cat could not respond.')
     if (typeof reply.medaiRemaining === 'number' && state.current?.entitlements) {
       const current = state.current
       const entitlements = {
@@ -577,7 +578,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
     } else {
       await request('load').catch(() => null)
     }
-    if (!reply.reply) throw new Error('MedAI returned no explanation. Try asking again.')
+    if (!reply.reply) throw new Error('Dr Cat returned no explanation. Try asking again.')
     return String(reply.reply)
   }
   return <div className={`pb-workspace${solvingQuestions ? ' is-solving' : ''}${solvingQuestions && navOpen ? ' is-nav-open' : ''}`}>
@@ -590,7 +591,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
       )}
       <div className="pb-header-actions">
         <span className="pb-badge">LockinDoc</span>
-        {!guest && <button className="pb-header-link" onClick={() => openMedai(openQuestion)}><Sparkles size={17} aria-hidden="true" /> MedAI</button>}
+        {!guest && <button className="pb-header-link" onClick={() => openMedai(openQuestion)}><Sparkles size={17} aria-hidden="true" /> Dr Cat</button>}
         {guest ? <Link className="pb-header-link" href="/">Sign in</Link> : <button className="pb-header-link" onClick={() => void signOut()}><LogOut size={17} aria-hidden="true" /> Sign out</button>}
       </div>
     </div></header>
@@ -658,6 +659,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
             moduleState={moduleView}
             catalog={data.catalog}
             moduleTopic={moduleTopic}
+            name={name}
             onTopic={(topic) => void openTopic(moduleSubject, topic)}
             progress={p}
             busy={busy}
@@ -703,7 +705,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
           />
           </div>
         )}
-        {(view === 'Custom test' || view === 'Revision') && (active && test ? (
+        {(view === 'Custom test' || view === 'Revision') && ((active || reviewingTutor) && test ? (
           <QuestionWorkspace
             question={q ?? reviewQuestion}
             review={review ? (reviewQuestion ?? question(review.id) ?? null) : null}
@@ -711,6 +713,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
             index={review ? Math.max(0, test.answers.length - 1) : test.answers.length}
             total={test.ids.length}
             navIds={test.ids}
+            name={name}
             progress={p}
             busy={busy}
             saveState={saveState === 'saving' ? 'Saving…' : saveState === 'saved' ? 'Saved' : saveState === 'retry' ? 'Connection interrupted — retrying may help.' : saveState === 'error' ? 'Could not save — try again.' : 'idle'}

@@ -35,7 +35,7 @@ const SECTIONS: { title: string; items: NavItem[] }[] = [
     ],
   },
   {
-    title: 'MedAI',
+    title: 'Dr Cat',
     items: [{ href: '/admin/medai', label: 'AI Overview', permission: 'medai.manage' }],
   },
   {

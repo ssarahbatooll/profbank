@@ -46,7 +46,7 @@ export default async function AdminStudentsPage({
           <option value="">All</option>
           <option value="demo">Demo</option>
           <option value="standard">Standard</option>
-          <option value="medai">MedAI</option>
+          <option value="medai">Dr Cat</option>
         </select>
         </div></div>
         <div className="pb-actions"><button type="submit" className="pb-button-primary">Apply filters</button>

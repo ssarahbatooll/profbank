@@ -15,9 +15,57 @@ export function examDays(exam?: string, now = Date.now()) {
   const days = (Date.parse(exam ?? '') - Date.parse(studyDate(now))) / DAY
   return Number.isInteger(days) && days >= 0 ? days : null
 }
-export function greeting(now = Date.now()) {
+export function pakistanHour(now = Date.now()) {
   const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: STUDY_TIME_ZONE, hour: 'numeric', hourCycle: 'h23' }).format(now))
-  return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
+  return hour === 24 ? 0 : hour
+}
+
+export function greeting(now = Date.now()) {
+  const hour = pakistanHour(now)
+  if (hour < 5 || hour >= 21) return 'Good night'
+  if (hour < 12) return 'Good morning'
+  if (hour < 17) return 'Good afternoon'
+  return 'Good evening'
+}
+
+export function drCatGreeting(name?: string, now = Date.now()) {
+  const hello = greeting(now)
+  return name ? `${hello} from Dr Cat, ${name}.` : `${hello} from Dr Cat.`
+}
+
+const DR_CAT_RIGHT = [
+  'Meow! Good job, {name}. You’re almost as smart as me.',
+  'Purr-fect, {name}! I’m doing a tiny happy dance.',
+  'Meow meow, {name}. Clean reasoning. Dr Cat is proud of you.',
+  'That’s the clue, {name}. Keep those whiskers sharp.',
+]
+const DR_CAT_WRONG = [
+  'Don’t worry, my kitten, {name}. We’ll catch the next one.',
+  'Meow, it’s okay, {name}. Missed it, but this is how the hard ones stick.',
+  'A gentle miss, my kitten. Read the clue once more, then keep going, {name}.',
+  'Wrong answers are just notes in Dr Cat’s chart, {name}. You’ve got this.',
+]
+const DR_CAT_SKIP = [
+  'Skipped for now, {name}. I’ll keep this one warm for later.',
+  'That’s fine, my kitten. Come back when you’re ready, {name}.',
+]
+
+function catLine(template: string, name?: string) {
+  const n = name?.trim()
+  if (n) return template.replaceAll('{name}', n)
+  return template
+    .replaceAll(', {name}', '')
+    .replaceAll(' {name},', ',')
+    .replaceAll('{name}, ', '')
+    .replaceAll(' {name}', '')
+    .replaceAll('{name}', '')
+}
+
+export function drCatReaffirmation(ok: boolean, pick: number, seed: string, name?: string) {
+  const lines = pick < 0 ? DR_CAT_SKIP : ok ? DR_CAT_RIGHT : DR_CAT_WRONG
+  let hash = 0
+  for (const ch of seed) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0
+  return catLine(lines[hash % lines.length], name)
 }
 
 export function studyInsights(p: Progress, catalog: CatalogItem[], now = Date.now(), threshold = DAILY_QUESTIONS) {
@@ -127,7 +175,7 @@ export const milestones: Record<string, [string, string]> = {
   consistent: ['Consistent Learner', 'Build a seven-day study streak.'],
   improvement: ['Comeback', 'Improve by at least 10 points on comparable unseen questions.'],
   revision: ['Revision Ready', 'Complete a scheduled study task.'],
-  reasoning: ['Clinical Reasoning', 'Get a question-specific explanation from MedAI.'],
+  reasoning: ['Clinical Reasoning', 'Get a question-specific explanation from Dr Cat.'],
 }
 
 export function awardMilestones(p: Progress, catalog: CatalogItem[], paid: boolean, now = Date.now()) {
