@@ -52,11 +52,11 @@ Copy `student-app/.env.example` → `.env.local` with:
 
 Never commit `.env.local` or expose the service role in the browser.
 
-## 4. Admin roles (after Sarah / Arsalan register)
+## 4. Admin role (after Arsalan registers)
 
 ```sql
-update public.pb_users set role = 'admin' where id = 'SARAH_UUID';
-update public.pb_users set role = 'superadmin' where id = 'ARSALAN_UUID';
+update public.pb_users set role = 'superadmin' where email = 'arsalanrs005@gmail.com';
+update public.pb_users set role = 'student' where email <> 'arsalanrs005@gmail.com' and role in ('admin', 'superadmin');
 ```
 
 ## 5. Verify

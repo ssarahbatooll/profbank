@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { isAllowedSignInEmail } from './private-access'
+import { isAdminEmail, isAllowedSignInEmail } from './private-access'
 
 describe('private access', () => {
   it('allows the owner account', () => {
     expect(isAllowedSignInEmail('ssarahbatooll@gmail.com')).toBe(true)
     expect(isAllowedSignInEmail('SSArahbatooll@gmail.com')).toBe(true)
+    expect(isAllowedSignInEmail('arsalanrs005@gmail.com')).toBe(true)
     expect(isAllowedSignInEmail('arsalanr839@gmail.com')).toBe(true)
     expect(isAllowedSignInEmail('va500ke@gmail.com')).toBe(true)
   })
@@ -13,5 +14,12 @@ describe('private access', () => {
     expect(isAllowedSignInEmail('arshiyankaleem429@gmail.com')).toBe(false)
     expect(isAllowedSignInEmail('muhammadarshiyan429@gmail.com')).toBe(false)
     expect(isAllowedSignInEmail('someone@example.com')).toBe(false)
+  })
+
+  it('treats only the admin email as staff', () => {
+    expect(isAdminEmail('arsalanrs005@gmail.com')).toBe(true)
+    expect(isAdminEmail('ssarahbatooll@gmail.com')).toBe(false)
+    expect(isAdminEmail('arsalanr839@gmail.com')).toBe(false)
+    expect(isAdminEmail('va500ke@gmail.com')).toBe(false)
   })
 })

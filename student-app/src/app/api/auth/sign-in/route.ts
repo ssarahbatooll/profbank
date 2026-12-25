@@ -4,7 +4,7 @@ import { clearSessionCookie, setRefreshCookie, setSessionCookie } from '@/server
 import { startUserSession } from '@/server/study'
 import { passwordGrant } from '@/server/supabase-admin-fetch'
 import { resolveEmailForStudentId } from '@/server/supabase'
-import { isAllowedSignInEmail, SIGNIN_CLOSED_MESSAGE } from '@/server/private-access'
+import { isAdminEmail, isAllowedSignInEmail, SIGNIN_CLOSED_MESSAGE } from '@/server/private-access'
 import { NextResponse } from 'next/server'
 
 export async function POST(req: Request) {
@@ -92,7 +92,7 @@ export async function POST(req: Request) {
         mustChangePassword = !!rows[0].must_change_password
         if (mustChangePassword) {
           redirectTo = '/change-password'
-        } else if (destination === 'admin' && (role === 'admin' || role === 'superadmin')) {
+        } else if (destination === 'admin' && isAdminEmail(email) && (role === 'admin' || role === 'superadmin')) {
           redirectTo = '/admin/dashboard'
         }
       }
@@ -109,7 +109,7 @@ export async function POST(req: Request) {
     }).catch(() => null)
 
     const next = new URL(req.url).searchParams.get('next')
-    if (!mustChangePassword && next && next.startsWith('/admin') && (role === 'admin' || role === 'superadmin')) {
+    if (!mustChangePassword && next && next.startsWith('/admin') && isAdminEmail(email) && (role === 'admin' || role === 'superadmin')) {
       redirectTo = next
     }
 

@@ -1,12 +1,14 @@
-# Administrator guide (Sarah)
+# Administrator guide
+
+The only admin email is `arsalanrs005@gmail.com`.
 
 ## Sign in
 
-Use your **username** as Student ID on the login screen. An admin must set your role in the database after your account is created (see `docs/supabase-setup.md`).
+Use the admin email or Student ID on `/admin/login`.
 
 ## Student management
 
-Open **Admin** in the study app (visible when your role is `admin` or `superadmin`):
+Open **Admin** in the study app (visible only for `arsalanrs005@gmail.com`):
 
 - Browse students (paginate with Previous / Next)
 - **Suspend** / **Enable** students (students only)

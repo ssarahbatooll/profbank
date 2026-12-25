@@ -1,4 +1,5 @@
-const DEFAULT_ALLOWED = ['ssarahbatooll@gmail.com', 'arsalanr839@gmail.com', 'va500ke@gmail.com']
+const DEFAULT_ALLOWED = ['ssarahbatooll@gmail.com', 'arsalanrs005@gmail.com', 'arsalanr839@gmail.com', 'va500ke@gmail.com']
+export const ADMIN_EMAIL = 'arsalanrs005@gmail.com'
 
 export const SIGNUP_CLOSED_MESSAGE = 'Registration is closed.'
 export const SIGNIN_CLOSED_MESSAGE = 'This account cannot sign in.'
@@ -12,6 +13,19 @@ export function allowedSignInEmails(): string[] {
     return [...new Set([...listed, 'pb.practice.e2e@example.test'])]
   }
   return listed
+}
+
+export function isAdminEmail(email: string | null | undefined): boolean {
+  const value = String(email ?? '').trim().toLowerCase()
+  if (!value) return false
+  if (value === ADMIN_EMAIL) return true
+  if (
+    (process.env.NODE_ENV === 'test' || process.env.PB_E2E_ISOLATED === '1') &&
+    value.endsWith('@example.test')
+  ) {
+    return true
+  }
+  return false
 }
 
 export function isAllowedSignInEmail(email: string | null | undefined): boolean {

@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation'
 import { validateDeviceSession } from '../device-sessions'
 import { readSessionCookie } from '../session'
 import { supabaseConfigured } from '../env'
-import { isAllowedSignInEmail } from '../private-access'
+import { isAdminEmail, isAllowedSignInEmail } from '../private-access'
 import { hasPermission, isStaffRole, type Permission } from './permissions'
 import { adminRest } from './rest'
 
@@ -38,7 +38,7 @@ export async function getAdminContext(): Promise<AdminContext | null> {
   const session = await readSessionCookie()
   if (!session) return null
   const user = await loadUser(session.uid)
-  if (!user || user.blocked || !isStaffRole(user.role) || !isAllowedSignInEmail(user.email)) return null
+  if (!user || user.blocked || !isStaffRole(user.role) || !isAllowedSignInEmail(user.email) || !isAdminEmail(user.email)) return null
   const valid = await validateDeviceSession(session.uid, session.sid)
   if (!valid) return null
   return { user }

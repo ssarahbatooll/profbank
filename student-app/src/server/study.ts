@@ -3,7 +3,7 @@ import { mergeProgress } from '@/lib/merge-progress'
 import { awardMilestones } from '@/lib/study-insights'
 import { createDeviceSession } from './device-sessions'
 import { getEnv, supabaseConfigured } from './env'
-import { isAllowedSignInEmail, SIGNIN_CLOSED_MESSAGE, SIGNUP_CLOSED_MESSAGE } from './private-access'
+import { isAdminEmail, isAllowedSignInEmail, SIGNIN_CLOSED_MESSAGE, SIGNUP_CLOSED_MESSAGE } from './private-access'
 
 type PbUser = {
   id: string
@@ -143,13 +143,13 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     check(isAllowedSignInEmail((u as PbUser).email), 'Account unavailable')
     delete b.progress
     if (b.uid && String(b.uid) !== uid) {
-      check(['admin', 'superadmin'].includes((u as PbUser).role), 'Account unavailable')
+      check(['admin', 'superadmin'].includes((u as PbUser).role) && isAdminEmail((u as PbUser).email), 'Account unavailable')
     }
   }
 
   const user = u as PbUser
   const paid = true
-  const staff = !guest && ['admin', 'superadmin'].includes(user.role)
+  const staff = !guest && ['admin', 'superadmin'].includes(user.role) && isAdminEmail(user.email)
   const plan = 'medai'
   let p: Progress = user.progress?.tests ? user.progress : fresh()
   if (!p.modules) p.modules = {}
@@ -165,7 +165,7 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
       return {
         profileComplete: false,
         username: user.username,
-        role: user.role,
+        role: staff ? user.role : 'student',
         plan: 'medai',
         rev: user.rev,
         progress: p,
@@ -723,7 +723,7 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     fullName: user.full_name,
     college: user.college,
     expires: user.expires,
-    role: user.role,
+    role: staff ? user.role : 'student',
     exam: user.exam,
     plan,
     rev: user.rev,

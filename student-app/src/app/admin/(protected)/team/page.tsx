@@ -10,7 +10,7 @@ export default async function AdminTeamPage() {
     <>
       <h1 className="pb-page-title">Administrators</h1>
       <p className="pb-helper">
-        Invite Sarah via register, then promote her role here (superadmin only) or run SQL.
+        Only arsalanrs005@gmail.com can open this portal.
       </p>
       <section className="pb-panel">
         <table className="pb-admin-table">

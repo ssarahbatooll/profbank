@@ -4,7 +4,8 @@
 
 - Email + password via Supabase Auth; Student ID login resolves to account email
 - Public registration is closed. `POST /api/auth/sign-up` returns 403.
-- Sign-in: email + password, and only for allowlisted emails. Default allowlist is the owner account, `arsalanr839@gmail.com`, and `va500ke@gmail.com`. Add later emails with `PRIVATE_ACCESS_EMAILS`.
+- Sign-in: email + password, and only for allowlisted emails. Default allowlist is the owner account, `arsalanrs005@gmail.com`, `arsalanr839@gmail.com`, and `va500ke@gmail.com`. Add later emails with `PRIVATE_ACCESS_EMAILS`.
+- Admin portal: only `arsalanrs005@gmail.com` can open `/admin`. Other allowlisted accounts stay students.
 - Password recovery and change password
 - **Multiple signed-in screens:** phone, laptop, and extra browsers stay signed in together. A session ends only when that device signs out, or when all devices are signed out.
 - Rolling long-lived `pb_session` + refresh token; access token refreshed via `GET /api/auth/session` while the device session remains unrevoked.

@@ -45,7 +45,7 @@ SUPERADMIN_PROMOTE_CONFIRM=yes
 | Role | Access |
 |------|--------|
 | `superadmin` | Full platform, pricing, team, audit, system health, payment verify |
-| `admin` (Sarah) | Students, academics, subscriptions, payments read, community — no infra secrets |
+| `admin` | Unused while `arsalanrs005@gmail.com` is the only admin email |
 | `student` | No `/admin` (server returns 401 / redirect login) |
 
 Authorization is enforced in `requireAdmin()`, `/api/admin`, and Supabase service role (RLS deny-by-default).

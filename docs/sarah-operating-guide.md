@@ -1,10 +1,12 @@
-# Sarah — daily operating guide
+# Admin daily operating guide
+
+The only admin email is `arsalanrs005@gmail.com`.
 
 ## Sign in
 
-1. Open the student login page.
-2. Enter your **Student ID** (username) and password.
-3. You are taken to the **admin dashboard** when your account role is `admin`.
+1. Open `/admin/login`.
+2. Enter the admin email or **Student ID** (username) and password.
+3. You are taken to the **admin dashboard**.
 
 ## What you can do without a developer
 

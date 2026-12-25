@@ -11,7 +11,7 @@ Start here for production development.
 | [architecture.md](./architecture.md) | System overview |
 | [production-readiness.md](./production-readiness.md) | Launch gate |
 | [local-development.md](./local-development.md) | Dev commands |
-| [admin-guide.md](./admin-guide.md) | For Sarah |
+| [admin-guide.md](./admin-guide.md) | For the admin account |
 | [vercel-deployment.md](./vercel-deployment.md) | Deploy steps |
 
 **Private:** `reference-screenshots/` — not for public deploy.

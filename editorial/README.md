@@ -19,7 +19,7 @@ Run python3 build.py from this directory to regenerate derived files. Run node s
 Keep this folder outside the Vercel web root. records.js contains every answer. Never deploy this editor, commit the master to a public repository or send raw OCR to MedAI. Build authenticated admin revision storage separately. Validate imported edits server-side, retain immutable source IDs and revision history, require clinical approval and rights clearance, then publish approved revisions alone. Never use a proposed key for scoring until approved. Pin attempts to revision IDs.
 
 Product backlog in order
-1. Supabase accounts, username, DMC or DIMC and expected exam date. Student, Sarah admin and Arsalan superadmin roles assigned by server. Test isolation on two accounts and two devices.
+1. Supabase accounts, username, DMC or DIMC and expected exam date. Student roles assigned by server. Only `arsalanrs005@gmail.com` is admin. Test isolation on two accounts and two devices.
 2. Approved demo subset, tutor and timed sessions, durable per-answer saves with retry IDs, resume, reports, planner, notes, flashcards and moderated discussions. Score server-side. Keep keys out of unanswered responses.
 3. AbhiPay only. Both monthly plans unlock every published MCQ. First paid month PKR 1,000 or 2,500 with MedAI. Confirm renewal prices and merchant integration before checkout. Verify payment and process each transaction once.
 4. Question-specific MedAI side panel and mobile sheet. Verify model availability and pricing before enabling. Enforce server-side access, usage reservations and a shared USD 5 pilot cap. No funds or credentials supplied in this package.

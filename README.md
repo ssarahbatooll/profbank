@@ -10,11 +10,11 @@ Open http://127.0.0.1:3000 for the local practice shell. The signed-in app is a 
 
 ## Accounts and hosting
 
-1. Use the dedicated Supabase project. Run db/setup.sql once as owner. Public signup is closed. Only allowlisted emails can sign in. The default allowlist is the owner account, `arsalanr839@gmail.com`, and `va500ke@gmail.com`. Additional emails can be added later with `PRIVATE_ACCESS_EMAILS`. Re-login after access token expiry. For local configured testing copy web/.env.example to web/.env, populate private values and run node --env-file=.env local.js inside web.
-2. Keep the owner account as admin. Do not open public registration.
+1. Use the dedicated Supabase project. Run db/setup.sql once as owner. Public signup is closed. Only allowlisted emails can sign in. The default allowlist is the owner account, `arsalanrs005@gmail.com`, `arsalanr839@gmail.com`, and `va500ke@gmail.com`. Additional emails can be added later with `PRIVATE_ACCESS_EMAILS`. Re-login after access token expiry. For local configured testing copy web/.env.example to web/.env, populate private values and run node --env-file=.env local.js inside web.
+2. Keep `arsalanrs005@gmail.com` as the only admin account. Do not open public registration.
 
 3. Deploy only web as Vercel project root using the Other preset, public as static output and api/study.js as Node function. Keep all variables server-only. Never put editorial, db, private data or credentials into public assets or client bundles. Confirm that the app route and /api/study work in preview first.
-4. Sarah can list and suspend students, moderate posts and use the separate offline editor. Arsalan also activates payments. Blocked accounts cannot use signed-in APIs. No credentials, admin accounts or projects were provisioned.
+4. Only `arsalanrs005@gmail.com` can list and suspend students, moderate posts, and use the admin portal. Blocked accounts cannot use signed-in APIs. No credentials, admin accounts or projects were provisioned.
 
 ## Content
 
