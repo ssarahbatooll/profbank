@@ -15,6 +15,7 @@ const DEFAULT_ALLOWED = [
   'taimoorfaheem@gmail.com',
 ]
 export const ADMIN_EMAIL = 'arsalanrs005@gmail.com'
+export const COMMUNITY_ADMIN_EMAIL = 'ssarahbatooll@gmail.com'
 
 export const SIGNUP_CLOSED_MESSAGE = 'Registration is closed.'
 export const SIGNIN_CLOSED_MESSAGE = 'This account cannot sign in.'
@@ -28,6 +29,10 @@ export function allowedSignInEmails(): string[] {
     return [...new Set([...listed, 'pb.practice.e2e@example.test'])]
   }
   return listed
+}
+
+export function isCommunityAdminEmail(email: string | null | undefined): boolean {
+  return String(email ?? '').trim().toLowerCase() === COMMUNITY_ADMIN_EMAIL
 }
 
 export function isAdminEmail(email: string | null | undefined): boolean {

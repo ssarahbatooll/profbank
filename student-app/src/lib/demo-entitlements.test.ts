@@ -14,6 +14,8 @@ describe('study entitlements', () => {
     expect(e.questionAccess).toBe('full')
     expect(e.paid).toBe(true)
     expect(e.medaiEnabled).toBe(false)
+    expect(e.communityAccess).toBe('full')
+    expect(e.paid).toBe(true)
   })
 
   it('counts unique attempts', () => {

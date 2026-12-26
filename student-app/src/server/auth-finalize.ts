@@ -66,6 +66,7 @@ export async function ensurePbUserAfterOAuth(userId: string, email: string | und
 
 export function redirectAfterAuth(profile: PbProfileRow): string {
   if (profile.blocked) throw new Error('Account unavailable')
+  if (profile.role === 'admin' || profile.role === 'superadmin') return '/study'
   if (profile.profile_complete === false) return '/complete-profile'
   if (!profile.demo_onboarded) return '/onboarding'
   return '/study'

@@ -6,7 +6,7 @@ export type LockinDocSession = { userId: string; sessionId: string }
 
 export type LockinDocSessionDenial = {
   ok: false
-  code: 'SESSION_REVOKED' | 'SESSION_EXPIRED' | 'SESSION_MISSING' | 'SESSION_INVALID'
+  code: 'SESSION_REVOKED' | 'SESSION_EXPIRED' | 'SESSION_MISSING' | 'SESSION_INVALID' | 'SESSION_UNAVAILABLE'
   message: string
 }
 
@@ -35,6 +35,13 @@ export async function requireLockinDocSessionDetailed(): Promise<LockinDocSessio
   if (status === 'expired') {
     void renewSessionCookie(session.uid, session.sid)
     return { ok: true, userId: session.uid, sessionId: session.sid }
+  }
+  if (status === 'unavailable') {
+    return {
+      ok: false,
+      code: 'SESSION_UNAVAILABLE',
+      message: 'Connection problem. Try again in a moment.',
+    }
   }
   return { ok: false, code: 'SESSION_INVALID', message: 'Sign in again.' }
 }

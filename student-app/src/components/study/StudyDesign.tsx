@@ -11,7 +11,7 @@ import { useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import type { Progress } from '@/lib/engine'
 import { communityUnreadLabel } from '@/lib/community-unread'
-import { coverageLabel, DAILY_FLASHCARDS, DAILY_QUESTIONS, drCatGreeting, examDays, milestones, milestoneName, shiftDate, studyDate, studyInsights, type CatalogItem } from '@/lib/study-insights'
+import { coverageLabel, DAILY_FLASHCARDS, DAILY_QUESTIONS, examDays, milestones, milestoneName, shiftDate, studyDate, studyGreeting, studyInsights, type CatalogItem } from '@/lib/study-insights'
 
 export const icons: Record<string, LucideIcon> = {
   Dashboard: LayoutDashboard,
@@ -204,13 +204,14 @@ export function ActivityCalendar({ insights, length = 28 }: { insights: ReturnTy
   )
 }
 
-export function StudyOverview({ name, guest, exam, catalog, catalogCount, meta, progress, mode, limit, onGo, onPractice, onModule }: {
+export function StudyOverview({ name, guest, exam, catalog, catalogCount, meta, progress, mode, limit, onGo, onPractice, onModule, withDrCat = false }: {
   name?: string; guest: boolean; exam?: string; catalog: CatalogItem[];
   meta?: { subject: string; publishedCount: number; demoAvailable?: number }[]; progress: Progress;
   catalogCount?: number;
   mode: 'home' | 'performance'; limit?: number;
   onGo: (view: string) => void; onPractice: (filters?: { subject?: string; pool?: string }) => void;
   onModule?: (subject: string) => void;
+  withDrCat?: boolean;
 }) {
   const s = studyInsights(progress, catalog)
   const bankSize = catalog.length || catalogCount || (meta ?? []).reduce((sum, row) => sum + (row.publishedCount || 0), 0)
@@ -276,7 +277,7 @@ export function StudyOverview({ name, guest, exam, catalog, catalogCount, meta, 
   }
   return <>
     <PageIntro label={guest ? 'Guest preview · Final-year MBBS' : 'Your study space · Final-year MBBS'}
-      title={guest ? 'Try LockinDoc' : drCatGreeting(name)}
+      title={guest ? 'Try LockinDoc' : studyGreeting(name, withDrCat)}
       description="Practice with purpose. Understand the reasoning." />
     <section className="pb-hero pb-study-hero">
       <div><p className="pb-eyebrow">{active ? 'Continue practice' : 'Your next study session'}</p>

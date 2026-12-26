@@ -4,7 +4,7 @@ import { mergeProgress } from '@/lib/merge-progress'
 import { awardMilestones } from '@/lib/study-insights'
 import { createDeviceSession } from './device-sessions'
 import { getEnv, supabaseConfigured } from './env'
-import { isAdminEmail, isAllowedSignInEmailNow, SIGNIN_CLOSED_MESSAGE, SIGNUP_CLOSED_MESSAGE } from './private-access'
+import { isAdminEmail, isAllowedSignInEmailNow, isCommunityAdminEmail, SIGNIN_CLOSED_MESSAGE, SIGNUP_CLOSED_MESSAGE } from './private-access'
 
 type PbUser = {
   id: string
@@ -220,27 +220,46 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     return { ok: true }
   }
 
-  if (b.op === 'forum' || b.op === 'post' || b.op === 'delete') {
+  if (b.op === 'forum' || b.op === 'post' || b.op === 'delete' || b.op === 'pin' || b.op === 'unpin') {
     check(!guest, 'Sign in to join discussions.')
+    const communityAdmin = isCommunityAdminEmail(user.email)
     if (b.op === 'post') {
-      check(paid, 'Posting in discussions requires an active subscription.')
-      check(typeof b.text === 'string' && b.text.trim() && b.text.length <= 1200)
+      const text = typeof b.text === 'string' ? b.text.trim() : ''
+      const imagePath = typeof b.imagePath === 'string' ? b.imagePath.trim() : ''
+      check(text.length <= 1200)
+      if (imagePath) {
+        check(communityAdmin, 'Only the community admin can add a picture.')
+        const { isOwnedCommunityImagePath } = await import('./community-media')
+        check(isOwnedCommunityImagePath(user.id, imagePath), 'Could not attach that picture.')
+      }
+      check(text || imagePath, 'Write a message or add a picture.')
       await db('posts', {
         author: user.id,
         username: user.username,
-        body: (b.text as string).trim(),
+        body: text,
         parent: b.parent || null,
+        image_path: imagePath || null,
       })
     }
     if (b.op === 'delete') {
       check(staff && /^[a-f0-9-]{36}$/.test(String(b.id)))
       await db('posts?id=eq.' + b.id, null, 'DELETE')
     }
+    if (b.op === 'pin' || b.op === 'unpin') {
+      check(communityAdmin, 'Only the community admin can pin a thread.')
+      check(/^[a-f0-9-]{36}$/.test(String(b.id)))
+      const rows = (await db(
+        'posts?id=eq.' + enc(String(b.id)) + '&select=id,parent&limit=1',
+      )) as { id: string; parent: string | null }[]
+      check(rows[0] && !rows[0].parent, 'Only a discussion thread can be pinned.')
+      await db('posts?id=eq.' + b.id, { pinned: b.op === 'pin' }, 'PATCH')
+    }
     const { markCommunityRead } = await import('./community-unread')
     await markCommunityRead(db, user.id).catch(() => null)
     return {
-      posts: await db('posts?select=id,username,body,parent,created&order=created.desc&limit=100'),
+      posts: await db('posts?select=id,username,body,parent,created,pinned,image_path&order=pinned.desc,created.desc&limit=100'),
       communityUnread: 0,
+      communityAdmin,
     }
   }
 
@@ -326,6 +345,8 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     b.op !== 'forum' &&
     b.op !== 'post' &&
     b.op !== 'delete' &&
+    b.op !== 'pin' &&
+    b.op !== 'unpin' &&
     b.op !== 'billing' &&
     b.op !== 'onboard' &&
     b.op !== 'admin' &&
@@ -768,6 +789,7 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     demoAttempted: uniqueDemoAttempts(p).size,
     catalogCount: catalogMeta.reduce((sum, row) => sum + (paid ? row.publishedCount : row.demoAvailable ?? 0), 0),
     communityUnread: 0,
+    communityAdmin: !guest && isCommunityAdminEmail(user.email),
   }
   if (!guest && b.op === 'load') {
     const { loadCommunityUnread } = await import('./community-unread')

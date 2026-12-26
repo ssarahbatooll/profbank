@@ -33,6 +33,12 @@ export function drCatGreeting(name?: string, now = Date.now()) {
   return name ? `${hello} from Dr Cat, ${name}.` : `${hello} from Dr Cat.`
 }
 
+export function studyGreeting(name?: string, withDrCat = true, now = Date.now()) {
+  if (withDrCat) return drCatGreeting(name, now)
+  const hello = greeting(now)
+  return name ? `${hello}, ${name}.` : `${hello}.`
+}
+
 const DR_CAT_RIGHT = [
   'Meow! Good job, {name}. You’re almost as smart as me.',
   'Purr-fect, {name}! I’m doing a tiny happy dance.',

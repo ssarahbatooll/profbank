@@ -5,12 +5,20 @@ import { useEffect, useState } from 'react'
 
 export default function CompleteProfilePage() {
   const [email, setEmail] = useState('')
+  const [fullName, setFullName] = useState('')
+  const [college, setCollege] = useState('DIMC')
+  const [exam, setExam] = useState('2027-02-01')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     void (async () => {
-      const session = await fetch('/api/auth/session', { credentials: 'include' }).then((r) => r.json())
+      const sessionRes = await fetch('/api/auth/session', { credentials: 'include' })
+      const session = await sessionRes.json()
+      if (sessionRes.status === 503) {
+        setError('Connection problem. Refresh to finish your profile.')
+        return
+      }
       if (!session.ok) {
         window.location.replace('/')
         return
@@ -25,6 +33,9 @@ export default function CompleteProfilePage() {
           return
         }
         setEmail(d.email ?? '')
+        if (d.fullName) setFullName(String(d.fullName))
+        if (d.college === 'DMC' || d.college === 'DIMC') setCollege(d.college)
+        if (d.exam) setExam(String(d.exam).slice(0, 10))
       })
       .catch(() => setError('Sign in again to finish your LockinDoc profile.'))
     })()
@@ -71,25 +82,25 @@ export default function CompleteProfilePage() {
           </p>
           <h1 className="pb-auth-title">Complete your LockinDoc profile</h1>
           <p className="pb-helper">
-            Google verified your email{email ? ` (${email})` : ''}. Add your name, college, and exam date to finish
-            setting up your account.
+            {email ? `Signed in as ${email}. ` : ''}Add your name, college, and exam date to start studying.
+            Your progress will stay saved on this account.
           </p>
           <form onSubmit={onSubmit} className="pb-flow">
             <label>
               Full name
-              <input name="fullName" className="pb-input" required minLength={2} maxLength={80} autoComplete="name" />
+              <input name="fullName" className="pb-input" required minLength={2} maxLength={80} autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} />
             </label>
             <div className="pb-form-grid">
               <label>
                 College
-                <select name="college" className="pb-select" required defaultValue="DIMC">
+                <select name="college" className="pb-select" required value={college} onChange={(e) => setCollege(e.target.value)}>
                   <option value="DIMC">DIMC</option>
                   <option value="DMC">DMC</option>
                 </select>
               </label>
               <label>
                 Exam date
-                <input name="exam" type="date" className="pb-input" required />
+                <input name="exam" type="date" className="pb-input" required value={exam} onChange={(e) => setExam(e.target.value)} />
               </label>
             </div>
             <button type="submit" className="pb-button-primary pb-button-block" disabled={busy}>

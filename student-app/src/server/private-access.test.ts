@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isAdminEmail, isAllowedSignInEmail } from './private-access'
+import { isAdminEmail, isAllowedSignInEmail, isCommunityAdminEmail } from './private-access'
 
 describe('private access', () => {
   it('allows the owner account', () => {
@@ -25,5 +25,12 @@ describe('private access', () => {
     expect(isAdminEmail('ssarahbatooll@gmail.com')).toBe(false)
     expect(isAdminEmail('arsalanr839@gmail.com')).toBe(false)
     expect(isAdminEmail('va500ke@gmail.com')).toBe(false)
+  })
+
+  it('treats Sarah as the community admin', () => {
+    expect(isCommunityAdminEmail('ssarahbatooll@gmail.com')).toBe(true)
+    expect(isCommunityAdminEmail('SSArahbatooll@gmail.com')).toBe(true)
+    expect(isCommunityAdminEmail('arsalanrs005@gmail.com')).toBe(false)
+    expect(isCommunityAdminEmail('taimoorfaheem@gmail.com')).toBe(false)
   })
 })

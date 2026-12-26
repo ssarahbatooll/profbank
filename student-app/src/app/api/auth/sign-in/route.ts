@@ -4,6 +4,7 @@ import { clearSessionCookie, setRefreshCookie, setSessionCookie } from '@/server
 import { startUserSession } from '@/server/study'
 import { passwordGrant } from '@/server/supabase-admin-fetch'
 import { resolveEmailForStudentId } from '@/server/supabase'
+import { loadPbProfile, redirectAfterAuth } from '@/server/auth-finalize'
 import { isAdminEmail, isAllowedSignInEmailNow, SIGNIN_CLOSED_MESSAGE } from '@/server/private-access'
 import { NextResponse } from 'next/server'
 
@@ -94,6 +95,9 @@ export async function POST(req: Request) {
           redirectTo = '/change-password'
         } else if (destination === 'admin' && isAdminEmail(email) && (role === 'admin' || role === 'superadmin')) {
           redirectTo = '/admin/dashboard'
+        } else {
+          const profile = await loadPbProfile(auth.user.id)
+          if (profile) redirectTo = redirectAfterAuth(profile)
         }
       }
     }

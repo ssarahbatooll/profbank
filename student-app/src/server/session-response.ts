@@ -3,6 +3,12 @@ import { NextResponse } from 'next/server'
 import type { LockinDocSessionDenial } from './require-session'
 
 export function jsonSessionDenied(denial: LockinDocSessionDenial) {
+  if (denial.code === 'SESSION_UNAVAILABLE') {
+    return NextResponse.json(
+      { error: denial.message, code: 'SERVICE_UNAVAILABLE' },
+      { status: 503, headers: { 'Retry-After': '1', 'Cache-Control': 'no-store' } },
+    )
+  }
   const status = denial.code === 'SESSION_REVOKED' ? 409 : 401
   return NextResponse.json(
     { error: denial.message, code: denial.code as SessionErrorCode },

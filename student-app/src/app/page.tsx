@@ -1,8 +1,22 @@
 import { LoginForm } from '@/components/LoginForm'
 import { LockinDocLogo } from '@/components/brand/LockinDocLogo'
 import { ThemeToggle } from '@/components/study/ThemeToggle'
+import { loadPbProfile, redirectAfterAuth } from '@/server/auth-finalize'
+import { requireLockinDocSessionDetailed } from '@/server/require-session'
+import { redirect } from 'next/navigation'
 
-export default function LoginPage() {
+export default async function LoginPage() {
+  const session = await requireLockinDocSessionDetailed()
+  if (session.ok) {
+    const profile = await loadPbProfile(session.userId)
+    if (!profile?.blocked) {
+      if (profile) redirect(redirectAfterAuth(profile))
+      redirect('/study')
+    }
+  } else if (session.code === 'SESSION_UNAVAILABLE') {
+    redirect('/study')
+  }
+
   return (
     <main>
       <div className="pb-auth-shell">
@@ -22,8 +36,8 @@ export default function LoginPage() {
           <LoginForm />
 
           <p className="pb-helper" style={{ marginTop: 20 }}>
-            Your account works on your phone, tablet and laptop. Log out on shared
-            devices when you finish studying.
+            You stay signed in on this phone, tablet or laptop until you sign out.
+            Your answers stay saved on your account.
           </p>
         </div>
       </div>

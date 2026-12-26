@@ -46,6 +46,7 @@ type Data = {
   catalogMeta?: { subject: string; publishedCount: number; demoAvailable?: number; locked?: boolean }[]
   medaiMonthlyRemaining?: number
   communityUnread?: number
+  communityAdmin?: boolean
 }
 type Result = Partial<Data> & {
   error?: string
@@ -681,7 +682,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
           {needsSignIn ? <Link className="pb-button-ghost" href="/">Sign in</Link> : <button className="pb-button-ghost" onClick={() => view === 'Plans' || view === 'Discussion' ? void loadSection(view) : void reload()}>Refresh</button>}
           <button className="pb-icon-button" aria-label="Dismiss error" onClick={() => setError('')}><X aria-hidden="true" /></button></div></div>}
         {(view === 'Dashboard' || view === 'Performance') && <StudyOverview name={name} guest={guest} exam={data.exam} catalog={data.catalog} catalogCount={data.catalogCount} meta={data.catalogMeta} progress={p}
-          mode={view === 'Dashboard' ? 'home' : 'performance'} limit={ent?.paid ? undefined : ent?.questionLimit} onGo={go} onPractice={practice} onModule={(subject) => void openModule(subject)} />}
+          mode={view === 'Dashboard' ? 'home' : 'performance'} limit={ent?.paid ? undefined : ent?.questionLimit} onGo={go} onPractice={practice} onModule={(subject) => void openModule(subject)} withDrCat={!guest && !!ent?.medaiEnabled} />}
         {view === 'Create test' && (
           <PracticeHub
             catalog={data.catalog}
@@ -842,8 +843,9 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
           onRemove={(index) => void mutate(view === 'Planner' ? 'tasks' : 'cards', { index, remove: true }, 'Removed.')} />}
         {view === 'Notebook' && <Notebook progress={p} question={question} busy={busy} onSave={(id, text) => void hooks.onNote?.(id, text)} onPractice={() => practice()} />}
         {view === 'Bookmarks' && <Bookmarks flags={p.flags} question={question} busy={busy} onRemove={(id) => void hooks.onBookmark(id)} onPractice={() => practice({ pool: p.flags.length ? 'Marked' : 'All' })} />}
-        {view === 'Discussion' && <Community posts={posts} loading={sectionLoading} canPost={!!ent?.paid} staff={data.role !== 'student'} busy={busy}
-          onPost={(text, parent) => mutate('post', { text, parent }, 'Discussion posted.', (r) => setPosts(r.posts ?? []))}
+        {view === 'Discussion' && <Community posts={posts} loading={sectionLoading} canPost={!guest} staff={data.role !== 'student'} communityAdmin={!!data.communityAdmin} busy={busy}
+          onPost={(text, parent, imagePath) => mutate('post', { text, parent, imagePath }, 'Discussion posted.', (r) => setPosts(r.posts ?? []))}
+          onPin={(id, pinned) => { void mutate(pinned ? 'pin' : 'unpin', { id }, pinned ? 'Thread pinned.' : 'Thread unpinned.', (r) => setPosts(r.posts ?? [])) }}
           onDelete={(id) => { if (window.confirm('Remove this discussion?')) void mutate('delete', { id }, 'Post removed.', (r) => setPosts(r.posts ?? [])) }} />}
         {view === 'Achievements' && <Achievements progress={p} />}
         {view === 'Account' && (

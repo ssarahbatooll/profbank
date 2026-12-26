@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fresh, type Test } from './engine'
-import { awardMilestones, comparableImprovement, coverageLabel, drCatGreeting, drCatReaffirmation, examDays, greeting, studyDate, studyInsights } from './study-insights'
+import { awardMilestones, comparableImprovement, coverageLabel, drCatGreeting, drCatReaffirmation, examDays, greeting, studyDate, studyGreeting, studyInsights } from './study-insights'
 
 const start = Date.parse('2026-12-22T18:55:00Z')
 const round = (answers: Test['answers'], started = start): Test => ({
@@ -19,6 +19,7 @@ describe('Karachi study calendar', () => {
     expect(greeting(Date.parse('2026-12-23T08:00:00Z'))).toBe('Good afternoon')
     expect(greeting(Date.parse('2026-12-23T13:00:00Z'))).toBe('Good evening')
     expect(drCatGreeting('va500ke', Date.parse('2026-12-23T03:00:00Z'))).toBe('Good morning from Dr Cat, va500ke.')
+    expect(studyGreeting('Taimoor', false, Date.parse('2026-12-23T03:00:00Z'))).toBe('Good morning, Taimoor.')
     expect(examDays('2026-12-22', start + 5 * 60_000)).toBeNull()
   })
 

@@ -2,7 +2,7 @@ import { AppError } from '@/lib/engine'
 import { SESSION_REVOKED_MESSAGE } from '@/lib/session-codes'
 import { getDeviceSessionStatus, touchDeviceSession } from '@/server/device-sessions'
 import { SessionRevokedError } from '@/server/require-session'
-import { jsonSessionDenied } from '@/server/session-response'
+import { jsonServiceUnavailable, jsonSessionDenied } from '@/server/session-response'
 import { readSessionCookie, renewSessionCookie } from '@/server/session'
 import { isAllowedSignInEmailNow } from '@/server/private-access'
 import { loadStudyUser, runStudy, type StudyBody } from '@/server/study'
@@ -38,6 +38,9 @@ export async function POST(req: Request) {
         code: 'SESSION_REVOKED',
         message: SESSION_REVOKED_MESSAGE,
       })
+    }
+    if (status === 'unavailable') {
+      return jsonServiceUnavailable()
     }
     if ((status !== 'active' && status !== 'expired') || !user) {
       return jsonSessionDenied({ ok: false, code: 'SESSION_INVALID', message: 'Sign in again.' })

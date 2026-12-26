@@ -15,7 +15,12 @@ export default function OnboardingPage() {
 
   useEffect(() => {
     void (async () => {
-      const session = await fetch('/api/auth/session', { credentials: 'include' }).then((r) => r.json())
+      const sessionRes = await fetch('/api/auth/session', { credentials: 'include' })
+      const session = await sessionRes.json()
+      if (sessionRes.status === 503) {
+        setError('Connection problem. Refresh to continue.')
+        return
+      }
       if (!session.ok) {
         window.location.replace('/')
         return

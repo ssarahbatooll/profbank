@@ -217,6 +217,9 @@ progress::-moz-progress-bar { background: var(--pb-primary); border-radius: 20px
 .pb-week strong { font-size: 1.2rem; }
 .pb-week span { color: var(--pb-text-muted); }
 .pb-thread { border-inline-start: 2px solid var(--pb-border); padding-inline-start: 14px; }
+.pb-community-pinned { border-color: var(--pb-primary); }
+.pb-community-image { display: block; width: min(100%, 420px); max-height: 360px; object-fit: contain; border-radius: 10px; background: var(--pb-tint); }
+.pb-community-upload { display: inline-flex; align-items: center; gap: 8px; width: fit-content; cursor: pointer; }
 .pb-profile { display: flex; flex-wrap: wrap; gap: 14px 28px; }
 .pb-profile dt { font-size: .84rem; color: var(--pb-text-muted); }
 .pb-profile dd { font-weight: 700; }

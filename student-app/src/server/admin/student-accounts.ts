@@ -119,8 +119,6 @@ export async function resetStudentPassword(ctx: AdminContext, studentId: string,
   assertPassword(password)
   const student = await loadStudent(studentId)
   await adminUpdatePassword(student.id, password)
-  const { revokeAllDeviceSessions } = await import('../device-sessions')
-  await revokeAllDeviceSessions(student.id).catch(() => null)
   await writeAudit(ctx, {
     action: 'student.password_reset',
     target_type: 'student',

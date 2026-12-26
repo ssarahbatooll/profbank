@@ -32,28 +32,32 @@ export async function createDeviceSession(userId: string, userAgent?: string | n
   return sid
 }
 
-export type DeviceSessionStatus = 'active' | 'revoked' | 'expired' | 'missing' | 'foreign'
+export type DeviceSessionStatus = 'active' | 'revoked' | 'expired' | 'missing' | 'foreign' | 'unavailable'
 
 export async function getDeviceSessionStatus(
   userId: string,
   sessionId: string,
 ): Promise<DeviceSessionStatus> {
-  const env = getEnv()
-  const r = await fetch(
-    `${env.SUPABASE_URL}/rest/v1/pb_device_sessions?id=eq.${encodeURIComponent(sessionId)}&select=user_id,revoked_at,expires_at&limit=1`,
-    { headers: headers() },
-  )
-  if (!r.ok) return 'missing'
-  const rows = (await r.json()) as {
-    user_id: string
-    revoked_at: string | null
-    expires_at: string
-  }[]
-  const row = rows[0]
-  if (!row) return 'missing'
-  if (row.user_id !== userId) return 'foreign'
-  if (row.revoked_at) return 'revoked'
-  return 'active'
+  try {
+    const env = getEnv()
+    const r = await fetch(
+      `${env.SUPABASE_URL}/rest/v1/pb_device_sessions?id=eq.${encodeURIComponent(sessionId)}&select=user_id,revoked_at,expires_at&limit=1`,
+      { headers: headers() },
+    )
+    if (!r.ok) return 'unavailable'
+    const rows = (await r.json()) as {
+      user_id: string
+      revoked_at: string | null
+      expires_at: string
+    }[]
+    const row = rows[0]
+    if (!row) return 'missing'
+    if (row.user_id !== userId) return 'foreign'
+    if (row.revoked_at) return 'revoked'
+    return 'active'
+  } catch {
+    return 'unavailable'
+  }
 }
 
 export async function validateDeviceSession(userId: string, sessionId: string) {
