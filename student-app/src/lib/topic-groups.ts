@@ -378,6 +378,17 @@ export function legacyTopicKeys(subject: string, mainTopic: string): string[] {
     .map((name) => `${subject}::${name}`)
 }
 
+export function relatedProgressKeys(subject: string, topic?: string | null): string[] {
+  const clean = String(topic ?? '').trim()
+  if (!clean) return [subject]
+  const main = mainTopicFor(subject, clean)
+  const keys = new Set<string>([`${subject}::${clean}`, `${subject}::${main}`])
+  if (clean === main) {
+    for (const key of legacyTopicKeys(subject, main)) keys.add(key)
+  }
+  return [...keys]
+}
+
 export function sortIdsByBookOrder(
   subject: string,
   mainTopic: string,

@@ -1,4 +1,5 @@
 import { change, check, display, fresh, sample, type Progress } from '@/lib/engine'
+import { mainTopicFor, relatedProgressKeys } from '@/lib/topic-groups'
 import { mergeProgress } from '@/lib/merge-progress'
 import { awardMilestones } from '@/lib/study-insights'
 import { createDeviceSession } from './device-sessions'
@@ -150,9 +151,10 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
   const user = u as PbUser
   const paid = true
   const staff = !guest && ['admin', 'superadmin'].includes(user.role) && isAdminEmail(user.email)
-  const plan = 'medai'
+  const plan = user.plan === 'standard' ? 'standard' : 'medai'
   let p: Progress = user.progress?.tests ? user.progress : fresh()
   if (!p.modules) p.modules = {}
+  if (!p.highlights) p.highlights = {}
 
   if (b.op === 'onboard') {
     check(!guest)
@@ -166,7 +168,7 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
         profileComplete: false,
         username: user.username,
         role: staff ? user.role : 'student',
-        plan: 'medai',
+        plan: user.plan === 'standard' ? 'standard' : 'medai',
         rev: user.rev,
         progress: p,
         bank: [],
@@ -303,7 +305,7 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
   } = await import('./practice')
   const { nextEligibleIndex } = await import('@/lib/module-resume')
   const demoBank = (poolItems.length ? poolItems : sample) as typeof sample
-  const moduleRead = ['module_open', 'module_goto', 'module_answer', 'module_skip', 'questions', 'review', 'answer', 'flag', 'note'].includes(String(b.op))
+  const moduleRead = ['module_open', 'module_goto', 'module_answer', 'module_skip', 'questions', 'review', 'answer', 'flag', 'note', 'highlight'].includes(String(b.op))
   const catalogRows =
     b.op === 'catalog'
       ? await loadCatalogRows(db, paid, demoBank as import('./study-bank').BankRow[])
@@ -456,7 +458,7 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     let storedStamp: string | null = null
     if (!guest && subject) {
       const storedPromise = topic
-        ? loadGroupedStoredModule(db, user.id, progressKey, subject, topic, p.modules)
+        ? loadGroupedStoredModule(db, user.id, progressKey, subject, mainTopicFor(subject, topic), p.modules)
         : loadStoredModule(db, user.id, progressKey)
       const idsPromise =
         b.op === 'module_answer' || b.op === 'module_skip'
@@ -467,6 +469,15 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
         const { updatedAt, ...state } = stored
         storedStamp = updatedAt ?? null
         p.modules![progressKey] = state
+      }
+      if (topic) {
+        for (const key of relatedProgressKeys(subject, topic)) {
+          if (key === progressKey || p.modules?.[key]) continue
+          const related = await loadStoredModule(db, user.id, key)
+          if (!related) continue
+          const { updatedAt: _stamp, ...relatedState } = related
+          p.modules![key] = relatedState
+        }
       }
     } else if (!guest && (b.op === 'questions' || b.op === 'review')) {
       try {
@@ -577,6 +588,13 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     if (!guest) {
       if (b.op === 'module_answer' || b.op === 'module_skip') {
         await persistModuleProgress(user.id, progressKey, state, true, storedStamp)
+      } else if (b.restart === true) {
+        await persistModuleProgress(user.id, progressKey, state, true, storedStamp, true)
+        for (const key of relatedProgressKeys(subject, topic)) {
+          if (key === progressKey) continue
+          const related = p.modules?.[key]
+          if (related) await persistModuleProgress(user.id, key, related, true, null, true)
+        }
       } else {
         void persistModuleProgress(user.id, progressKey, state, false, storedStamp)
       }
@@ -622,6 +640,7 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     }
     return {
       rev: user.rev,
+      progress: p,
       module: { subject, topic, ...state },
       question: current ? (review && current.id === review.id ? { ...current, ...review } : current) : null,
       questions,
@@ -745,11 +764,33 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     demoAttempted: uniqueDemoAttempts(p).size,
     catalogCount: catalogMeta.reduce((sum, row) => sum + (paid ? row.publishedCount : row.demoAvailable ?? 0), 0),
   }
-  if (needsFullBank || b.op === 'start' || b.op === 'answer' || b.op === 'finish' || b.op === 'flag' || b.op === 'note') {
+  if (needsFullBank || b.op === 'start' || b.op === 'answer' || b.op === 'finish' || b.op === 'flag' || b.op === 'note' || b.op === 'highlight') {
     const slice = shown.filter((q) => poolSet.has(q.id) || p.flags.includes(q.id) || p.notes[q.id])
     out.bank = b.op === 'start' ? slice.filter((q) => q.id === p.tests[0]?.ids[0]) : slice
   }
-  if (b.op === 'flag' || b.op === 'note') {
+  if (b.op === 'flag' || b.op === 'note' || b.op === 'highlight') {
+    try {
+      const stored = (await db(
+        `module_progress?student_id=eq.${enc(user.id)}&select=subject,question_ids,position,latest`,
+      )) as {
+        subject: string
+        question_ids: string[]
+        position: number
+        latest: Record<string, { pick: number; ok: boolean; skipped: boolean; at: number }>
+      }[]
+      if (!p.modules) p.modules = {}
+      for (const row of stored) {
+        if (!row.question_ids?.length && !Object.keys(row.latest ?? {}).length) continue
+        p.modules[row.subject] = {
+          ids: row.question_ids ?? [],
+          index: row.position ?? 0,
+          latest: row.latest ?? {},
+          attempts: p.modules[row.subject]?.attempts ?? [],
+        }
+      }
+    } catch {
+      /* table may be pending */
+    }
     out.progress = p
   }
   if (b.op === 'start' && p.tests[0]) {

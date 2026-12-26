@@ -18,6 +18,17 @@ export function resolveMedaiAccess(input: {
   const monthlyLimit = input.settings.per_user_monthly_requests ?? 300
   const dailyLimit = input.settings.per_user_daily_requests ?? 50
 
+  if (input.plan === 'standard') {
+    return {
+      allowed: false,
+      reason: 'Dr Cat is not available on this account.',
+      tier: 'none',
+      monthlyLimit,
+      dailyLimit,
+      demoLifetimeLimit: 0,
+    }
+  }
+
   return {
     allowed: true,
     tier: 'medai_paid',

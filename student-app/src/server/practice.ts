@@ -9,7 +9,7 @@ import {
 import { revealQuestion, stripQuestion, type ReviewPayload } from '@/lib/review-payload'
 import type { BankRow } from './study-bank'
 import { nextEligibleIndex, resumeModuleIndex } from '@/lib/module-resume'
-import { legacyTopicKeys, sortIdsByBookOrder, topicMatches } from '@/lib/topic-groups'
+import { legacyTopicKeys, mainTopicFor, relatedProgressKeys, sortIdsByBookOrder, topicMatches } from '@/lib/topic-groups'
 import { loadItemsByIds } from './study-bank'
 import { readStudyCache, writeStudyCache } from './study-cache'
 
@@ -184,11 +184,67 @@ export async function loadGroupedStoredModule(
     merged = { ...next, ids: merged.ids.length ? merged.ids : next.ids, index: merged.index, updatedAt: merged.updatedAt }
   }
   absorb(progressModules?.[progressKey])
-  for (const key of legacyTopicKeys(subject, mainTopic)) {
-    absorb(progressModules?.[key])
-    absorb(await loadStoredModule(db, studentId, key))
+  const parentKey = `${subject}::${mainTopic}`
+  if (parentKey !== progressKey) {
+    absorb(progressModules?.[parentKey])
+    absorb(await loadStoredModule(db, studentId, parentKey))
+  } else {
+    for (const key of legacyTopicKeys(subject, mainTopic)) {
+      absorb(progressModules?.[key])
+      absorb(await loadStoredModule(db, studentId, key))
+    }
   }
   return merged
+}
+
+export function mergeRelatedLatest(
+  progress: Progress,
+  subject: string,
+  topic: string | null | undefined,
+  ids: string[],
+): { latest: ModuleState['latest']; attempts: ModuleState['attempts'] } {
+  const idSet = new Set(ids)
+  const latest: ModuleState['latest'] = {}
+  const attempts: ModuleState['attempts'] = []
+  const seen = new Set<string>()
+  for (const key of relatedProgressKeys(subject, topic)) {
+    const state = progress.modules?.[key]
+    if (!state) continue
+    for (const [id, status] of Object.entries(state.latest ?? {})) {
+      if (!idSet.has(id)) continue
+      if (!latest[id] || (status.at ?? 0) >= (latest[id].at ?? 0)) latest[id] = status
+    }
+    for (const attempt of state.attempts ?? []) {
+      if (!idSet.has(attempt.id)) continue
+      const stamp = attempt.mutationId || `${attempt.id}:${attempt.at}`
+      if (seen.has(stamp)) continue
+      seen.add(stamp)
+      attempts.push(attempt)
+    }
+  }
+  return { latest, attempts: attempts.slice(-500) }
+}
+
+export function clearRelatedAttempts(
+  progress: Progress,
+  subject: string,
+  topic: string | null | undefined,
+  ids: string[],
+) {
+  const idSet = new Set(ids)
+  const modules = moduleMap(progress)
+  for (const key of relatedProgressKeys(subject, topic)) {
+    const state = modules[key]
+    if (!state) continue
+    const latest = { ...(state.latest ?? {}) }
+    for (const id of idSet) delete latest[id]
+    modules[key] = {
+      ...state,
+      latest,
+      attempts: (state.attempts ?? []).filter((attempt) => !idSet.has(attempt.id)),
+      index: key === moduleProgressKey(subject, topic) ? 0 : state.index,
+    }
+  }
 }
 
 function moduleHeaders(minimal = false) {
@@ -205,6 +261,7 @@ export async function persistModuleProgress(
   state: ModuleState,
   required = false,
   expectedUpdatedAt?: string | null,
+  replace = false,
 ) {
   try {
     const { getEnv } = await import('./env')
@@ -226,7 +283,7 @@ export async function persistModuleProgress(
       attempts: ModuleState['attempts']
       updated_at?: string
     }[]) : [])))[0]
-    if (currentRow) {
+    if (currentRow && !replace) {
       next = mergeModuleWrites(next, {
         ids: currentRow.question_ids ?? [],
         index: next.index,
@@ -234,6 +291,8 @@ export async function persistModuleProgress(
         attempts: currentRow.attempts ?? [],
       })
       if (!stamp) stamp = currentRow.updated_at ?? null
+    } else if (currentRow && !stamp) {
+      stamp = currentRow.updated_at ?? null
     }
     for (let attempt = 0; attempt < 3; attempt++) {
       const payload = {
@@ -271,12 +330,14 @@ export async function persistModuleProgress(
           updated_at?: string
         }[]) : [])))[0]
         if (current?.question_ids?.length) {
-          next = mergeModuleWrites(next, {
-            ids: current.question_ids,
-            index: current.position ?? 0,
-            latest: current.latest ?? {},
-            attempts: current.attempts ?? [],
-          })
+          if (!replace) {
+            next = mergeModuleWrites(next, {
+              ids: current.question_ids,
+              index: current.position ?? 0,
+              latest: current.latest ?? {},
+              attempts: current.attempts ?? [],
+            })
+          }
           stamp = current.updated_at ?? null
           continue
         }
@@ -330,13 +391,16 @@ export async function openModule(input: {
     current.ids.length === published.length &&
     current.ids.every((id) => publishedSet.has(id))
   const ids = keepSession ? current.ids : published
+  if (input.restart) clearRelatedAttempts(input.progress, input.subject, input.topic, ids)
+  const related = mergeRelatedLatest(input.progress, input.subject, input.topic, ids)
   const next: ModuleState = {
     ids,
     index: 0,
-    latest: current.latest ?? {},
-    attempts: current.attempts ?? [],
+    latest: input.restart ? {} : { ...(current.latest ?? {}), ...related.latest },
+    attempts: input.restart ? [] : related.attempts.length ? related.attempts : (current.attempts ?? []),
   }
-  if (typeof input.index === 'number') next.index = input.index
+  if (input.restart) next.index = 0
+  else if (typeof input.index === 'number') next.index = input.index
   else next.index = resumeModuleIndex(ids, next.latest, keepSession ? current.index : 0)
   next.index = Math.max(0, Math.min(ids.length - 1, next.index))
   next.index = nextEligibleIndex(ids, next.index, new Set(published), next.latest)

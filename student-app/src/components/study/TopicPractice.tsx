@@ -95,12 +95,14 @@ export function TopicPicker({
   catalog,
   progress,
   onTopic,
+  onReset,
   onBack,
 }: {
   subject: string
   catalog: CatalogItem[]
   progress: Progress
   onTopic: (topic: string) => void
+  onReset?: (topic: string) => void
   onBack: () => void
 }) {
   const topics = topicSummaries(subject, catalog, progress)
@@ -137,6 +139,11 @@ export function TopicPicker({
               progress={progress}
               onTopic={onTopic}
             />
+            {onReset && row.attempted > 0 && (
+              <button type="button" className="pb-button-ghost" onClick={() => onReset(row.topic)}>
+                Reset {row.topic}
+              </button>
+            )}
           </div>
         ))}
       </div>

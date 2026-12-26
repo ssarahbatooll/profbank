@@ -5,6 +5,7 @@ import {
   hasSubtopics,
   mainTopicFor,
   questionSubtopic,
+  relatedProgressKeys,
   TOPIC_GROUPS,
   topicMatches,
 } from './topic-groups'
@@ -31,6 +32,11 @@ describe('topic groups', () => {
     expect(bankTopicsFor('Medicine I', 'Pulmonology')).toHaveLength(6)
     expect(hasSubtopics('Medicine I', 'Pulmonology')).toBe(true)
     expect(hasSubtopics('Medicine I', 'Dermatology')).toBe(false)
+    expect(relatedProgressKeys('Medicine I', 'Diseases of the Esophagus')).toEqual([
+      'Medicine I::Diseases of the Esophagus',
+      'Medicine I::Gastroenterology',
+    ])
+    expect(relatedProgressKeys('Medicine I', 'Gastroenterology')).toContain('Medicine I::Diseases of the Esophagus')
   })
 
   it('uses Examination for the Gynaecology history chapter and keeps Paediatrics as main topics', () => {

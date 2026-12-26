@@ -9,6 +9,13 @@ describe('study entitlements', () => {
     expect(e.medaiEnabled).toBe(true)
   })
 
+  it('keeps the full bank when Dr Cat is off', () => {
+    const e = resolveEntitlements({ guest: false, plan: 'standard', expires: null, demoMedaiUsed: 0 })
+    expect(e.questionAccess).toBe('full')
+    expect(e.paid).toBe(true)
+    expect(e.medaiEnabled).toBe(false)
+  })
+
   it('counts unique attempts', () => {
     const ids = uniqueDemoAttempts({
       tests: [{ ids: ['a'], answers: [{ id: 'a', pick: 0, ok: true }], started: 0, until: 0, done: true }],

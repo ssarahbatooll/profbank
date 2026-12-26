@@ -8,6 +8,8 @@ import { comparableImprovement, drCatReaffirmation, scoreOf, SUBSTANTIVE_TEST, t
 import { PRACTICE_MODULES } from '@/lib/module-practice'
 import { groupsForSubject, mainTopicFor, questionSubtopic } from '@/lib/topic-groups'
 import { EmptyState, PageIntro, ScoreRing } from './StudyDesign'
+import { Highlightable } from './Highlightable'
+import type { HighlightSpan } from '@/lib/engine'
 
 export type Question = CatalogItem & { stem: string; choices: string[]; answer?: number; why?: string; ref?: string }
 export type PracticeFilters = { subject?: string; pool?: string }
@@ -18,7 +20,9 @@ type Hooks = {
   onMedai: (q: Question) => void
   onReport?: (id: string) => void
   onNote?: (id: string, value: string) => Promise<boolean>
+  onHighlight?: (id: string, spans: HighlightSpan[]) => Promise<boolean>
   canBookmark: boolean
+  canMedai?: boolean
   name?: string
 }
 
@@ -198,7 +202,7 @@ function QuestionTools({ q, hooks, reviewed }: { q: Question; hooks: Hooks; revi
   return (
     <div className="pb-flow">
       <div className="pb-actions pb-question-tools">
-        {reviewed && <button className="pb-button-ghost" onClick={() => hooks.onMedai(q)}><Sparkles aria-hidden="true" /> Need Dr Cat help?</button>}
+        {reviewed && hooks.canMedai !== false && <button className="pb-button-ghost" onClick={() => hooks.onMedai(q)}><Sparkles aria-hidden="true" /> Need Dr Cat help?</button>}
         {hooks.canBookmark && <button className="pb-button-ghost" disabled={hooks.busy} aria-pressed={hooks.progress.flags.includes(q.id)} onClick={() => void hooks.onBookmark(q.id)}><Bookmark aria-hidden="true" /> Bookmark</button>}
         {hooks.onNote && (
           <button
@@ -230,12 +234,12 @@ export function LiveQuestion({ q, test, remaining, hooks, onAnswer, onFinish }: 
     <div className="pb-section-title"><h1>Question {test.answers.length + 1} of {test.ids.length}</h1>
       {remaining !== null && <span className="pb-badge" role="timer" aria-label="Time remaining"><Clock size={16} aria-hidden="true" />{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}</span>}</div>
     <progress aria-label="Test progress" value={test.answers.length} max={test.ids.length} />
-    <p className="stem" id="pb-stem">{q.stem}</p>
+    <p className="stem" id="pb-stem"><Highlightable id={q.id} field="stem" text={q.stem} highlights={hooks.progress.highlights} onSave={hooks.onHighlight} /></p>
     <form className="pb-flow" onSubmit={(e) => e.preventDefault()}>
       <fieldset aria-describedby="pb-stem" disabled={hooks.busy || expired}><legend className="sr-only">Choose one answer</legend>
-        {q.choices.map((choice, i) => <label key={i} className="pb-option pb-radio-option">
-          <input type="radio" name="answer" checked={i === pick} onChange={() => { setPick(i); if (!hooks.busy && !expired) onAnswer(i) }} />
-          <b aria-hidden="true">{String.fromCharCode(65 + i)}</b><span>{choice}</span></label>)}
+        {q.choices.map((choice, i) => <label key={i} className="pb-option pb-radio-option" onClick={(event) => { if (window.getSelection()?.toString()) event.preventDefault() }}>
+          <input type="radio" name="answer" checked={i === pick} onChange={() => { if (window.getSelection()?.toString()) return; setPick(i); if (!hooks.busy && !expired) onAnswer(i) }} />
+          <b aria-hidden="true">{String.fromCharCode(65 + i)}</b><Highlightable id={q.id} field={`choice-${i}`} text={choice} highlights={hooks.progress.highlights} onSave={hooks.onHighlight} /></label>)}
       </fieldset>
       <div className="pb-actions">
         <button type="button" className="pb-button-ghost" disabled={hooks.busy || expired} onClick={() => onAnswer(-1)}>Skip question</button>
@@ -253,7 +257,7 @@ export function AnswerReview({ q, answer, hooks, next, last, onRetry }: { q?: Qu
   if (!q || q.answer === undefined) {
     return (
       <article className="pb-panel pb-quiz pb-flow">
-        {q && <p className="stem">{q.stem}</p>}
+        {q && <p className="stem"><Highlightable id={q.id} field="stem" text={q.stem} highlights={hooks.progress.highlights} onSave={hooks.onHighlight} /></p>}
         {q && (
           <ol className="pb-review-options">
             {q.choices.map((choice, i) => (
@@ -290,17 +294,17 @@ export function AnswerReview({ q, answer, hooks, next, last, onRetry }: { q?: Qu
         <p>{drCatReaffirmation(answer.ok, answer.pick, q.id, hooks.name)}</p>
       </div>
     </div>
-    <p className="stem">{q.stem}</p>
+    <p className="stem"><Highlightable id={q.id} field="stem" text={q.stem} highlights={hooks.progress.highlights} onSave={hooks.onHighlight} /></p>
     <ol className="pb-review-options">
       {q.choices.map((choice, i) => {
         const correct = i === q.answer, selected = i === answer.pick
         return <li key={i} className={`pb-option ${correct ? 'good' : selected ? 'bad' : ''}`}><b aria-hidden="true">{String.fromCharCode(65 + i)}</b>
-          <span>{choice}{(correct || selected) && <small>{correct && <Check size={14} aria-hidden="true" />}{correct ? 'Correct option' : 'Your answer'}{correct && selected ? ' · your answer' : ''}</small>}</span>
+          <span><Highlightable id={q.id} field={`choice-${i}`} text={choice} highlights={hooks.progress.highlights} onSave={hooks.onHighlight} />{(correct || selected) && <small>{correct && <Check size={14} aria-hidden="true" />}{correct ? 'Correct option' : 'Your answer'}{correct && selected ? ' · your answer' : ''}</small>}</span>
         </li>
       })}
     </ol>
-    <section className="pb-explain pb-flow">{next ? <h2>Explanation</h2> : <h3>Explanation</h3>}<p>{q.why || 'An explanation has not been published for this question.'}</p>{q.ref && <small>Reference: {q.ref}</small>}</section>
-    {next && !answer.ok && answer.pick >= 0 && !hooks.progress.tests.flatMap((t) => t.answers).filter((a) => !a.ok && a.pick >= 0 && a !== answer).length &&
+    <section className="pb-explain pb-flow">{next ? <h2>Explanation</h2> : <h3>Explanation</h3>}<p><Highlightable id={q.id} field="why" text={q.why || 'An explanation has not been published for this question.'} highlights={hooks.progress.highlights} onSave={hooks.onHighlight} /></p>{q.ref && <small>Reference: {q.ref}</small>}</section>
+    {next && hooks.canMedai !== false && !answer.ok && answer.pick >= 0 && !hooks.progress.tests.flatMap((t) => t.answers).filter((a) => !a.ok && a.pick >= 0 && a !== answer).length &&
       <p className="pb-callout">Want to know which clue mattered most? Open Dr Cat for a question-specific explanation.</p>}
     <QuestionTools q={q} hooks={hooks} reviewed />
     {next && <div className="pb-actions pb-end"><button className="pb-button-primary" onClick={next}>{last ? 'See results' : 'Next question'} <ArrowRight aria-hidden="true" /></button></div>}

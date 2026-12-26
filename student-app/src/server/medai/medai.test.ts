@@ -28,7 +28,7 @@ describe('medai entitlements', () => {
       demoMedaiUsed: 3,
       settings,
     })
-    expect(later.allowed).toBe(true)
+    expect(later.allowed).toBe(false)
   })
 })
 

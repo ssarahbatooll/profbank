@@ -19,6 +19,8 @@ import { ReportQuestionDialog } from './ReportQuestionDialog'
 import { PracticeSetup, TestResults, type PracticeFilters, type Question } from './Practice'
 import { PracticeHub } from './PracticeHub'
 import { TopicPicker, TopicRail } from './TopicPractice'
+import { ThemeToggle } from './ThemeToggle'
+import type { HighlightSpan } from '@/lib/engine'
 import { QuestionWorkspace } from './QuestionWorkspace'
 import { mergeQuestions } from '@/lib/review-payload'
 import { nearbyIds, rememberQuestions } from '@/lib/question-cache'
@@ -168,6 +170,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
       if (activeTest && serverDeadline && activeTest.until) {
         activeTest.until = serverDeadline
       }
+      progress.modules = { ...(current?.progress.modules ?? {}), ...(progress.modules ?? {}) }
       if (payload.module) {
         const key = payload.module.topic ? `${payload.module.subject}::${payload.module.topic}` : payload.module.subject
         progress.modules = { ...(progress.modules ?? {}), [key]: payload.module }
@@ -470,6 +473,10 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
     go('Module')
     void ensureCatalog()
   }
+  function resetTopic(subject: string, topic: string) {
+    if (!window.confirm(`Reset progress for ${topic}? You can practise these questions again from the start.`)) return
+    void openTopic(subject, topic, true)
+  }
   async function openTopic(subject: string, topic: string, restart = false) {
     moduleAbort.current?.abort()
     moduleAbort.current = new AbortController()
@@ -544,6 +551,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
   const hooks = {
     busy, progress: p, name,
     canBookmark: !guest && (ent?.bookmarkLimit ?? 1) > 0,
+    canMedai: !guest && !!ent?.medaiEnabled,
     onBookmark: (id: string) => {
       const current = state.current
       if (!current) return Promise.resolve(false)
@@ -572,13 +580,14 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
       return Promise.resolve(true)
     },
     onNote: guest ? undefined : (id: string, text: string) => mutate('note', { id, text }, 'Note saved.'),
+    onHighlight: guest ? undefined : (id: string, spans: HighlightSpan[]) => mutate('highlight', { id, spans }),
     onReport: guest ? undefined : setReport,
     onMedai: (question: Question) => {
       setChatQuestion(question)
       setMedaiOpen(true)
     },
   }
-  const nav = guest ? guestViews : [...views, 'MedAI', ...(data.role === 'student' ? [] : ['Admin'])]
+  const nav = guest ? guestViews : [...views, ...(ent?.medaiEnabled ? ['MedAI'] : []), ...(data.role === 'student' ? [] : ['Admin'])]
   const resultTest = results && p.tests.find((item) => item.started === results.started)
   const moduleLimit = ent?.questionLimit ?? 15
   const completedDemo =
@@ -647,7 +656,8 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
       )}
       <div className="pb-header-actions">
         <span className="pb-badge">LockinDoc</span>
-        {!guest && <button className="pb-header-link" onClick={() => openMedai(openQuestion)}><Sparkles size={17} aria-hidden="true" /> Dr Cat</button>}
+        <ThemeToggle />
+        {!guest && ent?.medaiEnabled && <button className="pb-header-link" onClick={() => openMedai(openQuestion)}><Sparkles size={17} aria-hidden="true" /> Dr Cat</button>}
         {guest ? <Link className="pb-header-link" href="/">Sign in</Link> : <button className="pb-header-link" onClick={() => void signOut()}><LogOut size={17} aria-hidden="true" /> Sign out</button>}
       </div>
     </div></header>
@@ -686,6 +696,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
             catalog={data.catalog}
             progress={p}
             onTopic={(topic) => void openTopic(moduleSubject, topic)}
+            onReset={(topic) => resetTopic(moduleSubject, topic)}
             onBack={() => go('Create test')}
           />
         )}
@@ -751,8 +762,11 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
             }}
             onBookmark={(id) => void hooks.onBookmark(id)}
             onNote={hooks.onNote}
+            onHighlight={hooks.onHighlight}
+            onReset={() => resetTopic(moduleSubject, moduleTopic)}
             onReport={hooks.onReport}
             onMedai={(question) => openMedai(question as Question)}
+            canMedai={!!ent?.medaiEnabled}
             onRetryReview={() => moduleQuestion && void retryReview(moduleQuestion.id)}
             onBackToTopics={() => {
               setModuleTopic('')
@@ -797,8 +811,10 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
             }}
             onBookmark={(id) => void hooks.onBookmark(id)}
             onNote={hooks.onNote}
+            onHighlight={hooks.onHighlight}
             onReport={hooks.onReport}
             onMedai={(question) => openMedai(question as Question)}
+            canMedai={!!ent?.medaiEnabled}
             onRetryReview={() => review && void retryReview(review.id)}
             onFinish={() => void mutate('finish', {}, undefined, (response) => {
               const updated = response.progress?.tests[0]

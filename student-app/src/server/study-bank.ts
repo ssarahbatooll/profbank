@@ -128,7 +128,7 @@ export async function loadBankForMutation(
       body.topic ? String(body.topic) : null,
     )
   }
-  if (op === 'answer' || op === 'flag' || op === 'note') {
+  if (op === 'answer' || op === 'flag' || op === 'note' || op === 'highlight') {
     const id = String(body.id ?? '')
     return loadItemsByIds(db, [id], { activeOnly: false })
   }

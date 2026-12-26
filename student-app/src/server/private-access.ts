@@ -1,4 +1,4 @@
-const DEFAULT_ALLOWED = ['ssarahbatooll@gmail.com', 'arsalanrs005@gmail.com', 'arsalanr839@gmail.com', 'va500ke@gmail.com']
+const DEFAULT_ALLOWED = ['ssarahbatooll@gmail.com', 'arsalanrs005@gmail.com', 'arsalanr839@gmail.com', 'va500ke@gmail.com', 'umsahahmedkirmani@gmail.com']
 export const ADMIN_EMAIL = 'arsalanrs005@gmail.com'
 
 export const SIGNUP_CLOSED_MESSAGE = 'Registration is closed.'

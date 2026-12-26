@@ -7,7 +7,9 @@ import type { ModuleState, PublicQuestion } from '@/lib/module-practice'
 import type { CatalogItem } from '@/lib/study-insights'
 import { mainTopicFor, questionSubtopic } from '@/lib/topic-groups'
 import { AnswerReview, QuestionNote, type Question } from './Practice'
+import { Highlightable } from './Highlightable'
 import { SubtopicSelect } from './TopicPractice'
+import type { HighlightSpan } from '@/lib/engine'
 
 type Status = 'correct' | 'incorrect' | 'skipped' | 'unattempted'
 const PAGE = 50
@@ -31,8 +33,11 @@ export function QuestionWorkspace({
   onGoto,
   onBookmark,
   onNote,
+  onHighlight,
+  onReset,
   onReport,
   onMedai,
+  canMedai = true,
   onRetryReview,
   onBackToTopics,
   onFinish,
@@ -59,8 +64,11 @@ export function QuestionWorkspace({
   onGoto: (index: number) => void
   onBookmark: (id: string) => void
   onNote?: (id: string, text: string) => Promise<boolean>
+  onHighlight?: (id: string, spans: HighlightSpan[]) => Promise<boolean>
+  onReset?: () => void
   onReport?: (id: string) => void
   onMedai: (q: Question) => void
+  canMedai?: boolean
   onRetryReview?: () => void
   onBackToTopics?: () => void
   onFinish?: () => void
@@ -176,11 +184,21 @@ export function QuestionWorkspace({
                 All topics
               </button>
             )}
+            {onReset && (
+              <button type="button" className="pb-button-ghost" onClick={onReset}>
+                Reset topic
+              </button>
+            )}
           </div>
         </div>
         <div className="pb-section-title">
           <h1>Question {index + 1} of {total}</h1>
         </div>
+        {moduleState && (
+          <p className="pb-helper">
+            {Object.keys(moduleState.latest).filter((id) => moduleState.ids.includes(id)).length} of {total} already attempted in this topic
+          </p>
+        )}
         {saveState !== 'idle' && <p className="pb-helper" aria-live="polite">{saveState}</p>}
         {timedRemaining != null && (
           <p className="pb-badge" role="timer">Time remaining {Math.floor(timedRemaining / 60)}:{String(timedRemaining % 60).padStart(2, '0')}</p>
@@ -193,12 +211,14 @@ export function QuestionWorkspace({
               busy,
               progress,
               canBookmark: true,
+              canMedai,
               name,
               onBookmark: async (id) => {
                 onBookmark(id)
                 return true
               },
               onNote,
+              onHighlight,
               onMedai,
               onReport,
             }}
@@ -208,7 +228,7 @@ export function QuestionWorkspace({
           />
         ) : (
           <>
-            <p className="stem" id="pb-stem">{q.stem}</p>
+            <p className="stem" id="pb-stem"><Highlightable id={q.id} field="stem" text={q.stem} highlights={progress.highlights} onSave={onHighlight} /></p>
             <form className="pb-flow" onSubmit={(e) => e.preventDefault()}>
               <fieldset aria-describedby="pb-stem" disabled={busy || expired}>
                 <legend className="sr-only">Choose one answer</legend>
@@ -217,6 +237,7 @@ export function QuestionWorkspace({
                     key={i}
                     className="pb-option pb-radio-option"
                     onClick={() => {
+                      if (window.getSelection()?.toString()) return
                       if (pick === i && !busy) onAnswer(i)
                     }}
                   >
@@ -225,12 +246,13 @@ export function QuestionWorkspace({
                       name="answer"
                       checked={i === pick}
                       onChange={() => {
+                        if (window.getSelection()?.toString()) return
                         setPick(i)
                         if (!busy) onAnswer(i)
                       }}
                     />
                     <b aria-hidden="true">{String.fromCharCode(65 + i)}</b>
-                    <span>{choice}</span>
+                    <Highlightable id={q.id} field={`choice-${i}`} text={choice} highlights={progress.highlights} onSave={onHighlight} />
                   </label>
                 ))}
               </fieldset>

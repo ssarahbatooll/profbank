@@ -1,12 +1,16 @@
 import { LoginForm } from '@/components/LoginForm'
 import { LockinDocLogo } from '@/components/brand/LockinDocLogo'
+import { ThemeToggle } from '@/components/study/ThemeToggle'
 
 export default function LoginPage() {
   return (
     <main>
       <div className="pb-auth-shell">
         <div className="pb-auth-card">
-          <LockinDocLogo />
+          <div className="pb-auth-brand">
+            <LockinDocLogo />
+            <ThemeToggle />
+          </div>
           <p className="pb-eyebrow" style={{ marginTop: 20 }}>
             Final year MBBS
           </p>

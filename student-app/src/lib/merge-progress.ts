@@ -114,6 +114,10 @@ export function mergeProgress(local: Progress, remote: Progress): Progress {
   for (const [key, state] of Object.entries(local.modules ?? {})) {
     modules[key] = modules[key] ? mergeModuleWrites(state, modules[key]) : state
   }
+  const highlights = { ...(remote.highlights ?? {}) }
+  for (const [id, spans] of Object.entries(local.highlights ?? {})) {
+    if (!highlights[id] || spans.length >= highlights[id].length) highlights[id] = spans
+  }
   return {
     tests: mergeTests(local.tests ?? [], remote.tests ?? []),
     notes,
@@ -122,5 +126,6 @@ export function mergeProgress(local: Progress, remote: Progress): Progress {
     tasks: mergeItems(local.tasks ?? [], remote.tasks ?? []),
     achievements,
     modules,
+    highlights,
   }
 }

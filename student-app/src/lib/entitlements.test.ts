@@ -5,7 +5,8 @@ describe('entitlements', () => {
   it('signed-in study access does not depend on a paid plan', () => {
     expect(isPaid('demo', null)).toBe(true)
     expect(canUseMedAi('demo', null)).toBe(true)
-    expect(canUseMedAi('standard', null)).toBe(true)
+    expect(canUseMedAi('medai', null)).toBe(true)
+    expect(canUseMedAi('standard', null)).toBe(false)
   })
   it('does not quote commercial prices', () => {
     expect(introPricePkr('standard', true)).toBe(null)

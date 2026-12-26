@@ -27,6 +27,7 @@ export type Test = {
 }
 export const testSize = (test: Test) => test.questionCount ?? test.ids.length
 export type StudyItem = { text: string; detail: string; done: boolean; completedAt?: number }
+export type HighlightSpan = { field: string; start: number; end: number }
 export type Progress = {
   tests: Test[]
   notes: Record<string, string>
@@ -35,6 +36,7 @@ export type Progress = {
   tasks: StudyItem[]
   achievements?: Record<string, number>
   modules?: Record<string, import('./module-practice').ModuleState>
+  highlights?: Record<string, HighlightSpan[]>
 }
 
 export const sample: DemoQuestion[] = [
@@ -98,7 +100,7 @@ export function check(ok: unknown, msg = 'Invalid request'): asserts ok {
 }
 
 export function fresh(): Progress {
-  return { tests: [], notes: {}, flags: [], cards: [], tasks: [] }
+  return { tests: [], notes: {}, flags: [], cards: [], tasks: [], highlights: {} }
 }
 
 type BankItem = { id: string; subject: string; topic: string; choices: string[]; answer: number }
@@ -223,6 +225,25 @@ export function change(
   } else if (op === 'note') {
     check(q && typeof b.text === 'string')
     p.notes[q.id] = (b.text as string).slice(0, 2000)
+  } else if (op === 'highlight') {
+    check(typeof b.id === 'string' && b.id)
+    const spans = Array.isArray(b.spans) ? b.spans : []
+    const clean = spans
+      .filter((span): span is { field: string; start: number; end: number } => {
+        if (!span || typeof span !== 'object') return false
+        const row = span as { field?: unknown; start?: unknown; end?: unknown }
+        return typeof row.field === 'string' && Number.isInteger(row.start) && Number.isInteger(row.end)
+      })
+      .map((span) => ({
+        field: span.field.slice(0, 24),
+        start: Math.max(0, span.start),
+        end: Math.max(0, span.end),
+      }))
+      .filter((span) => span.end > span.start)
+      .slice(0, 40)
+    if (!p.highlights) p.highlights = {}
+    if (clean.length) p.highlights[b.id] = clean
+    else delete p.highlights[b.id]
   } else if (op === 'cards' || op === 'tasks') {
     const key = op as 'cards' | 'tasks'
     const a = p[key]

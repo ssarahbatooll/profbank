@@ -18,6 +18,9 @@ describe('demo tutor flow', () => {
     p = change(p, { op: 'note', id, text: 'hello' }, sample)
     expect(p.notes[id]).toBe('hello')
 
+    p = change(p, { op: 'highlight', id, spans: [{ field: 'stem', start: 0, end: 4 }] }, sample)
+    expect(p.highlights?.[id]).toEqual([{ field: 'stem', start: 0, end: 4 }])
+
     p = change(p, { op: 'start', pool: 'Incorrect' }, sample)
     expect(p.tests[0].ids).toEqual([id])
   })
