@@ -103,6 +103,8 @@ progress::-moz-progress-bar { background: var(--pb-primary); border-radius: 20px
 .pb-desktop-nav .pb-eyebrow, .pb-more-menu .pb-eyebrow { margin: 12px 0 5px 10px; }
 .pb-nav-item { display: flex; align-items: center; gap: 11px; min-height: 44px; padding: 7px 10px; border: 1px solid transparent; border-radius: 9px; font-size: .93rem; font-weight: 700; text-align: left; color: var(--pb-text-muted); }
 .pb-nav-item[aria-current] { color: var(--pb-primary); background: var(--pb-tint); border-color: var(--pb-border); }
+.pb-nav-item { position: relative; }
+.pb-nav-badge { margin-left: auto; min-width: 1.35rem; padding: 1px 6px; border-radius: 999px; background: #c2410c; color: #fff; font-size: .72rem; font-weight: 800; line-height: 1.3; text-align: center; }
 .pb-mobile-nav { display: none; }
 .pb-skip { position: absolute; z-index: 20; top: 8px; left: 12px; background: var(--pb-surface); padding: 10px 14px; transform: translateY(-160%); }
 .pb-skip:focus { transform: translateY(0); }
@@ -332,6 +334,8 @@ progress::-moz-progress-bar { background: var(--pb-primary); border-radius: 20px
   .pb-desktop-nav { display: none; }
   .pb-mobile-nav { display: flex; position: fixed; z-index: 10; inset: auto 0 0; justify-content: space-evenly; padding: 4px 4px max(4px, env(safe-area-inset-bottom)); background: var(--pb-surface); border-top: 1px solid var(--pb-border); }
   .pb-mobile-nav > .pb-nav-item { flex: 1; max-width: 120px; justify-content: center; flex-direction: column; gap: 3px; padding: 5px 2px; min-width: 0; font-size: .72rem; text-align: center; }
+  .pb-mobile-nav .pb-nav-badge { position: absolute; top: 2px; right: 10px; margin: 0; }
+  .pb-more-menu .pb-nav-badge { position: static; margin-left: auto; }
   .pb-more-menu:not([hidden]) { display: grid; }
   .pb-more-menu { position: absolute; right: 8px; bottom: calc(100% + 6px); width: min(268px, calc(100vw - 16px)); max-height: min(65dvh, 500px); overflow-y: auto; border: 1px solid var(--pb-border); background: var(--pb-surface); border-radius: 12px; padding: 6px; box-shadow: 0 12px 38px #12352926; }
   .pb-notice { bottom: calc(58px + env(safe-area-inset-bottom)); }

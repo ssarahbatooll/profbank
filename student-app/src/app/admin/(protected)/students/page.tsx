@@ -79,7 +79,7 @@ export default async function AdminStudentsPage({
                 <td data-field="Student ID">{s.username}</td>
                 <td data-field="College">{s.college}</td>
                 <td data-field="Plan">{s.plan}</td>
-                <td data-field="Status"><span className="pb-badge">{s.blocked ? 'Suspended' : s.plan === 'demo' ? 'Demo' : Date.parse(s.expires ?? '') > Date.now() ? 'Active' : 'Expired'}</span></td>
+                <td data-field="Status"><span className="pb-badge">{s.blocked ? 'Suspended' : s.plan === 'demo' ? 'Demo' : 'Active'}</span></td>
                 <td data-field="Last login">
                   {s.last_login_at
                     ? new Date(s.last_login_at).toLocaleString('en-PK', { timeZone: 'Asia/Karachi' })

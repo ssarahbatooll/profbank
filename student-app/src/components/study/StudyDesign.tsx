@@ -10,6 +10,7 @@ import {
 import { useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import type { Progress } from '@/lib/engine'
+import { communityUnreadLabel } from '@/lib/community-unread'
 import { coverageLabel, DAILY_FLASHCARDS, DAILY_QUESTIONS, drCatGreeting, examDays, milestones, milestoneName, shiftDate, studyDate, studyInsights, type CatalogItem } from '@/lib/study-insights'
 
 export const icons: Record<string, LucideIcon> = {
@@ -72,15 +73,19 @@ export function StudySectionTabs({
   )
 }
 
-export function StudyNav({ items, view, onGo }: { items: string[]; view: string; onGo: (view: string) => void }) {
+export function StudyNav({ items, view, communityUnread = 0, onGo }: { items: string[]; view: string; communityUnread?: number; onGo: (view: string) => void }) {
   const [more, setMore] = useState(false)
   const current = view === 'Results' ? 'Previous tests' : ['Custom test', 'Revision', 'Module'].includes(view) ? 'Create test' : view
+  const unreadLabel = communityUnreadLabel(communityUnread)
   const item = (name: string) => {
     const Icon = icons[name]
+    const badge = name === 'Discussion' && unreadLabel ? unreadLabel : ''
     return name === 'Admin' ? <Link key={name} href="/admin/dashboard" className="pb-nav-item"><Icon /> Admin portal</Link> : (
       <button key={name} type="button" className="pb-nav-item" aria-current={current === name ? 'page' : undefined}
+        aria-label={badge ? `${labels[name] ?? name}, ${communityUnread} unread` : undefined}
         onClick={() => { setMore(false); onGo(name) }}>
         {Icon ? <Icon aria-hidden="true" /> : null}<span>{labels[name] ?? name}</span>
+        {badge ? <span className="pb-nav-badge">{badge}</span> : null}
       </button>
     )
   }
@@ -142,6 +147,7 @@ export function StudyNav({ items, view, onGo }: { items: string[]; view: string;
         <button id="pb-more-button" type="button" className="pb-nav-item" aria-expanded={more} aria-controls="pb-more"
           onClick={() => setMore((old) => !old)}>
           {more ? <X aria-hidden="true" /> : <Ellipsis aria-hidden="true" />}<span>More</span>
+          {unreadLabel ? <span className="pb-nav-badge">{unreadLabel}</span> : null}
         </button>
         <div className="pb-more-menu" id="pb-more" hidden={!more}>
           <p className="pb-eyebrow">Your library</p>

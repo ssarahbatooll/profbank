@@ -25,7 +25,6 @@ async function countTable(table: string, filter = ''): Promise<number | null> {
 }
 
 export async function getDashboardStats() {
-  const now = new Date().toISOString()
   const [
     totalStudents,
     suspended,
@@ -49,17 +48,14 @@ export async function getDashboardStats() {
     countTable('pb_users', 'role=eq.student&blocked=eq.true'),
     countTable(
       'pb_users',
-      'role=eq.student&blocked=eq.false&plan=eq.standard&expires=gt.' + now,
+      'role=eq.student&blocked=eq.false&plan=eq.standard',
     ),
     countTable(
       'pb_users',
-      'role=eq.student&blocked=eq.false&plan=eq.medai&expires=gt.' + now,
+      'role=eq.student&blocked=eq.false&plan=eq.medai',
     ),
     countTable('pb_users', 'role=eq.student&blocked=eq.false&plan=eq.demo'),
-    countTable(
-      'pb_users',
-      'role=eq.student&blocked=eq.false&plan=in.(standard,medai)&expires=lte.' + now,
-    ),
+    Promise.resolve(0),
     sumPaymentsThisMonth(),
     countTable('pb_usage', 'created=gte.' + startOfToday()),
     countTable('pb_usage'),

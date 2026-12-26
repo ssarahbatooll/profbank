@@ -23,6 +23,7 @@ type PbUser = {
   demo_medai_used?: number
   demo_onboarded?: boolean
   profile_complete?: boolean
+  community_read_at?: string | null
 }
 
 async function call(
@@ -77,7 +78,7 @@ export async function loadStudyUser(uid: string) {
   const rows = (await db(
     'users?id=eq.' +
       enc(uid) +
-      '&select=id,username,email,full_name,college,exam,role,blocked,plan,expires,rev,progress,session_generation,demo_medai_used,demo_onboarded,profile_complete',
+      '&select=id,username,email,full_name,college,exam,role,blocked,plan,expires,rev,progress,session_generation,demo_medai_used,demo_onboarded,profile_complete,community_read_at',
   )) as PbUser[]
   return rows[0] ?? null
 }
@@ -235,8 +236,11 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
       check(staff && /^[a-f0-9-]{36}$/.test(String(b.id)))
       await db('posts?id=eq.' + b.id, null, 'DELETE')
     }
+    const { markCommunityRead } = await import('./community-unread')
+    await markCommunityRead(db, user.id).catch(() => null)
     return {
       posts: await db('posts?select=id,username,body,parent,created&order=created.desc&limit=100'),
+      communityUnread: 0,
     }
   }
 
@@ -763,6 +767,11 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     medaiMonthlyRemaining,
     demoAttempted: uniqueDemoAttempts(p).size,
     catalogCount: catalogMeta.reduce((sum, row) => sum + (paid ? row.publishedCount : row.demoAvailable ?? 0), 0),
+    communityUnread: 0,
+  }
+  if (!guest && b.op === 'load') {
+    const { loadCommunityUnread } = await import('./community-unread')
+    out.communityUnread = await loadCommunityUnread(db, user.id, user.community_read_at).catch(() => 0)
   }
   if (needsFullBank || b.op === 'start' || b.op === 'answer' || b.op === 'finish' || b.op === 'flag' || b.op === 'note' || b.op === 'highlight') {
     const slice = shown.filter((q) => poolSet.has(q.id) || p.flags.includes(q.id) || p.notes[q.id])

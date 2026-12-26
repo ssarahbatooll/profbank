@@ -73,7 +73,6 @@ export default async function AdminDashboardPage() {
         <Stat label="Standard plan" value={stats.students.standard} />
         <Stat label="Dr Cat plan" value={stats.students.medai} />
         <Stat label="Demo users" value={stats.students.demo} />
-        <Stat label="Expired paid access" value={stats.students.expiredPaid ?? null} />
         <Stat label="Revenue this month (PKR)" value={stats.revenue} />
       </div>
 

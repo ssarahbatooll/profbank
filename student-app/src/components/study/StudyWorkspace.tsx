@@ -45,6 +45,7 @@ type Data = {
   entitlements?: EffectiveEntitlements
   catalogMeta?: { subject: string; publishedCount: number; demoAvailable?: number; locked?: boolean }[]
   medaiMonthlyRemaining?: number
+  communityUnread?: number
 }
 type Result = Partial<Data> & {
   error?: string
@@ -52,6 +53,7 @@ type Result = Partial<Data> & {
   medaiRemaining?: number
   offers?: Offer[]
   posts?: ForumPost[]
+  communityUnread?: number
   profileComplete?: boolean
   review?: Question | null
   question?: PublicQuestion | null
@@ -380,7 +382,10 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
     if (next === 'Plans') setOffers(null)
     try {
       const result = await request(next === 'Discussion' ? 'forum' : 'billing')
-      if (next === 'Discussion') setPosts(result.posts ?? [])
+      if (next === 'Discussion') {
+        setPosts(result.posts ?? [])
+        setData((current) => current ? { ...current, communityUnread: 0 } : current)
+      }
       else setOffers(result.offers ?? [])
     } catch (reason) {
       if (next === 'Plans') setOffers([])
@@ -664,7 +669,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
       {solvingQuestions && navOpen && (
         <button type="button" className="pb-nav-backdrop" aria-label="Hide study menu" onClick={() => setNavOpen(false)} />
       )}
-      <StudyNav view={view} items={nav} onGo={(name) => { if (name === 'MedAI') { openMedai(openQuestion); return } go(name) }} />
+      <StudyNav view={view} items={nav} communityUnread={data.communityUnread ?? 0} onGo={(name) => { if (name === 'MedAI') { openMedai(openQuestion); return } go(name) }} />
       <main id="study-main" tabIndex={-1} ref={main} className="pb-main">
         {progressViews.includes(view as (typeof progressViews)[number]) && (
           <StudySectionTabs tabs={progressViews} view={view} onPick={go} />

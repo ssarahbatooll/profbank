@@ -8,7 +8,6 @@ import { adminRest } from './rest'
 const USERNAME_RE = /^[a-z0-9._-]{3,32}$/
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const DEFAULT_EXAM = '2027-02-01'
-const DEFAULT_EXPIRES = '2028-12-31T00:00:00+00:00'
 
 export type CreateStudentInput = {
   email: string
@@ -86,7 +85,7 @@ export async function createStudentAccount(ctx: AdminContext, input: CreateStude
     role: 'student',
     blocked: false,
     plan,
-    expires: DEFAULT_EXPIRES,
+    expires: null,
     profile_complete: true,
     demo_onboarded: true,
     must_change_password: false,
@@ -137,11 +136,9 @@ export async function upgradeStudentToDrCat(ctx: AdminContext, studentId: string
   }
   const student = await loadStudent(studentId)
   if (student.plan === 'medai') throw new Error('This account already has Dr Cat.')
-  const expires =
-    student.expires && Date.parse(student.expires) > Date.now() ? student.expires : DEFAULT_EXPIRES
   await adminRest(`pb_users?id=eq.${student.id}&role=eq.student`, {
     method: 'PATCH',
-    body: { plan: 'medai', expires },
+    body: { plan: 'medai', expires: null },
     prefer: 'return=minimal',
   })
   await writeAudit(ctx, {
@@ -149,7 +146,7 @@ export async function upgradeStudentToDrCat(ctx: AdminContext, studentId: string
     target_type: 'student',
     target_id: student.id,
     previous_value: { plan: student.plan, expires: student.expires },
-    new_value: { plan: 'medai', expires },
+    new_value: { plan: 'medai', expires: null },
     reason: 'Upgraded from Standard to Dr Cat',
   })
 }
