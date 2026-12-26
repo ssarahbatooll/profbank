@@ -412,45 +412,92 @@ progress::-moz-progress-bar { background: var(--pb-primary); border-radius: 20px
   .pb-quiz { padding-bottom: 24px; }
 }
 html[data-theme='night'] {
-  --pb-background: #121816;
-  --pb-surface: #1b2421;
-  --pb-text: #e7eee9;
-  --pb-text-muted: #a8b8b0;
-  --pb-primary: #7dceb8;
-  --pb-border: #31403a;
-  --pb-error: #f0a0ae;
-  --pb-white: #1b2421;
-  --pb-tint: #24332e;
-  --pb-pink: #3a2428;
-  --pb-focus: #e0b15a;
-  --pb-border-default: 1px solid #31403a;
-  --pb-line-strong: #4d635a;
-  --pb-gold: #5a4a22;
-  color-scheme: dark;
+  --pb-line-strong: #48484a;
+  --pb-gold: #ffd60a;
 }
 html[data-theme='night'] body,
 html[data-theme='night'] main { background: var(--pb-background); color: var(--pb-text); }
+html[data-theme='night'] .pb-app-header,
+html[data-theme='night'] .pb-mobile-nav {
+  background: rgba(28, 28, 30, 0.94);
+  border-color: #38383a;
+}
 html[data-theme='night'] .pb-count-row,
 html[data-theme='night'] .pb-topic-rail,
 html[data-theme='night'] .pb-qnav,
 html[data-theme='night'] .pb-panel,
 html[data-theme='night'] .pb-card,
-html[data-theme='night'] .pb-auth-card { background: var(--pb-surface); color: var(--pb-text); }
-html[data-theme='night'] .pb-qnav__item { background: #24302c; color: var(--pb-text); }
-html[data-theme='night'] .pb-qnav__item.is-correct { background: #1d3a2c; }
-html[data-theme='night'] .pb-qnav__item.is-incorrect { background: #3a2428; }
-html[data-theme='night'] .pb-qnav__item.is-skipped { background: #3a3420; }
-html[data-theme='night'] .pb-topic-rail__item.is-current { background: #24332e; }
-html[data-theme='night'] .pb-drcat-note { background: #2a261c; }
-html[data-theme='night'] .pb-drcat-note.is-correct { background: #1d3328; }
-html[data-theme='night'] .pb-option.good { background: #1d3a2c; color: #9ee0c0; }
-html[data-theme='night'] .pb-highlightable mark { background: #8a7020; color: #fff6d0; }
+html[data-theme='night'] .pb-auth-card,
+html[data-theme='night'] .pb-dialog,
+html[data-theme='night'] .pb-more-menu { background: #1c1c1e; color: #ffffff; }
+html[data-theme='night'] h1,
+html[data-theme='night'] h2,
+html[data-theme='night'] h3,
+html[data-theme='night'] .pb-page-title,
+html[data-theme='night'] .pb-auth-title,
+html[data-theme='night'] .stem,
+html[data-theme='night'] .pb-option,
+html[data-theme='night'] .pb-topic-card strong,
+html[data-theme='night'] .pb-topic-rail__item { color: #ffffff; }
+html[data-theme='night'] .pb-helper,
+html[data-theme='night'] .pb-topic-card span,
+html[data-theme='night'] .pb-topic-card__open span,
+html[data-theme='night'] .pb-subtopic-select span,
+html[data-theme='night'] .pb-subtopic-ref,
+html[data-theme='night'] .pb-topic-rail__item small,
+html[data-theme='night'] .pb-module-stats dt { color: #c7c7cc; }
+html[data-theme='night'] .pb-header-link,
+html[data-theme='night'] .pb-button-ghost,
+html[data-theme='night'] .pb-link,
+html[data-theme='night'] .pb-eyebrow { color: #ffffff; }
+html[data-theme='night'] .pb-button-primary { background: #30b894; color: #ffffff; }
+html[data-theme='night'] .pb-option { background: #2c2c2e; border-color: #38383a; }
+html[data-theme='night'] .pb-option b { background: #3a3a3c; color: #ffffff; }
+html[data-theme='night'] .pb-radio-option:has(input:checked) { background: #3a3a3c; border-color: #64d2b8; }
+html[data-theme='night'] .pb-option.good { background: #1c3a30; color: #d8ffe9; border-color: #64d2b8; }
+html[data-theme='night'] .pb-option.good b { background: #30b894; color: #ffffff; }
+html[data-theme='night'] .pb-option.bad { background: #3a2428; color: #ffd0d6; border-color: #ff8a9a; }
+html[data-theme='night'] .pb-explain { background: #2c2c2e; color: #ffffff; }
+html[data-theme='night'] .pb-qnav__item { background: #2c2c2e; color: #ffffff; border-color: #48484a; }
+html[data-theme='night'] .pb-qnav__item.is-correct { background: #1c3a30; color: #d8ffe9; }
+html[data-theme='night'] .pb-qnav__item.is-incorrect { background: #3a2428; color: #ffd0d6; }
+html[data-theme='night'] .pb-qnav__item.is-skipped { background: #3a3420; color: #ffe9a8; }
+html[data-theme='night'] .pb-qnav__item.is-current { outline-color: #ffffff; }
+html[data-theme='night'] .pb-topic-rail__item.is-current,
+html[data-theme='night'] .pb-nav-item[aria-current] { background: #2c2c2e; color: #ffffff; }
+html[data-theme='night'] .pb-drcat-note { background: #2c2c2e; color: #ffffff; }
+html[data-theme='night'] .pb-drcat-note.is-correct { background: #1c3a30; }
+html[data-theme='night'] .pb-highlightable mark { background: #ffd60a; color: #000000; }
 html[data-theme='night'] .pb-input,
 html[data-theme='night'] .pb-select,
-html[data-theme='night'] .pb-textarea { background: #121816; color: var(--pb-text); }
+html[data-theme='night'] .pb-textarea {
+  background: #2c2c2e;
+  color: #ffffff;
+  border-color: #48484a;
+}
+html[data-theme='night'] .pb-input::placeholder,
+html[data-theme='night'] .pb-textarea::placeholder { color: #8e8e93; }
+html[data-theme='night'] .pb-skeleton { background: #2c2c2e; }
+html[data-theme='night'] .pb-badge { color: #ffffff; background: #2c2c2e; }
+html[data-theme='night'] .pb-nav-item { color: #ffffff; }
+html[data-theme='night'] .pb-study-hero,
+html[data-theme='night'] .pb-hero { background: #1c1c1e; color: #ffffff; }
+html[data-theme='night'] .pb-study-hero h2,
+html[data-theme='night'] .pb-hero h2,
+html[data-theme='night'] .pb-hero p,
+html[data-theme='night'] .pb-countdown span { color: #ffffff; }
+html[data-theme='night'] .pb-hero .pb-eyebrow { color: #ffd60a; }
+html[data-theme='night'] .pb-hero-cta { background: #ffd60a; color: #000000; }
+html[data-theme='night'] .pb-countdown { border-color: #38383a; color: #ffd60a; }
+html[data-theme='night'] .pb-admin-table tbody tr:nth-child(even) { background: #2c2c2e; }
+html[data-theme='night'] .pb-notice { color: #ffffff; }
 @media (hover: hover) {
+  html[data-theme='night'] .pb-button-ghost:hover:not(:disabled),
+  html[data-theme='night'] .pb-header-link:hover,
+  html[data-theme='night'] .pb-icon-button:hover:not(:disabled),
+  html[data-theme='night'] .pb-nav-item:hover { background: #2c2c2e; }
   html[data-theme='night'] .pb-subject-card:hover,
-  html[data-theme='night'] .pb-radio-option:hover { background: #24332e; }
+  html[data-theme='night'] .pb-radio-option:hover { background: #3a3a3c; border-color: #636366; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }

@@ -58,3 +58,21 @@
   --pb-input-padding: 12px;
   --pb-button-padding: 12px 20px;
 }
+
+html[data-theme='night'] {
+  --pb-background: #000000;
+  --pb-surface: #1c1c1e;
+  --pb-text: #ffffff;
+  --pb-text-muted: #c7c7cc;
+  --pb-primary: #64d2b8;
+  --pb-border: #38383a;
+  --pb-error: #ff8a9a;
+  --pb-white: #ffffff;
+  --pb-tint: #2c2c2e;
+  --pb-pink: #3a2428;
+  --pb-focus: #ffd60a;
+  --pb-border-default: 1px solid #38383a;
+  --pb-accent-border: 4px solid #64d2b8;
+  --pb-shadow-card: none;
+  color-scheme: dark;
+}
