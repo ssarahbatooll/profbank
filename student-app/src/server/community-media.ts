@@ -57,7 +57,7 @@ export async function uploadCommunityImage(userId: string, bytes: Buffer, conten
   const uploaded = await fetch(`${env.SUPABASE_URL}/storage/v1/object/${COMMUNITY_BUCKET}/${path}`, {
     method: 'POST',
     headers: { ...storageHeaders(contentType), 'x-upsert': 'false' },
-    body: bytes,
+    body: new Uint8Array(bytes),
   })
   if (!uploaded.ok) throw new Error('Could not save that picture.')
   return path

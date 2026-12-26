@@ -22,7 +22,7 @@ export function StudyList({ kind, items, exam, busy, onAdd, onToggle, onRemove }
   return <><PageIntro label="Your library" title={cards ? 'Flashcards' : 'Study planner'} description={cards ? 'Practise active recall. Mark a card learned when you can explain the answer without looking.' : 'Give each study task a realistic date. Keep today focused and manageable.'} />
     <section className="pb-panel pb-flow"><h2>{cards ? 'Create a flashcard' : 'Plan your next study task'}</h2>
       {!composer ? <button className="pb-button-primary" onClick={() => setComposer(true)}><Plus aria-hidden="true" /> {cards ? 'New flashcard' : 'Add study task'}</button> :
-        <form className="pb-flow" onSubmit={async (e) => { e.preventDefault(); const form = e.currentTarget; const data = new FormData(form); if (await onAdd({ title: data.get('title'), detail: data.get('detail') })) { form.reset(); setComposer(false) } }}>
+        <form className="pb-flow" onSubmit={async (e) => { e.preventDefault(); const form = e.currentTarget; const data = new FormData(form); if (await onAdd({ text: data.get('title'), detail: data.get('detail') })) { form.reset(); setComposer(false) } }}>
           <label>{cards ? 'Question or cue' : 'Study task'}<input className="pb-input" name="title" required maxLength={cards ? 500 : 160} /></label>
           <label>{cards ? 'Answer' : 'Study date'}{cards ? <textarea className="pb-textarea" name="detail" required maxLength={2000} /> : <input className="pb-input" name="detail" type="date" min={today} defaultValue={exam && exam >= today ? exam : today} required />}</label>
           <div className="pb-actions"><button className="pb-button-primary" disabled={busy}>{busy ? 'Saving…' : cards ? 'Save flashcard' : 'Add to planner'}</button><button type="button" className="pb-button-ghost" onClick={() => setComposer(false)}>Cancel</button></div>
@@ -30,7 +30,7 @@ export function StudyList({ kind, items, exam, busy, onAdd, onToggle, onRemove }
     </section>
     {!items.length ? <EmptyState icon={cards ? Layers : CalendarDays} title={cards ? 'Build your first flashcard' : 'Make room for focused study'} description={cards ? 'Turn a fact you want to remember into a question and answer.' : 'Add a topic and choose when you plan to study it.'} /> :
       <div className={cards ? 'pb-two-col' : 'pb-flow'}>{groups.map(([label, rows]) => rows.length > 0 && <section className="pb-flow pb-tool-group" key={label}><h2>{label} <span className="pb-helper">({rows.length})</span></h2>{rows.map(({ item, index }) => <article className="pb-panel pb-flow" key={index}>
-        <div className="pb-tool-row"><h3>{item.title}</h3><button className="pb-icon-button" aria-label={`Remove ${item.title}`} disabled={busy} onClick={() => onRemove(index)}><Trash2 aria-hidden="true" /></button></div>
+        <div className="pb-tool-row"><h3>{item.text}</h3><button className="pb-icon-button" aria-label={`Remove ${item.text}`} disabled={busy} onClick={() => onRemove(index)}><Trash2 aria-hidden="true" /></button></div>
         {cards ? <details><summary>Reveal answer</summary><p>{item.detail}</p></details> : <p className="pb-helper">{studyDate(Date.parse(item.detail + 'T12:00:00'))}{!item.done && item.detail < today ? ' · Due date passed' : ''}</p>}
         <button className="pb-button-ghost" disabled={busy} onClick={() => onToggle(index)}>{item.done ? 'Mark as unfinished' : <><Check aria-hidden="true" /> {cards ? 'Mark learned' : 'Mark complete'}</>}</button>
       </article>)}</section>)}</div>}

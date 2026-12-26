@@ -62,12 +62,17 @@ export function isAllowedSignInEmail(email: string | null | undefined): boolean 
 }
 
 const ACCESS_SETTING_KEY = 'private_access'
+const EXTRA_ACCESS_TTL_MS = 30_000
+let extraAccessCache: { at: number; emails: string[] } | null = null
 
 function normalizeEmail(email: string | null | undefined): string {
   return String(email ?? '').trim().toLowerCase()
 }
 
 async function readExtraAllowedEmails(): Promise<string[]> {
+  if (extraAccessCache && Date.now() - extraAccessCache.at < EXTRA_ACCESS_TTL_MS) {
+    return extraAccessCache.emails
+  }
   try {
     const { getEnv, supabaseConfigured } = await import('./env')
     if (!supabaseConfigured()) return []
@@ -81,13 +86,16 @@ async function readExtraAllowedEmails(): Promise<string[]> {
         },
       },
     )
-    if (!r.ok) return []
+    if (!r.ok) return extraAccessCache?.emails ?? []
     const rows = (await r.json()) as { value?: { emails?: unknown } }[]
     const emails = rows[0]?.value?.emails
-    if (!Array.isArray(emails)) return []
-    return emails.map((value) => normalizeEmail(String(value))).filter(Boolean)
+    const next = Array.isArray(emails)
+      ? emails.map((value) => normalizeEmail(String(value))).filter(Boolean)
+      : []
+    extraAccessCache = { at: Date.now(), emails: next }
+    return next
   } catch {
-    return []
+    return extraAccessCache?.emails ?? []
   }
 }
 
@@ -106,6 +114,7 @@ export async function addAllowedSignInEmail(email: string): Promise<void> {
   const env = getEnv()
   const current = await readExtraAllowedEmails()
   if (current.includes(value)) return
+  extraAccessCache = null
   const emails = [...new Set([...current, value])]
   const headers = {
     apikey: env.SUPABASE_SERVICE_ROLE_KEY!,

@@ -142,7 +142,7 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     where = '?id=eq.' + enc(uid)
     u = auth.user ?? (await loadStudyUser(uid)) ?? ({} as PbUser)
     check(u && (u as PbUser).id && !(u as PbUser).blocked, 'Account unavailable')
-    check(await isAllowedSignInEmailNow((u as PbUser).email), 'Account unavailable')
+    if (!auth.user) check(await isAllowedSignInEmailNow((u as PbUser).email), 'Account unavailable')
     delete b.progress
     if (b.uid && String(b.uid) !== uid) {
       check(['admin', 'superadmin'].includes((u as PbUser).role) && isAdminEmail((u as PbUser).email), 'Account unavailable')
@@ -156,6 +156,8 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
   let p: Progress = user.progress?.tests ? user.progress : fresh()
   if (!p.modules) p.modules = {}
   if (!p.highlights) p.highlights = {}
+  let prefetchedCounts: Map<string, number> | null = null
+  let prefetchedUnread: number | null = null
 
   if (b.op === 'onboard') {
     check(!guest)
@@ -177,7 +179,9 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
       }
     }
     const { loadRelationalTests, mergeRelationalTests } = await import('./progress-relational')
-    const [relational, stored] = await Promise.all([
+    const { publishedCountsBySubject } = await import('./demo/pool')
+    const { loadCommunityUnread } = await import('./community-unread')
+    const [relational, stored, counts, unread] = await Promise.all([
       loadRelationalTests(user.id).catch(() => []),
       db(
         `module_progress?student_id=eq.${enc(user.id)}&select=subject,question_ids,position,latest`,
@@ -189,7 +193,11 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
           latest: Record<string, { pick: number; ok: boolean; skipped: boolean; at: number }>
         }[]
       >,
+      publishedCountsBySubject().catch(() => new Map<string, number>()),
+      loadCommunityUnread(db, user.id, user.community_read_at).catch(() => 0),
     ])
+    prefetchedCounts = counts
+    prefetchedUnread = unread
     if (relational.length) p = mergeRelationalTests(p, relational)
     for (const row of stored) {
       if (!row.question_ids?.length && !Object.keys(row.latest ?? {}).length) continue
@@ -374,7 +382,7 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
       ? new Map<string, number>()
       : catalogRows.length
         ? catalogRows.reduce((map, row) => map.set(row.subject, (map.get(row.subject) ?? 0) + 1), new Map<string, number>())
-        : await publishedCountsBySubject()
+        : prefetchedCounts ?? await publishedCountsBySubject()
   const demoCounts = paid ? new Map<string, number>() : await demoCountsBySubject(poolItems)
   const subjectOrder = [
     'Medicine I',
@@ -496,13 +504,13 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
         p.modules![progressKey] = state
       }
       if (topic) {
-        for (const key of relatedProgressKeys(subject, topic)) {
-          if (key === progressKey || p.modules?.[key]) continue
-          const related = await loadStoredModule(db, user.id, key)
-          if (!related) continue
+        const relatedKeys = relatedProgressKeys(subject, topic).filter((key) => key !== progressKey && !p.modules?.[key])
+        const relatedRows = await Promise.all(relatedKeys.map((key) => loadStoredModule(db, user.id, key)))
+        relatedRows.forEach((related, index) => {
+          if (!related) return
           const { updatedAt: _stamp, ...relatedState } = related
-          p.modules![key] = relatedState
-        }
+          p.modules![relatedKeys[index]] = relatedState
+        })
       }
     } else if (!guest && (b.op === 'questions' || b.op === 'review')) {
       try {
@@ -792,8 +800,11 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     communityAdmin: !guest && isCommunityAdminEmail(user.email),
   }
   if (!guest && b.op === 'load') {
-    const { loadCommunityUnread } = await import('./community-unread')
-    out.communityUnread = await loadCommunityUnread(db, user.id, user.community_read_at).catch(() => 0)
+    if (prefetchedUnread != null) out.communityUnread = prefetchedUnread
+    else {
+      const { loadCommunityUnread } = await import('./community-unread')
+      out.communityUnread = await loadCommunityUnread(db, user.id, user.community_read_at).catch(() => 0)
+    }
   }
   if (needsFullBank || b.op === 'start' || b.op === 'answer' || b.op === 'finish' || b.op === 'flag' || b.op === 'note' || b.op === 'highlight') {
     const slice = shown.filter((q) => poolSet.has(q.id) || p.flags.includes(q.id) || p.notes[q.id])

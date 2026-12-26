@@ -30,7 +30,7 @@ export default async function LoginPage() {
           </p>
           <h1 className="pb-auth-title">Sign in</h1>
           <p className="pb-helper" style={{ marginBottom: 8 }}>
-            LockinDoc is a private study tool. Sign in with the approved account.
+            LockinDoc is a private study tool. Sign in with your email or Student ID.
           </p>
 
           <LoginForm />

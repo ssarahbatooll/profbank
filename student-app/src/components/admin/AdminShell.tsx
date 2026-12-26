@@ -32,11 +32,12 @@ export function AdminShell({
       <div className="pb-admin-main">
         <header className="pb-admin-top">
           <p className="pb-helper">
-            {new Date().toLocaleDateString(undefined, {
+            {new Date().toLocaleDateString('en-PK', {
               weekday: 'long',
               year: 'numeric',
               month: 'long',
               day: 'numeric',
+              timeZone: 'Asia/Karachi',
             })}
           </p>
           <p className="pb-helper">

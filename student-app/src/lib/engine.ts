@@ -103,7 +103,7 @@ export function fresh(): Progress {
   return { tests: [], notes: {}, flags: [], cards: [], tasks: [], highlights: {} }
 }
 
-type BankItem = { id: string; subject: string; topic: string; choices: string[]; answer: number }
+type BankItem = { id: string; subject: string; topic: string; stem: string; choices: string[]; answer: number }
 
 function shuffleItems<T>(items: T[]) {
   const pool = [...items]

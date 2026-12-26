@@ -26,7 +26,7 @@ export default async function AdminStudentsPage({
       <p className="pb-helper">Create accounts, reset passwords, upgrade Standard accounts to Dr Cat, and check when students last signed in.</p>
       <AdminCreateStudentForm />
       <form className="pb-panel pb-flow" method="get">
-        <div className="pb-form-grid">
+        <div className="pb-form-grid pb-form-grid--3">
         <div>
         <label className="pb-label" htmlFor="q">
           Search

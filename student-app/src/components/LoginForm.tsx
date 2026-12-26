@@ -32,16 +32,18 @@ export function LoginForm({ destination = 'study' }: { destination?: 'study' | '
 
   return (
     <>
-      <form onSubmit={onSubmit}>
+      <form method="post" action="/api/auth/sign-in" onSubmit={onSubmit}>
+        {destination === 'admin' && <input type="hidden" name="destination" value="admin" />}
         <label className="pb-label" htmlFor="email">
-          Email
+          Email or Student ID
         </label>
         <input
           id="email"
           name="email"
-          type="email"
+          type="text"
           className="pb-input"
-          autoComplete="email"
+          autoComplete="username"
+          inputMode="email"
           required
         />
         <label className="pb-label" htmlFor="password">

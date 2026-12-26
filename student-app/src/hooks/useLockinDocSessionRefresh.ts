@@ -1,13 +1,16 @@
 'use client'
 
 import { SESSION_REVOKED_MESSAGE } from '@/lib/session-codes'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 
 /** Keep Supabase access token fresh while pb_session remains valid. */
 export function useLockinDocSessionRefresh(
   guest: boolean,
   onRevoked?: (message: string) => void,
 ) {
+  const onRevokedRef = useRef(onRevoked)
+  onRevokedRef.current = onRevoked
+
   useEffect(() => {
     if (guest) return
     let cancelled = false
@@ -25,7 +28,7 @@ export function useLockinDocSessionRefresh(
         }
         if (cancelled) return
         if (d.code === 'SESSION_REVOKED') {
-          onRevoked?.(d.error ?? SESSION_REVOKED_MESSAGE)
+          onRevokedRef.current?.(d.error ?? SESSION_REVOKED_MESSAGE)
           return
         }
         if (d.accessToken) sessionStorage.setItem('pb', d.accessToken)
@@ -40,9 +43,14 @@ export function useLockinDocSessionRefresh(
 
     void refresh()
     const id = window.setInterval(() => void refresh(), 4 * 60 * 1000)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void refresh()
+    }
+    document.addEventListener('visibilitychange', onVisible)
     return () => {
       cancelled = true
       window.clearInterval(id)
+      document.removeEventListener('visibilitychange', onVisible)
     }
-  }, [guest, onRevoked])
+  }, [guest])
 }

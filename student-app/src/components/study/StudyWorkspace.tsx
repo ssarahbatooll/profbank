@@ -841,7 +841,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
           onToggle={(index) => void mutate(view === 'Planner' ? 'tasks' : 'cards', { index },
             (view === 'Planner' ? p.tasks : p.cards)[index]?.done ? 'Reopened.' : view === 'Planner' ? 'Study task completed.' : 'Flashcard marked learned.')}
           onRemove={(index) => void mutate(view === 'Planner' ? 'tasks' : 'cards', { index, remove: true }, 'Removed.')} />}
-        {view === 'Notebook' && <Notebook progress={p} question={question} busy={busy} onSave={(id, text) => void hooks.onNote?.(id, text)} onPractice={() => practice()} />}
+        {view === 'Notebook' && <Notebook progress={p} question={question} busy={busy} onSave={(id, text) => hooks.onNote?.(id, text) ?? Promise.resolve(false)} onPractice={() => practice()} />}
         {view === 'Bookmarks' && <Bookmarks flags={p.flags} question={question} busy={busy} onRemove={(id) => void hooks.onBookmark(id)} onPractice={() => practice({ pool: p.flags.length ? 'Marked' : 'All' })} />}
         {view === 'Discussion' && <Community posts={posts} loading={sectionLoading} canPost={!guest} staff={data.role !== 'student'} communityAdmin={!!data.communityAdmin} busy={busy}
           onPost={(text, parent, imagePath) => mutate('post', { text, parent, imagePath }, 'Discussion posted.', (r) => setPosts(r.posts ?? []))}

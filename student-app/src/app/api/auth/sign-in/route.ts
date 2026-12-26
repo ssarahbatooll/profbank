@@ -119,7 +119,7 @@ export async function POST(req: Request) {
 
     const accept = req.headers.get('accept') ?? ''
     if (accept.includes('text/html')) {
-      return NextResponse.redirect(new URL(redirectTo, req.url))
+      return NextResponse.redirect(new URL(redirectTo, req.url), 303)
     }
     return NextResponse.json({
       token: auth.access_token,

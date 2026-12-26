@@ -599,6 +599,11 @@
   padding-top: 16px;
   border-top: var(--pb-border-default);
 }
+.pb-admin-side__foot :is(button, a) {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
 
 .pb-admin-nav__section {
   margin-bottom: 12px;
@@ -648,15 +653,22 @@
 }
 
 .pb-admin-return {
-  position: fixed;
-  top: 12px;
-  right: 12px;
+  position: sticky;
+  top: 0;
   z-index: 50;
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px var(--pb-space);
   background: var(--pb-surface);
+  border-bottom: var(--pb-border-default);
+}
+.pb-admin-return .pb-link,
+.pb-admin-return button {
+  min-height: 44px;
+  padding: 8px 14px;
   border: var(--pb-border-default);
   border-radius: var(--pb-radius-control);
-  padding: 8px 14px;
-  box-shadow: var(--pb-shadow-card);
+  background: var(--pb-surface);
 }
 
 .pb-admin-stat-grid {

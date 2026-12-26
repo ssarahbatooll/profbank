@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { formatPkr, paisaToPkr, pkrToPaisa } from './money'
 import { getPaymentProvider, resolveCheckoutProvider } from './providers/registry'
 import { mockProviderAllowed } from './providers/mock'
@@ -29,8 +29,9 @@ describe('payment providers', () => {
   it('mock provider gated by env', () => {
     const prior = process.env.BILLING_MOCK_CHECKOUT
     process.env.BILLING_MOCK_CHECKOUT = 'false'
-    process.env.NODE_ENV = 'production'
+    vi.stubEnv('NODE_ENV', 'production')
     expect(mockProviderAllowed()).toBe(false)
     process.env.BILLING_MOCK_CHECKOUT = prior
+    vi.unstubAllEnvs()
   })
 })
