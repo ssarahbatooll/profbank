@@ -21,7 +21,7 @@ export default async function AdminStudentsPage({
   return (
     <>
       <h1 className="pb-page-title">Students</h1>
-      <p className="pb-helper">Find an account, check access, or open a student’s profile.</p>
+      <p className="pb-helper">Find an account and check when they last signed in and last used the app.</p>
       <form className="pb-panel pb-flow" method="get">
         <div className="pb-form-grid">
         <div>
@@ -64,25 +64,27 @@ export default async function AdminStudentsPage({
               <th>College</th>
               <th>Plan</th>
               <th>Status</th>
-              <th>Last active</th>
+              <th>Last login</th>
+              <th>Last activity</th>
             </tr>
           </thead>
           <tbody>
             {students.map((s) => (
               <tr key={s.id}>
-                <td data-field="Name">
-                  <Link href={`/admin/students/${s.id}`} className="pb-link">
-                    {s.full_name || '—'}
-                  </Link>
-                </td>
+                <td data-field="Name">{s.full_name || '—'}</td>
                 <td data-field="Student ID">{s.username}</td>
                 <td data-field="College">{s.college}</td>
                 <td data-field="Plan">{s.plan}</td>
                 <td data-field="Status"><span className="pb-badge">{s.blocked ? 'Suspended' : s.plan === 'demo' ? 'Demo' : Date.parse(s.expires ?? '') > Date.now() ? 'Active' : 'Expired'}</span></td>
-                <td data-field="Last active">
+                <td data-field="Last login">
+                  {s.last_login_at
+                    ? new Date(s.last_login_at).toLocaleString('en-PK', { timeZone: 'Asia/Karachi' })
+                    : 'Never'}
+                </td>
+                <td data-field="Last activity">
                   {s.last_active_at
-                    ? new Date(s.last_active_at).toLocaleDateString()
-                    : '—'}
+                    ? new Date(s.last_active_at).toLocaleString('en-PK', { timeZone: 'Asia/Karachi' })
+                    : 'Never'}
                 </td>
               </tr>
             ))}

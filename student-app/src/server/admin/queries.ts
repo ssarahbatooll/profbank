@@ -178,6 +178,58 @@ export type StudentRow = {
   blocked: boolean
   created_at: string
   last_active_at: string | null
+  last_login_at: string | null
+}
+
+function later(a: string | null | undefined, b: string | null | undefined) {
+  if (!a) return b ?? null
+  if (!b) return a
+  return Date.parse(a) >= Date.parse(b) ? a : b
+}
+
+async function authLastSignIn(): Promise<Map<string, string>> {
+  const env = getEnv()
+  const key = env.SUPABASE_SERVICE_ROLE_KEY!
+  const found = new Map<string, string>()
+  for (let page = 1; page <= 20; page++) {
+    const r = await fetch(`${env.SUPABASE_URL}/auth/v1/admin/users?page=${page}&per_page=200`, {
+      headers: { apikey: key, Authorization: 'Bearer ' + key },
+    })
+    if (!r.ok) break
+    const body = (await r.json()) as { users?: { id: string; last_sign_in_at?: string | null }[] }
+    const users = body.users ?? []
+    for (const user of users) {
+      if (user.last_sign_in_at) found.set(user.id, user.last_sign_in_at)
+    }
+    if (users.length < 200) break
+  }
+  return found
+}
+
+async function sessionTimes(ids: string[]) {
+  const login = new Map<string, string>()
+  const seen = new Map<string, string>()
+  if (!ids.length) return { login, seen }
+  const rows = await adminRest<{ user_id: string; created_at: string; last_seen_at: string }[]>(
+    `pb_device_sessions?user_id=in.(${ids.join(',')})&select=user_id,created_at,last_seen_at`,
+  )
+  for (const row of rows) {
+    login.set(row.user_id, later(login.get(row.user_id), row.created_at) ?? row.created_at)
+    seen.set(row.user_id, later(seen.get(row.user_id), row.last_seen_at) ?? row.last_seen_at)
+  }
+  return { login, seen }
+}
+
+async function practiceTimes(ids: string[]) {
+  const seen = new Map<string, string>()
+  if (!ids.length) return seen
+  const rows = await adminRest<{ student_id: string; updated_at: string }[]>(
+    `pb_module_progress?student_id=in.(${ids.join(',')})&select=student_id,updated_at`,
+  )
+  for (const row of rows) {
+    seen.set(row.student_id, later(seen.get(row.student_id), row.updated_at) ?? row.updated_at)
+  }
+  return seen
 }
 
 export async function listStudents(opts: {
@@ -196,7 +248,21 @@ export async function listStudents(opts: {
     const q = opts.q.trim().replace(/[%_]/g, '')
     parts.push(`or=(username.ilike.%${encodeURIComponent(q)}%,full_name.ilike.%${encodeURIComponent(q)}%)`)
   }
-  return adminRest<StudentRow[]>(`pb_users?${parts.join('&')}`)
+  const rows = await adminRest<StudentRow[]>(`pb_users?${parts.join('&')}`)
+  const ids = rows.map((row) => row.id)
+  const [authLogin, sessions, practice] = await Promise.all([
+    authLastSignIn().catch(() => new Map<string, string>()),
+    sessionTimes(ids).catch(() => ({ login: new Map<string, string>(), seen: new Map<string, string>() })),
+    practiceTimes(ids).catch(() => new Map<string, string>()),
+  ])
+  return rows.map((row) => {
+    const lastLogin = later(authLogin.get(row.id), sessions.login.get(row.id))
+    const lastActive = later(
+      later(row.last_active_at, sessions.seen.get(row.id)),
+      practice.get(row.id),
+    )
+    return { ...row, last_login_at: lastLogin, last_active_at: later(lastActive, lastLogin) }
+  })
 }
 
 export async function getStudent(id: string) {

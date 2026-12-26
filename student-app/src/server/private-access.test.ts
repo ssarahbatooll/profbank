@@ -9,6 +9,8 @@ describe('private access', () => {
     expect(isAllowedSignInEmail('arsalanr839@gmail.com')).toBe(true)
     expect(isAllowedSignInEmail('va500ke@gmail.com')).toBe(true)
     expect(isAllowedSignInEmail('umsahahmedkirmani@gmail.com')).toBe(true)
+    expect(isAllowedSignInEmail('syedatahiyashah@gmail.com')).toBe(true)
+    expect(isAllowedSignInEmail('aniqamazhar1@gmail.com')).toBe(true)
   })
 
   it('rejects other accounts', () => {
