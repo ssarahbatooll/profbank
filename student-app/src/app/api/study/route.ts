@@ -4,7 +4,7 @@ import { getDeviceSessionStatus, touchDeviceSession } from '@/server/device-sess
 import { SessionRevokedError } from '@/server/require-session'
 import { jsonSessionDenied } from '@/server/session-response'
 import { readSessionCookie, renewSessionCookie } from '@/server/session'
-import { isAllowedSignInEmail } from '@/server/private-access'
+import { isAllowedSignInEmailNow } from '@/server/private-access'
 import { loadStudyUser, runStudy, type StudyBody } from '@/server/study'
 import { releaseStudySlot, tryAcquireStudySlot } from '@/server/study-limit'
 import { NextResponse } from 'next/server'
@@ -42,7 +42,7 @@ export async function POST(req: Request) {
     if ((status !== 'active' && status !== 'expired') || !user) {
       return jsonSessionDenied({ ok: false, code: 'SESSION_INVALID', message: 'Sign in again.' })
     }
-    if (!isAllowedSignInEmail(user.email) || user.blocked) {
+    if (!(await isAllowedSignInEmailNow(user.email)) || user.blocked) {
       return jsonSessionDenied({ ok: false, code: 'SESSION_INVALID', message: 'This account cannot sign in.' })
     }
     void renewSessionCookie(session.uid, session.sid)

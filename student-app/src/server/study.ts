@@ -4,7 +4,7 @@ import { mergeProgress } from '@/lib/merge-progress'
 import { awardMilestones } from '@/lib/study-insights'
 import { createDeviceSession } from './device-sessions'
 import { getEnv, supabaseConfigured } from './env'
-import { isAdminEmail, isAllowedSignInEmail, SIGNIN_CLOSED_MESSAGE, SIGNUP_CLOSED_MESSAGE } from './private-access'
+import { isAdminEmail, isAllowedSignInEmailNow, SIGNIN_CLOSED_MESSAGE, SIGNUP_CLOSED_MESSAGE } from './private-access'
 
 type PbUser = {
   id: string
@@ -121,7 +121,7 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     if (b.op === 'register') {
       check(false, SIGNUP_CLOSED_MESSAGE)
     }
-    check(isAllowedSignInEmail(email), SIGNIN_CLOSED_MESSAGE)
+    check(await isAllowedSignInEmailNow(email), SIGNIN_CLOSED_MESSAGE)
     const u = await call('/auth/v1/token?grant_type=password', { email, password })
     return { token: u.access_token as string }
   }
@@ -141,7 +141,7 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     where = '?id=eq.' + enc(uid)
     u = auth.user ?? (await loadStudyUser(uid)) ?? ({} as PbUser)
     check(u && (u as PbUser).id && !(u as PbUser).blocked, 'Account unavailable')
-    check(isAllowedSignInEmail((u as PbUser).email), 'Account unavailable')
+    check(await isAllowedSignInEmailNow((u as PbUser).email), 'Account unavailable')
     delete b.progress
     if (b.uid && String(b.uid) !== uid) {
       check(['admin', 'superadmin'].includes((u as PbUser).role) && isAdminEmail((u as PbUser).email), 'Account unavailable')

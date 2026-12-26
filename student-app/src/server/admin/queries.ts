@@ -246,7 +246,7 @@ export async function listStudents(opts: {
   if (opts.plan) parts.push(`plan=eq.${opts.plan}`)
   if (opts.q && opts.q.trim()) {
     const q = opts.q.trim().replace(/[%_]/g, '')
-    parts.push(`or=(username.ilike.%${encodeURIComponent(q)}%,full_name.ilike.%${encodeURIComponent(q)}%)`)
+    parts.push(`or=(username.ilike.%${encodeURIComponent(q)}%,full_name.ilike.%${encodeURIComponent(q)}%,email.ilike.%${encodeURIComponent(q)}%)`)
   }
   const rows = await adminRest<StudentRow[]>(`pb_users?${parts.join('&')}`)
   const ids = rows.map((row) => row.id)

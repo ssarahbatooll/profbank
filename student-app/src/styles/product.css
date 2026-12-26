@@ -353,7 +353,10 @@ progress::-moz-progress-bar { background: var(--pb-primary); border-radius: 20px
   .pb-student-table td { min-width: 0; padding: 0; border: 0; }
   .pb-student-table td:first-child { grid-column: 1 / -1; }
   .pb-student-table td:not(:first-child)::before { content: attr(data-field); display: block; color: var(--pb-text-muted); font-weight: 700; font-size: .73rem; }
+  .pb-student-table td[data-field='Actions'] { grid-column: 1 / -1; }
 }
+.pb-student-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.pb-student-reset { display: grid; gap: 8px; width: min(100%, 240px); }
 @media (max-width: 555px) {
   .pb-two-col, .pb-form-grid, .pb-subject-grid { grid-template-columns: minmax(0,1fr); }
   .pb-recommend { grid-template-columns: auto minmax(0,1fr); }

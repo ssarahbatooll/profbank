@@ -1,5 +1,5 @@
 import { ensurePbUserAfterOAuth, startLockinDocSession } from '@/server/auth-finalize'
-import { isAllowedSignInEmail, SIGNIN_CLOSED_MESSAGE } from '@/server/private-access'
+import { isAllowedSignInEmailNow, SIGNIN_CLOSED_MESSAGE } from '@/server/private-access'
 import { applySessionCookie } from '@/server/session'
 import { appOrigin, createSupabaseRouteClient } from '@/server/supabase-server'
 import { NextRequest, NextResponse } from 'next/server'
@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
   if (!user) {
     return NextResponse.redirect(`${origin}/?error=no_user`)
   }
-  if (!isAllowedSignInEmail(user.email)) {
+  if (!(await isAllowedSignInEmailNow(user.email))) {
     return NextResponse.redirect(
       `${origin}/verify-account?status=error&message=${encodeURIComponent(SIGNIN_CLOSED_MESSAGE)}`,
     )

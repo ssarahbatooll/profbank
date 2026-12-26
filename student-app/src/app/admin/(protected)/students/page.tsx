@@ -1,4 +1,6 @@
 import Link from 'next/link'
+import { AdminCreateStudentForm } from '@/components/admin/AdminCreateStudentForm'
+import { AdminStudentRowActions } from '@/components/admin/AdminStudentRowActions'
 import { requireAdmin } from '@/server/admin/context'
 import { listStudents } from '@/server/admin/queries'
 
@@ -21,14 +23,15 @@ export default async function AdminStudentsPage({
   return (
     <>
       <h1 className="pb-page-title">Students</h1>
-      <p className="pb-helper">Find an account and check when they last signed in and last used the app.</p>
+      <p className="pb-helper">Create accounts, reset passwords, upgrade Standard accounts to Dr Cat, and check when students last signed in.</p>
+      <AdminCreateStudentForm />
       <form className="pb-panel pb-flow" method="get">
         <div className="pb-form-grid">
         <div>
         <label className="pb-label" htmlFor="q">
           Search
         </label>
-        <input id="q" name="q" className="pb-input" defaultValue={q} placeholder="Student ID or name" />
+        <input id="q" name="q" className="pb-input" defaultValue={q} placeholder="Student ID, name, or email" />
         </div><div>
         <label className="pb-label" htmlFor="college">
           College
@@ -66,6 +69,7 @@ export default async function AdminStudentsPage({
               <th>Status</th>
               <th>Last login</th>
               <th>Last activity</th>
+              <th>Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -85,6 +89,9 @@ export default async function AdminStudentsPage({
                   {s.last_active_at
                     ? new Date(s.last_active_at).toLocaleString('en-PK', { timeZone: 'Asia/Karachi' })
                     : 'Never'}
+                </td>
+                <td data-field="Actions">
+                  <AdminStudentRowActions studentId={s.id} plan={s.plan} name={s.full_name || s.username} />
                 </td>
               </tr>
             ))}

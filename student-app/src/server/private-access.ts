@@ -12,6 +12,7 @@ const DEFAULT_ALLOWED = [
   'azk4395@gmail.com',
   'ayeshacookie6@gmail.com',
   'aniqamazhar1@gmail.com',
+  'taimoorfaheem@gmail.com',
 ]
 export const ADMIN_EMAIL = 'arsalanrs005@gmail.com'
 
@@ -53,6 +54,81 @@ export function isAllowedSignInEmail(email: string | null | undefined): boolean 
     return true
   }
   return false
+}
+
+const ACCESS_SETTING_KEY = 'private_access'
+
+function normalizeEmail(email: string | null | undefined): string {
+  return String(email ?? '').trim().toLowerCase()
+}
+
+async function readExtraAllowedEmails(): Promise<string[]> {
+  try {
+    const { getEnv, supabaseConfigured } = await import('./env')
+    if (!supabaseConfigured()) return []
+    const env = getEnv()
+    const r = await fetch(
+      `${env.SUPABASE_URL}/rest/v1/pb_platform_settings?key=eq.${ACCESS_SETTING_KEY}&select=value&limit=1`,
+      {
+        headers: {
+          apikey: env.SUPABASE_SERVICE_ROLE_KEY!,
+          Authorization: 'Bearer ' + env.SUPABASE_SERVICE_ROLE_KEY!,
+        },
+      },
+    )
+    if (!r.ok) return []
+    const rows = (await r.json()) as { value?: { emails?: unknown } }[]
+    const emails = rows[0]?.value?.emails
+    if (!Array.isArray(emails)) return []
+    return emails.map((value) => normalizeEmail(String(value))).filter(Boolean)
+  } catch {
+    return []
+  }
+}
+
+export async function isAllowedSignInEmailNow(email: string | null | undefined): Promise<boolean> {
+  if (isAllowedSignInEmail(email)) return true
+  const value = normalizeEmail(email)
+  if (!value) return false
+  return (await readExtraAllowedEmails()).includes(value)
+}
+
+export async function addAllowedSignInEmail(email: string): Promise<void> {
+  const value = normalizeEmail(email)
+  if (!value) throw new Error('Enter a valid email.')
+  if (isAllowedSignInEmail(value)) return
+  const { getEnv } = await import('./env')
+  const env = getEnv()
+  const current = await readExtraAllowedEmails()
+  if (current.includes(value)) return
+  const emails = [...new Set([...current, value])]
+  const headers = {
+    apikey: env.SUPABASE_SERVICE_ROLE_KEY!,
+    Authorization: 'Bearer ' + env.SUPABASE_SERVICE_ROLE_KEY!,
+    'Content-Type': 'application/json',
+  }
+  const existing = await fetch(
+    `${env.SUPABASE_URL}/rest/v1/pb_platform_settings?key=eq.${ACCESS_SETTING_KEY}&select=key&limit=1`,
+    { headers },
+  )
+  const rows = existing.ok ? ((await existing.json()) as { key: string }[]) : []
+  const body = {
+    key: ACCESS_SETTING_KEY,
+    value: { emails },
+    updated_at: new Date().toISOString(),
+  }
+  const write = rows.length
+    ? await fetch(`${env.SUPABASE_URL}/rest/v1/pb_platform_settings?key=eq.${ACCESS_SETTING_KEY}`, {
+        method: 'PATCH',
+        headers: { ...headers, Prefer: 'return=minimal' },
+        body: JSON.stringify({ value: body.value, updated_at: body.updated_at }),
+      })
+    : await fetch(`${env.SUPABASE_URL}/rest/v1/pb_platform_settings`, {
+        method: 'POST',
+        headers: { ...headers, Prefer: 'return=minimal' },
+        body: JSON.stringify(body),
+      })
+  if (!write.ok) throw new Error('Could not allow this email to sign in.')
 }
 
 export function paymentsClosedResponse() {

@@ -4,7 +4,7 @@ import { clearSessionCookie, setRefreshCookie, setSessionCookie } from '@/server
 import { startUserSession } from '@/server/study'
 import { passwordGrant } from '@/server/supabase-admin-fetch'
 import { resolveEmailForStudentId } from '@/server/supabase'
-import { isAdminEmail, isAllowedSignInEmail, SIGNIN_CLOSED_MESSAGE } from '@/server/private-access'
+import { isAdminEmail, isAllowedSignInEmailNow, SIGNIN_CLOSED_MESSAGE } from '@/server/private-access'
 import { NextResponse } from 'next/server'
 
 export async function POST(req: Request) {
@@ -31,7 +31,7 @@ export async function POST(req: Request) {
 
     const email = await resolveEmailForStudentId(login)
     if (!email) throw new AppError('No account found for that email.')
-    if (!isAllowedSignInEmail(email)) throw new AppError(SIGNIN_CLOSED_MESSAGE)
+    if (!(await isAllowedSignInEmailNow(email))) throw new AppError(SIGNIN_CLOSED_MESSAGE)
 
     const auth = await passwordGrant(email, password)
     if ('error' in auth) {

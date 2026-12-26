@@ -1,12 +1,12 @@
 import { AppError } from '@/lib/engine'
 import { getEnv } from '@/server/env'
-import { isAllowedSignInEmail, SIGNIN_CLOSED_MESSAGE } from '@/server/private-access'
+import { isAllowedSignInEmailNow, SIGNIN_CLOSED_MESSAGE } from '@/server/private-access'
 import { adminGetUser } from '@/server/supabase-admin-fetch'
 
 export async function assertAllowlistedPasswordUser(userId: string) {
   const authUser = await adminGetUser(userId)
   const email = String(authUser?.email ?? '').trim().toLowerCase()
-  if (!email || !isAllowedSignInEmail(email)) throw new AppError(SIGNIN_CLOSED_MESSAGE)
+  if (!email || !(await isAllowedSignInEmailNow(email))) throw new AppError(SIGNIN_CLOSED_MESSAGE)
 
   const env = getEnv()
   const profileRes = await fetch(

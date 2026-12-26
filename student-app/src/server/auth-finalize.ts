@@ -29,8 +29,8 @@ export async function loadPbProfile(userId: string): Promise<PbProfileRow | null
 export async function ensurePbUserAfterOAuth(userId: string, email: string | undefined) {
   let profile = await loadPbProfile(userId)
   if (profile) return profile
-  const { isAllowedSignInEmail, SIGNUP_CLOSED_MESSAGE } = await import('./private-access')
-  if (!isAllowedSignInEmail(email)) throw new Error(SIGNUP_CLOSED_MESSAGE)
+  const { isAllowedSignInEmailNow, SIGNUP_CLOSED_MESSAGE } = await import('./private-access')
+  if (!(await isAllowedSignInEmailNow(email))) throw new Error(SIGNUP_CLOSED_MESSAGE)
 
   const authUser = await adminGetUser(userId)
   const name =

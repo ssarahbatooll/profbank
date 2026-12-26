@@ -13,6 +13,11 @@ import {
   verifyPaymentOrder,
   rejectPaymentOrder,
 } from '@/server/admin/actions'
+import {
+  createStudentAccount,
+  resetStudentPassword,
+  upgradeStudentToDrCat,
+} from '@/server/admin/student-accounts'
 import { getAdminContext } from '@/server/admin/context'
 import { getDashboardStats, listStudents, getStudent, listAudit } from '@/server/admin/queries'
 import { hasPermission } from '@/server/admin/permissions'
@@ -52,6 +57,27 @@ export async function POST(req: Request) {
 
       case 'reactivate':
         await setStudentBlocked(ctx, String(body.studentId), false, String(body.reason ?? ''))
+        return NextResponse.json({ ok: true })
+
+      case 'create_student':
+        return NextResponse.json({
+          ok: true,
+          student: await createStudentAccount(ctx, {
+            email: String(body.email ?? ''),
+            password: String(body.password ?? ''),
+            fullName: String(body.fullName ?? ''),
+            username: String(body.username ?? ''),
+            college: String(body.college ?? ''),
+            plan: String(body.plan ?? 'standard'),
+          }),
+        })
+
+      case 'reset_password':
+        await resetStudentPassword(ctx, String(body.studentId), String(body.password ?? ''))
+        return NextResponse.json({ ok: true })
+
+      case 'upgrade_drcat':
+        await upgradeStudentToDrCat(ctx, String(body.studentId))
         return NextResponse.json({ ok: true })
 
       case 'extend':
