@@ -1,5 +1,8 @@
 'use client'
 
+import { MoreHorizontal, RotateCcw } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { Dialog } from '@/components/ui/Dialog'
 import type { CatalogItem } from '@/lib/study-insights'
 import type { Progress } from '@/lib/engine'
 import { latestByQuestion } from '@/lib/module-practice'
@@ -67,6 +70,84 @@ export function SubtopicSelect({
   )
 }
 
+export function TopicResetMenu({
+  topic,
+  onReset,
+}: {
+  topic: string
+  onReset: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [confirm, setConfirm] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  const titleId = useId()
+
+  useEffect(() => {
+    if (!open) return
+    function hide(event: MouseEvent) {
+      if (!root.current?.contains(event.target as Node)) setOpen(false)
+    }
+    window.addEventListener('mousedown', hide)
+    return () => window.removeEventListener('mousedown', hide)
+  }, [open])
+
+  return (
+    <div className="pb-topic-menu" ref={root}>
+      <button
+        type="button"
+        className="pb-icon-button"
+        aria-label={`More actions for ${topic}`}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        onClick={() => setOpen((value) => !value)}
+      >
+        <MoreHorizontal aria-hidden="true" />
+      </button>
+      {open && (
+        <div className="pb-topic-menu__list" role="menu">
+          <button
+            type="button"
+            role="menuitem"
+            className="pb-topic-menu__item"
+            onClick={() => {
+              setOpen(false)
+              setConfirm(true)
+            }}
+          >
+            <RotateCcw aria-hidden="true" />
+            Reset progress
+          </button>
+        </div>
+      )}
+      {confirm && (
+        <Dialog titleId={titleId} onClose={() => setConfirm(false)}>
+          <div className="pb-reset-confirm">
+            <h2 id={titleId}>Reset progress?</h2>
+            <p>
+              This clears your attempts for {topic}. You can practise these questions again from the start.
+            </p>
+            <div className="pb-actions">
+              <button type="button" className="pb-button-ghost" onClick={() => setConfirm(false)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="pb-button-primary"
+                onClick={() => {
+                  setConfirm(false)
+                  onReset()
+                }}
+              >
+                Reset progress
+              </button>
+            </div>
+          </div>
+        </Dialog>
+      )}
+    </div>
+  )
+}
+
 export function topicSummaries(subject: string, catalog: CatalogItem[], progress: Progress): TopicSummary[] {
   const latest = latestByQuestion(progress)
   const map = new Map<string, TopicSummary>()
@@ -88,6 +169,50 @@ export function topicSummaries(subject: string, catalog: CatalogItem[], progress
     (row) => row.count && !ordered.some((known) => known.topic === row.topic),
   )
   return [...ordered, ...extras]
+}
+
+function TopicCard({
+  row,
+  subject,
+  catalog,
+  progress,
+  onTopic,
+  onReset,
+}: {
+  row: TopicSummary
+  subject: string
+  catalog: CatalogItem[]
+  progress: Progress
+  onTopic: (topic: string) => void
+  onReset?: (topic: string) => void
+}) {
+  const [selected, setSelected] = useState(row.topic)
+  return (
+    <div className="pb-panel pb-topic-card">
+      <div className="pb-topic-card__head">
+        <div className="pb-topic-card__open">
+          <strong>{row.topic}</strong>
+          <span>
+            {row.attempted}/{row.count}
+          </span>
+        </div>
+        {onReset && row.attempted > 0 && (
+          <TopicResetMenu topic={row.topic} onReset={() => onReset(row.topic)} />
+        )}
+      </div>
+      <SubtopicSelect
+        subject={subject}
+        mainTopic={row.topic}
+        value={selected}
+        catalog={catalog}
+        progress={progress}
+        onTopic={setSelected}
+      />
+      <button type="button" className="pb-button-primary" onClick={() => onTopic(selected)}>
+        Go to topic
+      </button>
+    </div>
+  )
 }
 
 export function TopicPicker({
@@ -113,38 +238,22 @@ export function TopicPicker({
       <PageIntro
         label={subject}
         title="Choose a topic"
-        description="Open a main topic, or choose a subtopic from its dropdown."
+        description="Choose a main topic or subtopic, then use Go to topic."
       />
       <p className="pb-helper">
         {attempted} of {total} questions attempted in this module
       </p>
       <div className="pb-topic-grid">
         {topics.map((row) => (
-          <div key={row.topic} className="pb-panel pb-topic-card">
-            <button
-              type="button"
-              className="pb-topic-card__open"
-              onClick={() => onTopic(row.topic)}
-            >
-              <strong>{row.topic}</strong>
-              <span>
-                {row.attempted}/{row.count}
-              </span>
-            </button>
-            <SubtopicSelect
-              subject={subject}
-              mainTopic={row.topic}
-              value={row.topic}
-              catalog={catalog}
-              progress={progress}
-              onTopic={onTopic}
-            />
-            {onReset && row.attempted > 0 && (
-              <button type="button" className="pb-button-ghost" onClick={() => onReset(row.topic)}>
-                Reset {row.topic}
-              </button>
-            )}
-          </div>
+          <TopicCard
+            key={row.topic}
+            row={row}
+            subject={subject}
+            catalog={catalog}
+            progress={progress}
+            onTopic={onTopic}
+            onReset={onReset}
+          />
         ))}
       </div>
       {!topics.length && <p className="pb-helper">Topics will appear once the question list loads.</p>}

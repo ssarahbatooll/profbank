@@ -5,10 +5,10 @@ import { useEffect, useMemo, useState } from 'react'
 import type { Answer, Progress } from '@/lib/engine'
 import type { ModuleState, PublicQuestion } from '@/lib/module-practice'
 import type { CatalogItem } from '@/lib/study-insights'
-import { mainTopicFor, questionSubtopic } from '@/lib/topic-groups'
+import { hasSubtopics, mainTopicFor, questionSubtopic } from '@/lib/topic-groups'
 import { AnswerReview, QuestionNote, type Question } from './Practice'
 import { Highlightable } from './Highlightable'
-import { SubtopicSelect } from './TopicPractice'
+import { SubtopicSelect, TopicResetMenu } from './TopicPractice'
 import type { HighlightSpan } from '@/lib/engine'
 
 type Status = 'correct' | 'incorrect' | 'skipped' | 'unattempted'
@@ -81,6 +81,7 @@ export function QuestionWorkspace({
   const [page, setPage] = useState(0)
   const [jump, setJump] = useState('')
   const [ending, setEnding] = useState(false)
+  const [pendingTopic, setPendingTopic] = useState(moduleTopic ?? '')
   const expired = timedRemaining === 0
   const reviewing = Boolean(review && attempt && review.answer !== undefined)
   const q = (reviewing ? review : question) as Question | undefined
@@ -93,6 +94,10 @@ export function QuestionWorkspace({
   useEffect(() => {
     setPage(Math.floor(index / PAGE))
   }, [index])
+
+  useEffect(() => {
+    setPendingTopic(moduleTopic ?? '')
+  }, [moduleTopic])
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -171,23 +176,31 @@ export function QuestionWorkspace({
               <SubtopicSelect
                 subject={q.subject}
                 mainTopic={mainTopicFor(q.subject, moduleTopic)}
-                value={moduleTopic}
+                value={pendingTopic || moduleTopic}
                 catalog={catalog}
                 progress={progress}
-                onTopic={onTopic}
+                onTopic={setPendingTopic}
               />
             ) : questionSubtopic(q.subject, q.topic) ? (
               <p className="pb-subtopic-ref">{questionSubtopic(q.subject, q.topic)}</p>
             ) : null}
+            {catalog && onTopic && moduleTopic && hasSubtopics(q.subject, mainTopicFor(q.subject, moduleTopic)) && (
+              <button
+                type="button"
+                className="pb-button-primary"
+                disabled={!pendingTopic || pendingTopic === moduleTopic}
+                onClick={() => onTopic(pendingTopic)}
+              >
+                Go to topic
+              </button>
+            )}
             {onBackToTopics && (
               <button type="button" className="pb-button-ghost" onClick={onBackToTopics}>
                 All topics
               </button>
             )}
-            {onReset && (
-              <button type="button" className="pb-button-ghost" onClick={onReset}>
-                Reset topic
-              </button>
+            {onReset && moduleTopic && (
+              <TopicResetMenu topic={moduleTopic} onReset={onReset} />
             )}
           </div>
         </div>

@@ -474,7 +474,6 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
     void ensureCatalog()
   }
   function resetTopic(subject: string, topic: string) {
-    if (!window.confirm(`Reset progress for ${topic}? You can practise these questions again from the start.`)) return
     void openTopic(subject, topic, true)
   }
   async function openTopic(subject: string, topic: string, restart = false) {
