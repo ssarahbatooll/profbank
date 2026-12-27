@@ -6,6 +6,14 @@ import { useEffect, useState } from 'react'
 import { testSize, type Answer, type Progress, type Test } from '@/lib/engine'
 import { comparableImprovement, drCatReaffirmation, scoreOf, SUBSTANTIVE_TEST, type CatalogItem } from '@/lib/study-insights'
 import { moduleScore, PRACTICE_MODULES, type ModuleState } from '@/lib/module-practice'
+import {
+  dailyStudyProgress,
+  drCatMistakeRecap,
+  previousTopicComparison,
+  questionTimings,
+  testTimings,
+  weakAreas,
+} from '@/lib/results-insights'
 import { groupsForSubject, mainTopicFor, questionSubtopic } from '@/lib/topic-groups'
 import { EmptyState, PageIntro, ScoreRing } from './StudyDesign'
 import { Highlightable } from './Highlightable'
@@ -325,6 +333,99 @@ function formatStudyDuration(ms: number) {
   return `${Math.floor(minutes / 60)}h ${minutes % 60}m`
 }
 
+function ResultsCoach({
+  progress,
+  catalog,
+  comparison,
+  weak,
+  slow,
+  recap,
+  unanswered,
+  missedIds,
+  hooks,
+  onPractiseTopic,
+  onContinueUnanswered,
+}: {
+  progress: Progress
+  catalog: CatalogItem[]
+  comparison: { previousAccuracy: number; currentAccuracy: number; delta: number } | null
+  weak: { topic: string; missed: number; answered: number; accuracy: number }[]
+  slow: { id: string; seconds: number; label: string }[]
+  recap: { title: string; intro: string; lines: string[] } | null
+  unanswered: number
+  missedIds: string[]
+  hooks: Hooks
+  onPractiseTopic?: (topic: string) => void
+  onContinueUnanswered?: () => void
+}) {
+  const daily = dailyStudyProgress(progress, catalog)
+  const bookmarkMissed = async () => {
+    const flagged = new Set(hooks.progress.flags)
+    for (const id of missedIds) {
+      if (flagged.has(id)) continue
+      flagged.add(id)
+      await hooks.onBookmark(id)
+    }
+  }
+  return (
+    <div className="pb-result-coach pb-flow">
+      <p className="pb-helper">
+        {daily.streak} day streak · {daily.answered} of {daily.goal} questions today
+        {daily.met ? ' · today’s goal is done' : ' · keep going to finish today’s goal'}
+      </p>
+      {comparison && (
+        <p className="pb-badge">
+          {comparison.delta === 0
+            ? `Same ${comparison.currentAccuracy}% as your last attempt on this topic`
+            : `${comparison.delta > 0 ? 'Up' : 'Down'} ${Math.abs(comparison.delta)} points vs your last attempt (${comparison.previousAccuracy}% → ${comparison.currentAccuracy}%)`}
+        </p>
+      )}
+      {recap && (
+        <section className="pb-drcat-note" role="status">
+          <Image src="/logo.png" alt="" width={40} height={40} />
+          <div>
+            <strong>{recap.title}</strong>
+            <p>{recap.intro}</p>
+            <ul className="pb-result-recap">
+              {recap.lines.map((line) => <li key={line}>{line}</li>)}
+            </ul>
+          </div>
+        </section>
+      )}
+      {weak.length > 0 && (
+        <section className="pb-flow">
+          <h3>Weak areas</h3>
+          {weak.slice(0, 4).map((area) => (
+            <div key={area.topic} className="pb-tool-row">
+              <div>
+                <strong>{area.topic}</strong>
+                <p className="pb-helper">{area.missed} missed · {area.accuracy}% accuracy</p>
+              </div>
+              {onPractiseTopic && <button type="button" className="pb-button-ghost" onClick={() => onPractiseTopic(area.topic)}>Practise</button>}
+            </div>
+          ))}
+        </section>
+      )}
+      {slow.length > 0 && (
+        <section className="pb-flow">
+          <h3>Longest questions</h3>
+          {slow.slice(0, 3).map((item) => (
+            <p key={item.id} className="pb-helper">{item.label} · {item.seconds}s</p>
+          ))}
+        </section>
+      )}
+      <div className="pb-actions">
+        {unanswered > 0 && onContinueUnanswered && (
+          <button type="button" className="pb-button-primary" onClick={onContinueUnanswered}>Continue unanswered</button>
+        )}
+        {missedIds.length > 0 && hooks.canBookmark && (
+          <button type="button" className="pb-button-ghost" disabled={hooks.busy} onClick={() => void bookmarkMissed()}>Bookmark missed questions</button>
+        )}
+      </div>
+    </div>
+  )
+}
+
 function ResultsBreakdown({
   correct,
   incorrect,
@@ -346,8 +447,8 @@ function ResultsBreakdown({
   )
 }
 
-export function TestResults({ test, catalog, question, hooks, earned, onPractice, onRetry, onRetryMissed, loading }: {
-  test: Test; catalog: CatalogItem[]; question: (id: string) => Question | undefined; hooks: Hooks; earned: boolean; onPractice: () => void; onRetry?: (id: string) => void; onRetryMissed?: () => void; loading?: boolean;
+export function TestResults({ test, catalog, question, hooks, earned, onPractice, onRetry, onRetryMissed, onPractiseTopic, loading }: {
+  test: Test; catalog: CatalogItem[]; question: (id: string) => Question | undefined; hooks: Hooks; earned: boolean; onPractice: () => void; onRetry?: (id: string) => void; onRetryMissed?: () => void; onPractiseTopic?: (topic: string) => void; loading?: boolean;
 }) {
   const [filter, setFilter] = useState(false)
   const [celebrate, setCelebrate] = useState(earned)
@@ -392,6 +493,27 @@ export function TestResults({ test, catalog, question, hooks, earned, onPractice
         missed.length ? `A useful next step: revisit ${missed.join(', ')} in the answer review below.` :
         'Use the answer review to consolidate your reasoning before your next round.'}</p>
       {improvement !== null && improvement >= 10 && <p className="pb-badge">Up {Math.round(improvement)} points vs. your previous comparable round on unseen questions</p>}
+      <ResultsCoach
+        progress={hooks.progress}
+        catalog={catalog}
+        comparison={null}
+        weak={weakAreas(test.answers, (id) => question(id)?.topic ?? catalog.find((item) => item.id === id)?.topic)}
+        slow={testTimings(test.started, test.answers).map((item) => ({
+          ...item,
+          label: question(item.id)?.topic ?? catalog.find((row) => row.id === item.id)?.topic ?? 'Question',
+        }))}
+        recap={drCatMistakeRecap(
+          test.answers.filter((answer) => !answer.ok && answer.pick >= 0).map((answer) => {
+            const reviewed = question(answer.id)
+            return { id: answer.id, topic: reviewed?.topic ?? catalog.find((item) => item.id === answer.id)?.topic, why: reviewed?.why }
+          }),
+          hooks.name,
+        )}
+        unanswered={unanswered}
+        missedIds={test.answers.filter((answer) => !answer.ok && answer.pick >= 0).map((answer) => answer.id)}
+        hooks={hooks}
+        onPractiseTopic={onPractiseTopic}
+      />
       {loading && <p className="pb-helper">Loading explanations…</p>}
       <div className="pb-actions"><a className="pb-button-primary" href="#answer-review">Review answers</a>
         {incorrect > 0 && <button type="button" className="pb-button-ghost" onClick={reviewIncorrect}>Review incorrect</button>}
@@ -416,23 +538,29 @@ export function ModuleResults({
   topic,
   moduleState,
   question,
+  catalog,
   hooks,
   loading,
   onBack,
   onPractice,
   onRetry,
   onRetryMissed,
+  onPractiseTopic,
+  onContinueUnanswered,
 }: {
   subject: string
   topic: string
   moduleState: ModuleState
   question: (id: string) => Question | undefined
+  catalog: CatalogItem[]
   hooks: Hooks
   loading?: boolean
   onBack: () => void
   onPractice: () => void
   onRetry?: (id: string) => void
   onRetryMissed?: () => void
+  onPractiseTopic?: (topic: string) => void
+  onContinueUnanswered?: () => void
 }) {
   const [filter, setFilter] = useState(false)
   const summary = moduleScore(moduleState)
@@ -443,7 +571,10 @@ export function ModuleResults({
   })
   const rows = answers.filter((answer) => !filter || (!answer.ok && answer.pick >= 0))
   const missed = [...new Set(answers.filter((answer) => !answer.ok && answer.pick >= 0).map((answer) => question(answer.id)?.topic).filter(Boolean))].slice(0, 3)
-  const times = moduleState.attempts.map((attempt) => attempt.at).filter(Boolean)
+  const timingAttempts = moduleState.attempts.length
+    ? moduleState.attempts
+    : Object.entries(moduleState.latest).map(([id, status]) => ({ id, ...status }))
+  const times = timingAttempts.map((attempt) => attempt.at).filter(Boolean)
   const duration = times.length >= 2 ? formatStudyDuration(Math.max(...times) - Math.min(...times)) : null
   const headline = summary.accuracy !== null && summary.accuracy >= 90 && summary.answered >= 5 ? 'Outstanding work!' :
     summary.accuracy !== null && summary.accuracy >= 75 ? 'Great progress!' :
@@ -463,6 +594,28 @@ export function ModuleResults({
       </div></div>
       <ResultsBreakdown correct={summary.correct} incorrect={summary.incorrect} skipped={summary.skipped} unanswered={summary.unanswered} />
       <p>{missed.length ? `A useful next step: revisit ${missed.join(', ')} in the answer review below.` : 'Use the answer review to consolidate your reasoning before your next topic.'}</p>
+      <ResultsCoach
+        progress={hooks.progress}
+        catalog={catalog}
+        comparison={previousTopicComparison(timingAttempts)}
+        weak={weakAreas(answers, (id) => question(id)?.topic ?? catalog.find((item) => item.id === id)?.topic)}
+        slow={questionTimings(timingAttempts).map((item) => ({
+          ...item,
+          label: question(item.id)?.topic ?? catalog.find((row) => row.id === item.id)?.topic ?? 'Question',
+        }))}
+        recap={drCatMistakeRecap(
+          answers.filter((answer) => !answer.ok && answer.pick >= 0).map((answer) => {
+            const reviewed = question(answer.id)
+            return { id: answer.id, topic: reviewed?.topic ?? catalog.find((item) => item.id === answer.id)?.topic, why: reviewed?.why }
+          }),
+          hooks.name,
+        )}
+        unanswered={summary.unanswered}
+        missedIds={answers.filter((answer) => !answer.ok && answer.pick >= 0).map((answer) => answer.id)}
+        hooks={hooks}
+        onPractiseTopic={onPractiseTopic}
+        onContinueUnanswered={onContinueUnanswered}
+      />
       {loading && <p className="pb-helper">Loading explanations…</p>}
       <div className="pb-actions">
         <a className="pb-button-primary" href="#answer-review">Review answers</a>

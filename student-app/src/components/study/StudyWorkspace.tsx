@@ -25,6 +25,7 @@ import { QuestionWorkspace } from './QuestionWorkspace'
 import { mergeQuestions } from '@/lib/review-payload'
 import { nearbyIds, rememberQuestions } from '@/lib/question-cache'
 import type { ModuleState, PublicQuestion } from '@/lib/module-practice'
+import { firstUnansweredIndex } from '@/lib/results-insights'
 import { clearStudyPlace, readStudyPlace, writeStudyPlace } from '@/lib/study-place'
 import {
   Achievements,
@@ -656,18 +657,21 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
     busy, progress: p, name,
     canBookmark: !guest && (ent?.bookmarkLimit ?? 1) > 0,
     canMedai: !guest && !!ent?.medaiEnabled,
-    onBookmark: (id: string) => {
+    onBookmark: async (id: string) => {
       const current = state.current
-      if (!current) return Promise.resolve(false)
+      if (!current) return false
       const flagged = current.progress.flags.includes(id)
       const flags = flagged ? current.progress.flags.filter((item) => item !== id) : [...current.progress.flags, id]
       const next = { ...current, progress: { ...current.progress, flags } }
       state.current = next
       setData(next)
       setNotice(flagged ? 'Bookmark removed.' : 'Question bookmarked.')
-      void request('flag', { id }).catch((reason) => {
+      try {
+        await request('flag', { id })
+        return true
+      } catch (reason) {
         const rollback = state.current
-        if (!rollback) return
+        if (!rollback) return false
         const restored = {
           ...rollback,
           progress: {
@@ -680,8 +684,8 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
         state.current = restored
         setData(restored)
         handleError(reason)
-      })
-      return Promise.resolve(true)
+        return false
+      }
     },
     onNote: guest ? undefined : (id: string, text: string) => mutate('note', { id, text }, 'Note saved.'),
     onHighlight: guest ? undefined : (id: string, spans: HighlightSpan[]) => mutate('highlight', { id, spans }),
@@ -935,6 +939,12 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
         {view === 'Results' && resultTest && <TestResults key={resultTest.started} test={resultTest} earned={results?.celebrate ?? false} hooks={hooks} catalog={data.catalog} question={question}
           loading={!!results?.loading} onRetry={(id) => void retryReview(id)}
           onRetryMissed={() => { setResults(null); practice({ pool: 'Incorrect' }) }}
+          onPractiseTopic={(topic) => {
+            const subject = data.catalog.find((item) => item.topic === topic)?.subject
+            setResults(null)
+            if (subject) void openTopic(subject, topic)
+            else practice({ pool: 'Incorrect' })
+          }}
           onPractice={() => { setResults(null); practice() }} />}
         {view === 'Results' && !resultTest && <EmptyState icon={History} title="Results are not ready yet" description="Finish a practice test, then open results again.">
           <button className="pb-button-primary" onClick={() => go('Previous tests')}>Previous tests</button>
@@ -944,12 +954,27 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
           topic={moduleResults.topic}
           moduleState={moduleResultState}
           question={question}
+          catalog={data.catalog}
           hooks={hooks}
           loading={moduleResults.loading}
           onRetry={(id) => void retryReview(id)}
           onRetryMissed={() => {
             setModuleResults(null)
             practice({ pool: 'Incorrect', subject: moduleResults.subject })
+          }}
+          onPractiseTopic={(topic) => {
+            setModuleResults(null)
+            void openTopic(moduleResults.subject, topic)
+          }}
+          onContinueUnanswered={() => {
+            const subject = moduleResults.subject
+            const topic = moduleResults.topic
+            setModuleResults(null)
+            void openTopic(subject, topic).then(() => {
+              const mod = state.current?.progress.modules?.[moduleKey(subject, topic)]
+              const index = mod ? firstUnansweredIndex(mod.ids, mod.latest) : -1
+              if (index >= 0) void mutate('module_goto', { subject, topic, index })
+            })
           }}
           onBack={() => {
             setModuleResults(null)
