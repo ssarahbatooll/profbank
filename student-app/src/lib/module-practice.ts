@@ -53,12 +53,17 @@ export function moduleScore(state: Pick<ModuleState, 'ids' | 'latest'>) {
     else if (latest.ok) correct++
   }
   const total = state.ids.length
+  const answered = Math.max(0, attempted - skipped)
+  const incorrect = Math.max(0, answered - correct)
   return {
     total,
     attempted,
     skipped,
     correct,
+    incorrect,
+    answered,
     unanswered: Math.max(0, total - attempted),
+    accuracy: answered ? Math.round((100 * correct) / answered) : null,
     score: total ? Math.round((100 * correct) / total) : 0,
   }
 }

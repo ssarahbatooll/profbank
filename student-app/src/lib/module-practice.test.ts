@@ -56,6 +56,6 @@ describe('module practice stats', () => {
           b: { pick: -1, ok: false, skipped: true, at: 2 },
         },
       }),
-    ).toEqual({ total: 3, attempted: 2, skipped: 1, correct: 1, unanswered: 1, score: 33 })
+    ).toEqual({ total: 3, attempted: 2, skipped: 1, correct: 1, incorrect: 0, answered: 1, unanswered: 1, accuracy: 100, score: 33 })
   })
 })

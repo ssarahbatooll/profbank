@@ -281,10 +281,10 @@ export function AnswerReview({ q, answer, hooks, next, last, onRetry }: { q?: Qu
       <p className="pb-eyebrow">{q.subject} / {mainTopicFor(q.subject, q.topic)}</p>
       {questionSubtopic(q.subject, q.topic) && <p className="pb-subtopic-ref">{questionSubtopic(q.subject, q.topic)}</p>}
     </div>
-    {next ? <h1 className={`pb-answer-status ${answer.ok ? 'is-correct' : ''}`} aria-live="polite">
+    {next ? <h1 className={`pb-answer-status ${answer.ok ? 'is-correct' : answer.pick < 0 ? '' : 'is-incorrect'}`} aria-live="polite">
       {answer.ok ? <CircleCheck aria-hidden="true" /> : answer.pick < 0 ? <HelpCircle aria-hidden="true" /> : <CircleX aria-hidden="true" />}
       {status}
-    </h1> : <h2 className={`pb-answer-status ${answer.ok ? 'is-correct' : ''}`}>
+    </h1> : <h2 className={`pb-answer-status ${answer.ok ? 'is-correct' : answer.pick < 0 ? '' : 'is-incorrect'}`}>
       {answer.ok ? <CircleCheck aria-hidden="true" /> : answer.pick < 0 ? <HelpCircle aria-hidden="true" /> : <CircleX aria-hidden="true" />}{status}
     </h2>}
     <div className={`pb-drcat-note ${answer.ok ? 'is-correct' : ''}`} role="status">
@@ -311,8 +311,43 @@ export function AnswerReview({ q, answer, hooks, next, last, onRetry }: { q?: Qu
   </article>
 }
 
-export function TestResults({ test, catalog, question, hooks, earned, onPractice, onRetry, loading }: {
-  test: Test; catalog: CatalogItem[]; question: (id: string) => Question | undefined; hooks: Hooks; earned: boolean; onPractice: () => void; onRetry?: (id: string) => void; loading?: boolean;
+function scoreTone(value: number | null): 'good' | 'mid' | 'low' | undefined {
+  if (value === null) return undefined
+  if (value >= 75) return 'good'
+  if (value >= 50) return 'mid'
+  return 'low'
+}
+
+function formatStudyDuration(ms: number) {
+  if (ms < 60_000) return `${Math.max(1, Math.round(ms / 1000))}s`
+  const minutes = Math.round(ms / 60_000)
+  if (minutes < 60) return `${minutes} min`
+  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`
+}
+
+function ResultsBreakdown({
+  correct,
+  incorrect,
+  skipped,
+  unanswered,
+}: {
+  correct: number
+  incorrect: number
+  skipped: number
+  unanswered: number
+}) {
+  return (
+    <div className="pb-result-stats">
+      <div className="pb-result-stat is-correct"><strong>{correct}</strong><span>Correct</span></div>
+      <div className="pb-result-stat is-incorrect"><strong>{incorrect}</strong><span>Incorrect</span></div>
+      <div className="pb-result-stat"><strong>{skipped}</strong><span>Skipped</span></div>
+      <div className="pb-result-stat"><strong>{unanswered}</strong><span>Unanswered</span></div>
+    </div>
+  )
+}
+
+export function TestResults({ test, catalog, question, hooks, earned, onPractice, onRetry, onRetryMissed, loading }: {
+  test: Test; catalog: CatalogItem[]; question: (id: string) => Question | undefined; hooks: Hooks; earned: boolean; onPractice: () => void; onRetry?: (id: string) => void; onRetryMissed?: () => void; loading?: boolean;
 }) {
   const [filter, setFilter] = useState(false)
   const [celebrate, setCelebrate] = useState(earned)
@@ -324,7 +359,11 @@ export function TestResults({ test, catalog, question, hooks, earned, onPractice
   const score = scoreOf(test)
   const correct = test.answers.filter((a) => a.ok).length
   const attempted = test.answers.filter((a) => a.pick >= 0).length
+  const skipped = test.answers.filter((a) => a.pick < 0).length
+  const incorrect = test.answers.filter((a) => !a.ok && a.pick >= 0).length
   const total = testSize(test)
+  const unanswered = Math.max(0, total - test.answers.length)
+  const accuracy = attempted ? Math.round((100 * correct) / attempted) : null
   const substantive = attempted >= SUBSTANTIVE_TEST && attempted === total
   const outstanding = substantive && score >= 90
   const headline = outstanding ? score === 100 ? 'A perfect round!' : 'Outstanding work!' :
@@ -332,21 +371,32 @@ export function TestResults({ test, catalog, question, hooks, earned, onPractice
       substantive || !attempted ? 'Every question is a chance to learn.' : 'Practice round complete.'
   const improvement = comparableImprovement(test, hooks.progress.tests, catalog)
   const missed = [...new Set(test.answers.filter((a) => !a.ok && a.pick >= 0).map((a) => question(a.id)?.topic).filter(Boolean))].slice(0, 3)
+  const lastAt = Math.max(test.completedAt ?? 0, ...test.answers.map((answer) => answer.at ?? 0), test.started)
+  const duration = lastAt > test.started ? formatStudyDuration(lastAt - test.started) : null
   const rows = test.answers.filter((a) => !filter || (!a.ok && a.pick >= 0))
+  const reviewIncorrect = () => {
+    setFilter(true)
+    window.requestAnimationFrame(() => document.getElementById('answer-review')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }
   return <>
     <PageIntro label={test.until ? 'Timed practice' : 'Tutor practice'} title="Test results" />
     <section className="pb-panel pb-result pb-flow">
       {celebrate && outstanding && <div className="pb-confetti" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ '--i': i } as React.CSSProperties} />)}</div>}
-        <div className="pb-ring-card"><ScoreRing label="Test score" value={Math.round(score)} /><div>
+        <div className="pb-ring-card"><ScoreRing label="Test accuracy" value={accuracy ?? Math.round(score)} tone={scoreTone(accuracy ?? Math.round(score))} /><div>
         <p className="pb-eyebrow"><Trophy size={17} aria-hidden="true" /> Round summary</p><h2>{headline}</h2>
-        <p><strong>{correct} of {total} correct</strong> · {total - attempted} unanswered</p>
+        <p><strong>{correct} of {total} correct</strong> · {accuracy === null ? 'No answers submitted' : `${accuracy}% accuracy on answered questions`}</p>
+        <p className="pb-helper">{duration ? `Time on this round: ${duration}` : 'Review each explanation before you start the next round.'}</p>
       </div></div>
+      <ResultsBreakdown correct={correct} incorrect={incorrect} skipped={skipped} unanswered={unanswered} />
       <p>{outstanding ? 'You demonstrated an excellent understanding of this question set.' :
         missed.length ? `A useful next step: revisit ${missed.join(', ')} in the answer review below.` :
         'Use the answer review to consolidate your reasoning before your next round.'}</p>
       {improvement !== null && improvement >= 10 && <p className="pb-badge">Up {Math.round(improvement)} points vs. your previous comparable round on unseen questions</p>}
       {loading && <p className="pb-helper">Loading explanations…</p>}
-      <div className="pb-actions"><a className="pb-button-primary" href="#answer-review">Review answers</a><button className="pb-button-ghost" onClick={onPractice}>Continue practicing</button>
+      <div className="pb-actions"><a className="pb-button-primary" href="#answer-review">Review answers</a>
+        {incorrect > 0 && <button type="button" className="pb-button-ghost" onClick={reviewIncorrect}>Review incorrect</button>}
+        {incorrect > 0 && onRetryMissed && <button type="button" className="pb-button-ghost" onClick={onRetryMissed}>Retry missed questions</button>}
+        <button className="pb-button-ghost" onClick={onPractice}>Continue practicing</button>
         {celebrate && outstanding && <button className="pb-button-ghost pb-skip-celebration" onClick={() => setCelebrate(false)}>Skip celebration</button>}</div>
     </section>
     <div id="answer-review" className="pb-section-title"><h2>Answer review</h2><button className="pb-button-ghost" aria-pressed={filter} onClick={() => setFilter(!filter)}>{filter ? 'Show all submitted answers' : 'Show incorrect only'}</button></div>
@@ -371,6 +421,7 @@ export function ModuleResults({
   onBack,
   onPractice,
   onRetry,
+  onRetryMissed,
 }: {
   subject: string
   topic: string
@@ -381,6 +432,7 @@ export function ModuleResults({
   onBack: () => void
   onPractice: () => void
   onRetry?: (id: string) => void
+  onRetryMissed?: () => void
 }) {
   const [filter, setFilter] = useState(false)
   const summary = moduleScore(moduleState)
@@ -390,21 +442,32 @@ export function ModuleResults({
     return [{ id, pick: latest.pick, ok: latest.ok }]
   })
   const rows = answers.filter((answer) => !filter || (!answer.ok && answer.pick >= 0))
-  const headline = summary.attempted === summary.total && summary.score >= 90 ? 'Outstanding work!' :
-    summary.attempted === summary.total && summary.score >= 75 ? 'Great progress!' :
+  const missed = [...new Set(answers.filter((answer) => !answer.ok && answer.pick >= 0).map((answer) => question(answer.id)?.topic).filter(Boolean))].slice(0, 3)
+  const times = moduleState.attempts.map((attempt) => attempt.at).filter(Boolean)
+  const duration = times.length >= 2 ? formatStudyDuration(Math.max(...times) - Math.min(...times)) : null
+  const headline = summary.accuracy !== null && summary.accuracy >= 90 && summary.answered >= 5 ? 'Outstanding work!' :
+    summary.accuracy !== null && summary.accuracy >= 75 ? 'Great progress!' :
       summary.attempted ? 'Topic round complete.' : 'Every question is a chance to learn.'
+  const reviewIncorrect = () => {
+    setFilter(true)
+    window.requestAnimationFrame(() => document.getElementById('answer-review')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }
   return <>
     <PageIntro label={`${subject} · ${topic}`} title="Topic results" />
     <section className="pb-panel pb-result pb-flow">
-      <div className="pb-ring-card"><ScoreRing label="Topic score" value={summary.score} /><div>
+      <div className="pb-ring-card"><ScoreRing label="Topic accuracy" value={summary.accuracy} tone={scoreTone(summary.accuracy)} /><div>
         <p className="pb-eyebrow"><Trophy size={17} aria-hidden="true" /> Topic summary</p>
         <h2>{headline}</h2>
-        <p><strong>{summary.correct} of {summary.total} correct</strong> · {summary.unanswered} unanswered · {summary.skipped} skipped</p>
+        <p><strong>{summary.correct} of {summary.total} correct</strong> · {summary.accuracy === null ? 'No answers submitted yet' : `${summary.accuracy}% accuracy on answered questions`}</p>
+        <p className="pb-helper">{summary.attempted} of {summary.total} attempted{duration ? ` · ${duration} on this topic` : ''}</p>
       </div></div>
-      <p>Use the answer review to consolidate your reasoning before your next topic.</p>
+      <ResultsBreakdown correct={summary.correct} incorrect={summary.incorrect} skipped={summary.skipped} unanswered={summary.unanswered} />
+      <p>{missed.length ? `A useful next step: revisit ${missed.join(', ')} in the answer review below.` : 'Use the answer review to consolidate your reasoning before your next topic.'}</p>
       {loading && <p className="pb-helper">Loading explanations…</p>}
       <div className="pb-actions">
         <a className="pb-button-primary" href="#answer-review">Review answers</a>
+        {summary.incorrect > 0 && <button type="button" className="pb-button-ghost" onClick={reviewIncorrect}>Review incorrect</button>}
+        {summary.incorrect > 0 && onRetryMissed && <button type="button" className="pb-button-ghost" onClick={onRetryMissed}>Retry missed questions</button>}
         <button type="button" className="pb-button-ghost" onClick={onBack}>Back to topic</button>
         <button type="button" className="pb-button-ghost" onClick={onPractice}>All topics</button>
       </div>

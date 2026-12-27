@@ -170,8 +170,8 @@ export function StudySkeleton({ label = 'Loading study space' }: { label?: strin
   return <div className="pb-skeleton-wrap" role="status" aria-label={label}><div className="pb-skeleton pb-skeleton--title" /><div className="pb-skeleton pb-skeleton--hero" /><div className="pb-skeleton-grid"><div className="pb-skeleton" /><div className="pb-skeleton" /><div className="pb-skeleton" /></div></div>
 }
 
-export function ScoreRing({ value, label }: { value: number | null; label: string }) {
-  return <div className="pb-ring" role="img" aria-label={`${label}: ${value === null ? 'not yet available' : `${value}%`}`}>
+export function ScoreRing({ value, label, tone }: { value: number | null; label: string; tone?: 'good' | 'mid' | 'low' }) {
+  return <div className={`pb-ring${tone ? ` is-${tone}` : ''}`} role="img" aria-label={`${label}: ${value === null ? 'not yet available' : `${value}%`}`}>
     <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" /><circle cx="50" cy="50" r="44" pathLength="100" strokeDasharray={`${value ?? 0} 100`} transform="rotate(-90 50 50)" /></svg>
     <span aria-hidden="true">{value === null ? '—' : `${value}%`}</span>
   </div>

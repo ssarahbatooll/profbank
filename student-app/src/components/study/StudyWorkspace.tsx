@@ -934,6 +934,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
               busy={busy} onStart={(fields) => void mutate('start', fields, undefined, () => { focusNext.current = true; setReview(null); setReviewQuestion(null); go('Custom test') })} />)}
         {view === 'Results' && resultTest && <TestResults key={resultTest.started} test={resultTest} earned={results?.celebrate ?? false} hooks={hooks} catalog={data.catalog} question={question}
           loading={!!results?.loading} onRetry={(id) => void retryReview(id)}
+          onRetryMissed={() => { setResults(null); practice({ pool: 'Incorrect' }) }}
           onPractice={() => { setResults(null); practice() }} />}
         {view === 'Results' && !resultTest && <EmptyState icon={History} title="Results are not ready yet" description="Finish a practice test, then open results again.">
           <button className="pb-button-primary" onClick={() => go('Previous tests')}>Previous tests</button>
@@ -946,6 +947,10 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
           hooks={hooks}
           loading={moduleResults.loading}
           onRetry={(id) => void retryReview(id)}
+          onRetryMissed={() => {
+            setModuleResults(null)
+            practice({ pool: 'Incorrect', subject: moduleResults.subject })
+          }}
           onBack={() => {
             setModuleResults(null)
             go('Module')

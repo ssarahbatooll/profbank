@@ -408,22 +408,27 @@
 }
 
 .pb-option.good {
-  background: #f3e6df;
-  color: #6e2f3c;
-  border-color: #6e2f3c;
+  background: #e7f8ef;
+  color: #08754f;
+  border-color: #08754f;
   font-weight: 700;
 }
 
 .pb-option.good b {
-  background: #6e2f3c;
+  background: #08754f;
   color: #fff;
 }
 
 .pb-option.bad {
-  background: var(--pb-pink);
-  color: var(--pb-error);
-  border-color: var(--pb-error);
+  background: #fff0f2;
+  color: #b32b44;
+  border-color: #b32b44;
   font-weight: 700;
+}
+
+.pb-option.bad b {
+  background: #b32b44;
+  color: #fff;
 }
 
 .pb-explain {
