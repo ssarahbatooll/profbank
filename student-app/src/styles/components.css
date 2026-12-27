@@ -241,7 +241,7 @@
 }
 
 .pb-hero {
-  background: linear-gradient(112deg, #033d39, #087362);
+  background: linear-gradient(112deg, #4a1c26, #6e2f3c);
   color: #fff;
   border-radius: 16px;
   padding: 30px 38px;
@@ -251,7 +251,7 @@
 }
 
 .pb-hero .pb-eyebrow {
-  color: #ffe3a4;
+  color: #f0d7b0;
   font-size: 0.8125rem;
   letter-spacing: 1.6px;
 }
@@ -266,7 +266,7 @@
 }
 
 .pb-hero p {
-  color: #f4f7ff;
+  color: #f8ece4;
   font-family: var(--pb-font-body);
   font-size: 1.0625rem;
   max-width: 62%;
@@ -277,8 +277,8 @@
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  background: #ffe3a4;
-  color: #013b33;
+  background: #f0d7b0;
+  color: #4a1c26;
   border: 0;
   border-radius: var(--pb-radius-control);
   padding: 12px 20px;
@@ -408,14 +408,14 @@
 }
 
 .pb-option.good {
-  background: #e7f8ef;
-  color: #08754f;
-  border-color: #08754f;
+  background: #f3e6df;
+  color: #6e2f3c;
+  border-color: #6e2f3c;
   font-weight: 700;
 }
 
 .pb-option.good b {
-  background: #08754f;
+  background: #6e2f3c;
   color: #fff;
 }
 
@@ -481,7 +481,7 @@
 .medai-backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(6, 46, 41, 0.4);
+  background: rgba(47, 28, 26, 0.4);
   border: 0;
   cursor: pointer;
 }

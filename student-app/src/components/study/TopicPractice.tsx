@@ -49,24 +49,45 @@ export function SubtopicSelect({
 }) {
   if (!hasSubtopics(subject, mainTopic)) return null
   const rows = subtopicSummaries(subject, mainTopic, catalog, progress)
+  const selected = value === mainTopic
+    ? `All ${mainTopic}`
+    : `${value}${rows.find((row) => row.topic === value) ? ` (${rows.find((row) => row.topic === value)!.attempted}/${rows.find((row) => row.topic === value)!.count})` : ''}`
   return (
-    <label className="pb-subtopic-select">
+    <div className="pb-subtopic-select">
       <span>Subtopic</span>
-      <select
-        className="pb-select"
-        value={value}
-        aria-label={`${mainTopic} subtopics`}
-        onClick={(event) => event.stopPropagation()}
-        onChange={(event) => onTopic(event.target.value)}
-      >
-        <option value={mainTopic}>All {mainTopic}</option>
-        {rows.map((row) => (
-          <option key={row.topic} value={row.topic}>
-            {row.topic} ({row.attempted}/{row.count})
-          </option>
-        ))}
-      </select>
-    </label>
+      <details className="pb-subtopic-picker">
+        <summary aria-label={`${mainTopic} subtopics`}><span>{selected}</span></summary>
+        <div className="pb-subtopic-picker__list" role="listbox" aria-label={`${mainTopic} subtopics`}>
+          <button
+            type="button"
+            role="option"
+            aria-selected={value === mainTopic}
+            className="pb-subtopic-picker__option"
+            onClick={(event) => {
+              onTopic(mainTopic)
+              event.currentTarget.closest('details')?.removeAttribute('open')
+            }}
+          >
+            All {mainTopic}
+          </button>
+          {rows.map((row) => (
+            <button
+              key={row.topic}
+              type="button"
+              role="option"
+              aria-selected={value === row.topic}
+              className="pb-subtopic-picker__option"
+              onClick={(event) => {
+                onTopic(row.topic)
+                event.currentTarget.closest('details')?.removeAttribute('open')
+              }}
+            >
+              {row.topic} ({row.attempted}/{row.count})
+            </button>
+          ))}
+        </div>
+      </details>
+    </div>
   )
 }
 

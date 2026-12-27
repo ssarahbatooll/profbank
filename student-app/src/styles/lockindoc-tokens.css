@@ -1,16 +1,16 @@
 :root {
-  --pb-background: #f8f7f1;
-  --pb-surface: #fffefa;
-  --pb-text: #142f2b;
-  --pb-text-muted: #546d62;
-  --pb-primary: #006857;
-  --pb-border: #dfe4d9;
-  --pb-error: #b32b44;
+  --pb-background: #f6f0e8;
+  --pb-surface: #fffaf5;
+  --pb-text: #2f2422;
+  --pb-text-muted: #6f5e58;
+  --pb-primary: #6e2f3c;
+  --pb-border: #e4d6c8;
+  --pb-error: #9b3044;
   --pb-white: #ffffff;
 
-  --pb-tint: #e3f1e9;
-  --pb-pink: #fff0f2;
-  --pb-focus: #ad781b;
+  --pb-tint: #f3e6df;
+  --pb-pink: #f8e8e6;
+  --pb-focus: #b0894a;
 
   --pb-font-body: var(--font-dm-sans, 'DM Sans'), system-ui, sans-serif;
   --pb-font-heading: var(--font-playfair-display, 'Playfair Display'), Georgia,
@@ -48,11 +48,11 @@
   --pb-radius-card: 12px;
   --pb-radius-control: 10px;
 
-  --pb-border-default: 1px solid #dfe4d9;
-  --pb-accent-border: 4px solid #006857;
+  --pb-border-default: 1px solid #e4d6c8;
+  --pb-accent-border: 4px solid #6e2f3c;
 
   --pb-shadow-card:
-    0 3px 0 rgba(20, 47, 43, 0.024), 0 5px 9px rgba(20, 47, 43, 0.016);
+    0 3px 0 rgba(47, 36, 34, 0.03), 0 8px 18px rgba(47, 36, 34, 0.04);
 
   --pb-card-padding: 32px;
   --pb-input-padding: 12px;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fresh } from './engine'
-import { filterPool, latestByQuestion, moduleStats } from './module-practice'
+import { filterPool, latestByQuestion, moduleScore, moduleStats } from './module-practice'
 
 describe('module practice stats', () => {
   it('counts unique attempts without inflating repeats', () => {
@@ -45,5 +45,17 @@ describe('module practice stats', () => {
     const stats = moduleStats('Paediatrics', [{ id: 'n1', subject: 'Paediatrics' }], p)
     expect(stats.started).toBe(true)
     expect(stats.attempted).toBe(1)
+  })
+
+  it('scores a finished topic from latest attempts', () => {
+    expect(
+      moduleScore({
+        ids: ['a', 'b', 'c'],
+        latest: {
+          a: { pick: 1, ok: true, skipped: false, at: 1 },
+          b: { pick: -1, ok: false, skipped: true, at: 2 },
+        },
+      }),
+    ).toEqual({ total: 3, attempted: 2, skipped: 1, correct: 1, unanswered: 1, score: 33 })
   })
 })

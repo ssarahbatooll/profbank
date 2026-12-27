@@ -489,7 +489,29 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     const topic = String(b.topic ?? '').trim()
     const progressKey = topic ? `${subject}::${topic}` : subject
     let storedStamp: string | null = null
-    if (!guest && subject) {
+    if (!guest && (b.op === 'questions' || b.op === 'review')) {
+      try {
+        const stored = (await db(
+          `module_progress?student_id=eq.${enc(user.id)}&select=subject,question_ids,position,latest`,
+        )) as {
+          subject: string
+          question_ids: string[]
+          position: number
+          latest: Record<string, { pick: number; ok: boolean; skipped: boolean; at: number }>
+        }[]
+        for (const row of stored) {
+          if (!row.question_ids?.length && !Object.keys(row.latest ?? {}).length) continue
+          p.modules![row.subject] = {
+            ids: row.question_ids ?? [],
+            index: row.position ?? 0,
+            latest: row.latest ?? {},
+            attempts: [],
+          }
+        }
+      } catch {
+        /* table may be pending */
+      }
+    } else if (!guest && subject) {
       const storedPromise = topic
         ? loadGroupedStoredModule(db, user.id, progressKey, subject, mainTopicFor(subject, topic), p.modules)
         : loadStoredModule(db, user.id, progressKey)
@@ -511,28 +533,6 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
           const { updatedAt: _stamp, ...relatedState } = related
           p.modules![relatedKeys[index]] = relatedState
         })
-      }
-    } else if (!guest && (b.op === 'questions' || b.op === 'review')) {
-      try {
-        const stored = (await db(
-          `module_progress?student_id=eq.${enc(user.id)}&select=subject,question_ids,position,latest`,
-        )) as {
-          subject: string
-          question_ids: string[]
-          position: number
-          latest: Record<string, { pick: number; ok: boolean; skipped: boolean; at: number }>
-        }[]
-        for (const row of stored) {
-          if (!row.question_ids?.length && !Object.keys(row.latest ?? {}).length) continue
-          p.modules![row.subject] = {
-            ids: row.question_ids ?? [],
-            index: row.position ?? 0,
-            latest: row.latest ?? {},
-            attempts: [],
-          }
-        }
-      } catch {
-        /* table may be pending */
       }
     }
     if (b.op === 'questions' || b.op === 'review') {

@@ -41,6 +41,28 @@ export function emptyModule(): ModuleState {
   return { ids: [], index: 0, latest: {}, attempts: [] }
 }
 
+export function moduleScore(state: Pick<ModuleState, 'ids' | 'latest'>) {
+  let attempted = 0
+  let skipped = 0
+  let correct = 0
+  for (const id of state.ids) {
+    const latest = state.latest[id]
+    if (!latest) continue
+    attempted++
+    if (latest.skipped) skipped++
+    else if (latest.ok) correct++
+  }
+  const total = state.ids.length
+  return {
+    total,
+    attempted,
+    skipped,
+    correct,
+    unanswered: Math.max(0, total - attempted),
+    score: total ? Math.round((100 * correct) / total) : 0,
+  }
+}
+
 export function moduleMap(p: Progress): Record<string, ModuleState> {
   if (!p.modules) p.modules = {}
   return p.modules

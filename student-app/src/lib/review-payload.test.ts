@@ -23,4 +23,15 @@ describe('review payload after answer', () => {
     expect(q?.why).toBeTruthy()
     expect(q?.stem).toBeTruthy()
   })
+
+  it('does not drop a revealed answer when a later stripped copy arrives', () => {
+    const started = change(fresh(), { op: 'start', count: 1 }, sample)
+    const id = started.tests[0].ids[0]
+    const answered = change(started, { op: 'answer', id, pick: sample.find((q) => q.id === id)!.answer }, sample)
+    const revealed = display(answered, sample).find((q) => q.id === id)!
+    const stripped = display(started, sample).find((q) => q.id === id)!
+    const merged = mergeQuestions([revealed], [stripped])
+    expect(merged.find((item) => item.id === id)?.answer).toBe(revealed.answer)
+    expect(merged.find((item) => item.id === id)?.why).toBe(revealed.why)
+  })
 })

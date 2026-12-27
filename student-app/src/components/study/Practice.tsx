@@ -5,7 +5,7 @@ import Image from 'next/image'
 import { useEffect, useState } from 'react'
 import { testSize, type Answer, type Progress, type Test } from '@/lib/engine'
 import { comparableImprovement, drCatReaffirmation, scoreOf, SUBSTANTIVE_TEST, type CatalogItem } from '@/lib/study-insights'
-import { PRACTICE_MODULES } from '@/lib/module-practice'
+import { moduleScore, PRACTICE_MODULES, type ModuleState } from '@/lib/module-practice'
 import { groupsForSubject, mainTopicFor, questionSubtopic } from '@/lib/topic-groups'
 import { EmptyState, PageIntro, ScoreRing } from './StudyDesign'
 import { Highlightable } from './Highlightable'
@@ -311,8 +311,8 @@ export function AnswerReview({ q, answer, hooks, next, last, onRetry }: { q?: Qu
   </article>
 }
 
-export function TestResults({ test, catalog, question, hooks, earned, onPractice }: {
-  test: Test; catalog: CatalogItem[]; question: (id: string) => Question | undefined; hooks: Hooks; earned: boolean; onPractice: () => void;
+export function TestResults({ test, catalog, question, hooks, earned, onPractice, onRetry, loading }: {
+  test: Test; catalog: CatalogItem[]; question: (id: string) => Question | undefined; hooks: Hooks; earned: boolean; onPractice: () => void; onRetry?: (id: string) => void; loading?: boolean;
 }) {
   const [filter, setFilter] = useState(false)
   const [celebrate, setCelebrate] = useState(earned)
@@ -345,11 +345,78 @@ export function TestResults({ test, catalog, question, hooks, earned, onPractice
         missed.length ? `A useful next step: revisit ${missed.join(', ')} in the answer review below.` :
         'Use the answer review to consolidate your reasoning before your next round.'}</p>
       {improvement !== null && improvement >= 10 && <p className="pb-badge">Up {Math.round(improvement)} points vs. your previous comparable round on unseen questions</p>}
+      {loading && <p className="pb-helper">Loading explanations…</p>}
       <div className="pb-actions"><a className="pb-button-primary" href="#answer-review">Review answers</a><button className="pb-button-ghost" onClick={onPractice}>Continue practicing</button>
         {celebrate && outstanding && <button className="pb-button-ghost pb-skip-celebration" onClick={() => setCelebrate(false)}>Skip celebration</button>}</div>
     </section>
     <div id="answer-review" className="pb-section-title"><h2>Answer review</h2><button className="pb-button-ghost" aria-pressed={filter} onClick={() => setFilter(!filter)}>{filter ? 'Show all submitted answers' : 'Show incorrect only'}</button></div>
-    {rows.length ? rows.map((a, i) => <AnswerReview key={`${a.id}-${i}`} q={question(a.id)} answer={a} hooks={hooks} />) :
+    {rows.length ? rows.map((a, i) => {
+      const reviewed = question(a.id)
+      if (loading && (!reviewed || reviewed.answer === undefined)) {
+        return <article key={`${a.id}-${i}`} className="pb-panel pb-flow"><p className="pb-helper">Loading explanation…</p></article>
+      }
+      return <AnswerReview key={`${a.id}-${i}`} q={reviewed} answer={a} hooks={hooks} onRetry={onRetry ? () => onRetry(a.id) : undefined} />
+    }) :
       <p className="pb-callout">{filter ? 'No incorrect answers to review.' : 'No answers were submitted in this round.'}</p>}
+  </>
+}
+
+export function ModuleResults({
+  subject,
+  topic,
+  moduleState,
+  question,
+  hooks,
+  loading,
+  onBack,
+  onPractice,
+  onRetry,
+}: {
+  subject: string
+  topic: string
+  moduleState: ModuleState
+  question: (id: string) => Question | undefined
+  hooks: Hooks
+  loading?: boolean
+  onBack: () => void
+  onPractice: () => void
+  onRetry?: (id: string) => void
+}) {
+  const [filter, setFilter] = useState(false)
+  const summary = moduleScore(moduleState)
+  const answers = moduleState.ids.flatMap((id) => {
+    const latest = moduleState.latest[id]
+    if (!latest) return []
+    return [{ id, pick: latest.pick, ok: latest.ok }]
+  })
+  const rows = answers.filter((answer) => !filter || (!answer.ok && answer.pick >= 0))
+  const headline = summary.attempted === summary.total && summary.score >= 90 ? 'Outstanding work!' :
+    summary.attempted === summary.total && summary.score >= 75 ? 'Great progress!' :
+      summary.attempted ? 'Topic round complete.' : 'Every question is a chance to learn.'
+  return <>
+    <PageIntro label={`${subject} · ${topic}`} title="Topic results" />
+    <section className="pb-panel pb-result pb-flow">
+      <div className="pb-ring-card"><ScoreRing label="Topic score" value={summary.score} /><div>
+        <p className="pb-eyebrow"><Trophy size={17} aria-hidden="true" /> Topic summary</p>
+        <h2>{headline}</h2>
+        <p><strong>{summary.correct} of {summary.total} correct</strong> · {summary.unanswered} unanswered · {summary.skipped} skipped</p>
+      </div></div>
+      <p>Use the answer review to consolidate your reasoning before your next topic.</p>
+      {loading && <p className="pb-helper">Loading explanations…</p>}
+      <div className="pb-actions">
+        <a className="pb-button-primary" href="#answer-review">Review answers</a>
+        <button type="button" className="pb-button-ghost" onClick={onBack}>Back to topic</button>
+        <button type="button" className="pb-button-ghost" onClick={onPractice}>All topics</button>
+      </div>
+    </section>
+    <div id="answer-review" className="pb-section-title"><h2>Answer review</h2><button className="pb-button-ghost" aria-pressed={filter} onClick={() => setFilter(!filter)}>{filter ? 'Show all submitted answers' : 'Show incorrect only'}</button></div>
+    {rows.length ? rows.map((answer, i) => {
+      const reviewed = question(answer.id)
+      if (loading && (!reviewed || reviewed.answer === undefined)) {
+        return <article key={`${answer.id}-${i}`} className="pb-panel pb-flow"><p className="pb-helper">Loading explanation…</p></article>
+      }
+      return <AnswerReview key={`${answer.id}-${i}`} q={reviewed} answer={answer} hooks={hooks} onRetry={onRetry ? () => onRetry(answer.id) : undefined} />
+    }) :
+      <p className="pb-callout">{filter ? 'No incorrect answers to review.' : 'No answers were submitted in this topic.'}</p>}
   </>
 }

@@ -178,10 +178,10 @@ export function ScoreRing({ value, label }: { value: number | null; label: strin
 }
 
 const subjectStyle: Record<string, [LucideIcon, string, string]> = {
-  'Medicine I': [Stethoscope, '#e3f1e9', '#016e5e'], 'Medicine II': [Activity, '#eceef7', '#525c90'],
-  'Surgery I': [Scissors, '#f6ede3', '#885311'], 'Surgery II': [Cross, '#e8f2eb', '#366346'],
-  Paediatrics: [HeartHandshake, '#e5f0f5', '#216983'], Gynaecology: [Venus, '#f8ecee', '#96394c'],
-  Obstetrics: [Baby, '#f2eaf4', '#784676'],
+  'Medicine I': [Stethoscope, '#f3e6df', '#6e2f3c'], 'Medicine II': [Activity, '#efe4dc', '#7a3b45'],
+  'Surgery I': [Scissors, '#f6ede3', '#885311'], 'Surgery II': [Cross, '#f3e8dc', '#8a4a32'],
+  Paediatrics: [HeartHandshake, '#f6ebe4', '#8a4d45'], Gynaecology: [Venus, '#f8ecee', '#96394c'],
+  Obstetrics: [Baby, '#f4e8ea', '#7a3d52'],
 }
 
 export function ActivityCalendar({ insights, length = 28 }: { insights: ReturnType<typeof studyInsights>; length?: number }) {
@@ -292,7 +292,7 @@ export function StudyOverview({ name, guest, exam, catalog, catalogCount, meta, 
       <div className="pb-section-title"><h2>Study snapshot</h2><button className="pb-link" onClick={() => onGo('Performance')}>View progress <ChevronRight aria-hidden="true" /></button></div>
       <dl className="pb-stats">
         {([[BookOpen, s.unique.size.toLocaleString(), 'Questions answered'], [Target, s.accuracy === null ? '—' : `${s.accuracy}%`, 'Accuracy'],
-          [Activity, coverageLabel(s.unique.size, bankSize), 'Available bank covered'], [Flame, `${s.current}d`, 'Current streak'],
+          [Activity, coverageLabel(s.unique.size, bankSize), 'Available bank covered'], [Flame, `${s.current} d`, 'Current streak'],
           [ClipboardList, s.completed, 'Tests completed'], [Clock, studyTime(s.seconds), 'Est. answering time']] as const).map(([Icon, value, label]) =>
           <div key={label}><dt><Icon aria-hidden="true" />{label}</dt><dd>{value}</dd></div>)}
       </dl>
@@ -309,7 +309,7 @@ export function StudyOverview({ name, guest, exam, catalog, catalogCount, meta, 
               .filter(([key]) => key === name || key.startsWith(`${name}::`))
               .reduce((sum, [, state]) => sum + Object.keys(state.latest ?? {}).length, 0)
         const total = rows.length || published
-        const [Icon, bg, color] = subjectStyle[name] ?? [BookOpen, '#e3f1e9', '#016e5e']
+        const [Icon, bg, color] = subjectStyle[name] ?? [BookOpen, '#f3e6df', '#6e2f3c']
         const locked = !total
         return <button key={name} className="pb-subject-card" onClick={() => locked ? onGo('Plans') : onModule ? onModule(name) : onPractice({ subject: name })}>
           <span className="pb-subject-card__icon" style={{ background: bg, color }}><Icon aria-hidden="true" /></span>

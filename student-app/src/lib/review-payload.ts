@@ -39,7 +39,17 @@ export function mergeQuestions(
   for (const item of incoming) {
     if (!item?.id) continue
     const prev = map.get(item.id)
-    map.set(item.id, prev ? { ...prev, ...item } : item)
+    if (!prev) {
+      map.set(item.id, item)
+      continue
+    }
+    const next = { ...prev, ...item }
+    if (prev.answer !== undefined && item.answer === undefined) {
+      next.answer = prev.answer
+      next.why = prev.why ?? next.why
+      next.ref = prev.ref ?? next.ref
+    }
+    map.set(item.id, next)
   }
   return [...map.values()]
 }

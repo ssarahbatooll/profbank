@@ -40,6 +40,7 @@ export function QuestionWorkspace({
   canMedai = true,
   onRetryReview,
   onBackToTopics,
+  onShowResults,
   onFinish,
   catalog,
   moduleTopic,
@@ -71,6 +72,7 @@ export function QuestionWorkspace({
   canMedai?: boolean
   onRetryReview?: () => void
   onBackToTopics?: () => void
+  onShowResults?: () => void
   onFinish?: () => void
   catalog?: CatalogItem[]
   moduleTopic?: string
@@ -235,7 +237,7 @@ export function QuestionWorkspace({
               onMedai,
               onReport,
             }}
-            next={onNext}
+            next={index + 1 >= total && onShowResults ? onShowResults : onNext}
             last={index + 1 >= total}
             onRetry={onRetryReview}
           />
@@ -301,12 +303,12 @@ export function QuestionWorkspace({
                 Retry explanation
               </button>
             )}
-            <button type="button" className="pb-button-ghost" onClick={onNext}>
-              Next question
+            <button type="button" className="pb-button-ghost" onClick={index + 1 >= total && onShowResults ? onShowResults : onNext}>
+              {index + 1 >= total && onShowResults ? 'See results' : 'Next question'}
             </button>
           </div>
         )}
-        <div className="pb-actions">
+        <div className="pb-actions pb-question-actions">
           <button type="button" className="pb-button-ghost" disabled={index <= 0} onClick={onPrev}>
             <ArrowLeft aria-hidden="true" /> Previous
           </button>
@@ -326,8 +328,13 @@ export function QuestionWorkspace({
             </button>
           )}
           {!reviewing && (
-            <button type="button" className="pb-button-ghost" disabled={index + 1 >= total} onClick={onNext}>
-              Next <ArrowRight aria-hidden="true" />
+            <button type="button" className="pb-button-ghost" disabled={index + 1 >= total && !onShowResults} onClick={index + 1 >= total && onShowResults ? onShowResults : onNext}>
+              {index + 1 >= total && onShowResults ? 'See results' : 'Next'} {index + 1 >= total && onShowResults ? null : <ArrowRight aria-hidden="true" />}
+            </button>
+          )}
+          {onShowResults && !(reviewing && index + 1 >= total) && (
+            <button type="button" className="pb-button-primary" onClick={onShowResults}>
+              See results
             </button>
           )}
         </div>

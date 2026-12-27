@@ -16,7 +16,7 @@ import { milestoneName, studyDate, type CatalogItem } from '@/lib/study-insights
 import { AccountChangePassword } from './AccountChangePassword'
 import { AccountDevicesPanel } from './AccountDevicesPanel'
 import { ReportQuestionDialog } from './ReportQuestionDialog'
-import { PracticeSetup, TestResults, type PracticeFilters, type Question } from './Practice'
+import { ModuleResults, PracticeSetup, TestResults, type PracticeFilters, type Question } from './Practice'
 import { PracticeHub } from './PracticeHub'
 import { TopicPicker, TopicRail } from './TopicPractice'
 import { ThemeToggle } from './ThemeToggle'
@@ -104,7 +104,8 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
   const [moduleTopic, setModuleTopic] = useState('')
   const [moduleView, setModuleView] = useState<(ModuleState & { subject: string }) | null>(null)
   const [moduleQuestion, setModuleQuestion] = useState<PublicQuestion | null>(null)
-  const [results, setResults] = useState<{ started: number; celebrate: boolean } | null>(null)
+  const [results, setResults] = useState<{ started: number; celebrate: boolean; loading?: boolean } | null>(null)
+  const [moduleResults, setModuleResults] = useState<{ subject: string; topic: string; loading: boolean } | null>(null)
   const [seconds, setSeconds] = useState<number | null>(null)
   const [posts, setPosts] = useState<ForumPost[]>([])
   const [offers, setOffers] = useState<Offer[] | null>(null)
@@ -273,6 +274,33 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
         else void openModule(place.moduleSubject)
       } else if ((place.view === 'Custom test' || place.view === 'Revision') && data.progress.tests[0] && !data.progress.tests[0].done) {
         go(place.view)
+      } else if (place.view === 'Results') {
+        const finished = (place.resultsStarted
+          ? data.progress.tests.find((item) => item.started === place.resultsStarted && item.done)
+          : undefined)
+          ?? data.progress.tests.find((item) => item.done && item.answers.length)
+          ?? data.progress.tests.find((item) => item.done)
+        if (finished) setResults({ started: finished.started, celebrate: false, loading: true })
+        go('Results')
+      } else if (place.view === 'Module results' && place.moduleSubject && place.moduleTopic) {
+        void ensureCatalog()
+        setModuleSubject(place.moduleSubject)
+        setModuleTopic(place.moduleTopic)
+        setModuleResults({ subject: place.moduleSubject, topic: place.moduleTopic, loading: true })
+        go('Module results')
+        const key = `${place.moduleSubject}::${place.moduleTopic}`
+        const mod = data.progress.modules?.[key]
+        const attempted = mod?.ids.filter((id) => mod.latest[id]) ?? []
+        void (async () => {
+          for (let i = 0; i < attempted.length; i += 20) {
+            try {
+              await request('review', { ids: attempted.slice(i, i + 20), subject: place.moduleSubject, topic: place.moduleTopic })
+            } catch {
+              /* scores still show if an explanation batch fails */
+            }
+          }
+          setModuleResults((current) => current ? { ...current, loading: false } : current)
+        })()
       } else {
         go(place.view)
       }
@@ -290,8 +318,9 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
       moduleSubject: moduleSubject || undefined,
       moduleTopic: moduleTopic || undefined,
       moduleIndex: moduleView?.index,
+      resultsStarted: results?.started,
     })
-  }, [data, placeReady, view, moduleSubject, moduleTopic, moduleView?.index])
+  }, [data, placeReady, view, moduleSubject, moduleTopic, moduleView?.index, results?.started])
   useLockinDocSessionRefresh(guest, (message) => {
     setNeedsSignIn(true)
     setError(message)
@@ -314,6 +343,50 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
     return () => window.clearInterval(interval)
   }, [deadline])
   const questionId = test?.ids[test.answers.length]
+  useEffect(() => {
+    if (view !== 'Results') return
+    const finished = (results && state.current?.progress.tests.find((item) => item.started === results.started))
+      ?? state.current?.progress.tests.find((item) => item.done)
+    if (!finished) return
+    const missing = finished.answers
+      .map((answer) => answer.id)
+      .filter((id) => {
+        const item = state.current?.bank.find((q) => q.id === id)
+        return !item || item.answer === undefined
+      })
+    if (!missing.length) {
+      setResults((current) => current?.loading ? { ...current, loading: false } : current)
+      return
+    }
+    void request('review', { ids: missing }).catch(() => null).finally(() => {
+      setResults((current) => current?.loading ? { ...current, loading: false } : current)
+    })
+  }, [view, results, data?.bank, request])
+  useEffect(() => {
+    if (view !== 'Module results' || !moduleResults) return
+    const key = moduleResults.topic ? `${moduleResults.subject}::${moduleResults.topic}` : moduleResults.subject
+    const mod = state.current?.progress.modules?.[key]
+    if (!mod) return
+    const missing = mod.ids.filter((id) => {
+      if (!mod.latest[id]) return false
+      const item = state.current?.bank.find((q) => q.id === id)
+      return !item || item.answer === undefined
+    })
+    if (!missing.length) {
+      setModuleResults((current) => current?.loading ? { ...current, loading: false } : current)
+      return
+    }
+    void (async () => {
+      for (let i = 0; i < missing.length; i += 20) {
+        try {
+          await request('review', { ids: missing.slice(i, i + 20), subject: moduleResults.subject, topic: moduleResults.topic })
+        } catch {
+          /* scores still show if an explanation batch fails */
+        }
+      }
+      setModuleResults((current) => current?.loading ? { ...current, loading: false } : current)
+    })()
+  }, [view, moduleResults, data?.bank, data?.progress.modules, request])
   useEffect(() => {
     if (!focusNext.current) return
     focusNext.current = false
@@ -509,8 +582,34 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
     if (result.review) setReviewQuestion(result.review as Question)
   }
   function openResults(started: number, celebrate: boolean) {
-    setResults({ started, celebrate })
+    setResults({ started, celebrate, loading: true })
     go('Results')
+    const finished = state.current?.progress.tests.find((item) => item.started === started)
+    const ids = finished?.answers.map((answer) => answer.id) ?? []
+    if (!ids.length) {
+      setResults((current) => current?.loading ? { ...current, loading: false } : current)
+      return
+    }
+    void request('review', { ids }).catch(() => null).finally(() => {
+      setResults((current) => current?.loading ? { ...current, loading: false } : current)
+    })
+  }
+  async function openModuleResults() {
+    const key = moduleKey(moduleSubject, moduleTopic)
+    const mod = state.current?.progress.modules?.[key] ?? moduleView
+    if (!mod || !moduleSubject || !moduleTopic) return
+    setModuleResults({ subject: moduleSubject, topic: moduleTopic, loading: true })
+    go('Module results')
+    const attempted = mod.ids.filter((id) => mod.latest[id])
+    for (let i = 0; i < attempted.length; i += 20) {
+      const ids = attempted.slice(i, i + 20)
+      try {
+        await request('review', { ids, subject: moduleSubject, topic: moduleTopic })
+      } catch {
+        /* results still show scores if an explanation batch fails */
+      }
+    }
+    setModuleResults((current) => current ? { ...current, loading: false } : current)
   }
   function answer(pick: number) {
     if (!test || !questionId) return
@@ -593,7 +692,11 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
     },
   }
   const nav = guest ? guestViews : [...views, ...(ent?.medaiEnabled ? ['MedAI'] : []), ...(data.role === 'student' ? [] : ['Admin'])]
-  const resultTest = results && p.tests.find((item) => item.started === results.started)
+  const resultTest = (results && p.tests.find((item) => item.started === results.started))
+    || (view === 'Results' ? p.tests.find((item) => item.done) : undefined)
+  const moduleResultState = moduleResults
+    ? p.modules?.[moduleResults.topic ? `${moduleResults.subject}::${moduleResults.topic}` : moduleResults.subject]
+    : undefined
   const moduleLimit = ent?.questionLimit ?? 15
   const completedDemo =
     !guest &&
@@ -778,6 +881,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
               setModuleView(null)
               setModuleQuestion(null)
             }}
+            onShowResults={() => void openModuleResults()}
           />
           </div>
         )}
@@ -828,8 +932,35 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
           />
         ) : !data.catalog.length ? <StudySkeleton /> : <PracticeSetup key={filterVersion} filters={filters} catalog={data.catalog} progress={p} timed={!guest && (ent?.timedMode ?? true)} max={ent?.paid ? 200 : ent?.questionLimit ?? 15}
               busy={busy} onStart={(fields) => void mutate('start', fields, undefined, () => { focusNext.current = true; setReview(null); setReviewQuestion(null); go('Custom test') })} />)}
-        {view === 'Results' && resultTest && <TestResults key={resultTest.started} test={resultTest} earned={results.celebrate} hooks={hooks} catalog={data.catalog} question={question}
+        {view === 'Results' && resultTest && <TestResults key={resultTest.started} test={resultTest} earned={results?.celebrate ?? false} hooks={hooks} catalog={data.catalog} question={question}
+          loading={!!results?.loading} onRetry={(id) => void retryReview(id)}
           onPractice={() => { setResults(null); practice() }} />}
+        {view === 'Results' && !resultTest && <EmptyState icon={History} title="Results are not ready yet" description="Finish a practice test, then open results again.">
+          <button className="pb-button-primary" onClick={() => go('Previous tests')}>Previous tests</button>
+        </EmptyState>}
+        {view === 'Module results' && moduleResults && moduleResultState && <ModuleResults
+          subject={moduleResults.subject}
+          topic={moduleResults.topic}
+          moduleState={moduleResultState}
+          question={question}
+          hooks={hooks}
+          loading={moduleResults.loading}
+          onRetry={(id) => void retryReview(id)}
+          onBack={() => {
+            setModuleResults(null)
+            go('Module')
+          }}
+          onPractice={() => {
+            setModuleResults(null)
+            setModuleTopic('')
+            setModuleView(null)
+            setModuleQuestion(null)
+            go('Module')
+          }}
+        />}
+        {view === 'Module results' && (!moduleResults || !moduleResultState) && <EmptyState icon={History} title="Topic results are not ready yet" description="Open a topic, answer questions, then choose See results.">
+          <button className="pb-button-primary" onClick={() => go('Create test')}>Back to modules</button>
+        </EmptyState>}
         {view === 'Previous tests' && <><PageIntro label="Your library" title="Previous tests" description="Pick up an unfinished round or review your reasoning." />
           {!p.tests.length && <EmptyState icon={History} title="Your test history starts here" description="Create your first practice test to begin tracking your performance."><button className="pb-button-primary" onClick={() => practice()}>Create a test</button></EmptyState>}
           {p.tests.map((t, i) => <section key={t.sessionId ?? `${t.started}-${i}`} className="pb-panel pb-tool-row">

@@ -3,6 +3,7 @@ export type StudyPlace = {
   moduleSubject?: string
   moduleTopic?: string
   moduleIndex?: number
+  resultsStarted?: number
 }
 
 const KEY = 'pbStudyPlace'
