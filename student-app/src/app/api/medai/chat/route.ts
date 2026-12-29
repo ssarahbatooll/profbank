@@ -36,6 +36,10 @@ const MODES = new Set<string>([
   'viva',
   'test_understanding',
   'follow_up',
+  'read_stem',
+  'one_hint',
+  'why_choice',
+  'roman_urdu',
 ])
 
 async function loadUser(userId: string) {

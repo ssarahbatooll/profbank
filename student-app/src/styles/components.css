@@ -393,7 +393,8 @@
   cursor: pointer;
 }
 
-.pb-option b {
+.pb-option b,
+.pb-option-strike {
   width: 30px;
   height: 30px;
   border-radius: 50%;
@@ -405,6 +406,17 @@
   flex: none;
   border: 0;
   font-weight: 700;
+  padding: 0;
+  cursor: pointer;
+}
+
+.pb-option.is-struck {
+  opacity: 0.62;
+  text-decoration: line-through;
+}
+
+.pb-option.is-struck .pb-option-strike {
+  text-decoration: none;
 }
 
 .pb-option.good {

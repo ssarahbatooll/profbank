@@ -213,6 +213,7 @@ export function StudyOverview({ name, guest, exam, catalog, catalogCount, meta, 
   onModule?: (subject: string) => void;
   withDrCat?: boolean;
 }) {
+  const [bankQuery, setBankQuery] = useState('')
   const s = studyInsights(progress, catalog)
   const bankSize = catalog.length || catalogCount || (meta ?? []).reduce((sum, row) => sum + (row.publishedCount || 0), 0)
   const test = progress.tests[0]
@@ -226,7 +227,18 @@ export function StudyOverview({ name, guest, exam, catalog, catalogCount, meta, 
   const due = progress.tasks.filter((item) => !item.done && item.detail <= s.today).length
   const unlearned = progress.cards.filter((card) => !card.done).length
   const subjects = [...new Set([...(meta ?? []).map((q) => q.subject), ...catalog.map((q) => q.subject)])]
-  const next = active ? ['Resume your practice test', `${test.answers.length} of ${test.ids.length} questions submitted.`, () => onPractice()] as const :
+  const weakTopic = [...s.latest].reduce((best, [id, ok]) => {
+    if (ok) return best
+    const topic = catalog.find((item) => item.id === id)?.topic
+    if (!topic) return best
+    const row = best.get(topic) ?? { missed: 0 }
+    row.missed++
+    best.set(topic, row)
+    return best
+  }, new Map<string, { missed: number }>())
+  const weakest = [...weakTopic.entries()].sort((a, b) => b[1].missed - a[1].missed)[0]
+  const next = active && weakest ? ['Worth another look', `${weakest[0]} still has ${weakest[1].missed} missed ${weakest[1].missed === 1 ? 'question' : 'questions'} on the latest attempt.`, () => onPractice({ pool: 'Incorrect' })] as const :
+    active ? ['Resume your practice test', `${test.answers.length} of ${test.ids.length} questions submitted.`, () => onPractice()] as const :
     incorrect ? ['Review incorrect questions', `${incorrect} question${incorrect === 1 ? '' : 's'} still missed on your latest attempt.`, () => onPractice({ pool: 'Incorrect' })] as const :
     availableBookmarks ? ['Review your bookmarks', `${availableBookmarks} available question${availableBookmarks === 1 ? '' : 's'} saved for later.`, () => onPractice({ pool: 'Marked' })] as const :
     due ? ['Return to your study plan', `${due} open ${due === 1 ? 'task is' : 'tasks are'} due today or earlier.`, () => onGo('Planner')] as const :
@@ -255,7 +267,7 @@ export function StudyOverview({ name, guest, exam, catalog, catalogCount, meta, 
       <PageIntro label="Progress" title="Performance" description="See what is sticking and where a second look might help." />
       {!s.answered ? <EmptyState icon={Target} title="Your progress starts here" description="Answer a few questions to see your accuracy, coverage, and study patterns."><button className="pb-button-primary" onClick={() => onPractice()}>Start practicing</button></EmptyState> :
         <div className="pb-two-col">
-          <section className="pb-panel pb-ring-card"><ScoreRing value={s.accuracy} label="Answer accuracy" /><div><h2>Answer accuracy</h2><p>{s.correct} correct · {Math.max(0, s.answered - s.correct)} incorrect</p><p className="pb-helper">All submitted answers, including repeats.</p></div></section>
+          <section className="pb-panel pb-ring-card"><ScoreRing value={s.latestAccuracy} label="Latest accuracy" /><div><h2>Latest accuracy</h2><p>{s.latestCorrect} correct · {Math.max(0, s.latestAnswered - s.latestCorrect)} incorrect</p><p className="pb-helper">Latest attempt on each question. All submissions, including repeats: {s.correct} correct of {s.answered}.</p></div></section>
           <section className="pb-panel pb-ring-card"><ScoreRing value={bankSize ? Math.round((100 * s.covered) / bankSize) : s.coverage} label="Bank coverage" /><div><h2>Bank coverage</h2><p>{s.covered} of {bankSize} available questions</p><p className="pb-helper">Unique questions only.</p></div></section>
         </div>}
       <ActivityCalendar insights={s} />
@@ -269,7 +281,7 @@ export function StudyOverview({ name, guest, exam, catalog, catalogCount, meta, 
             const n = rows.reduce((a, [, d]) => a + d.answered, 0), ok = rows.reduce((a, [, d]) => a + d.correct, 0)
             return <p key={days}><strong>Last {days} days</strong><br /><span className="pb-helper">{n ? `${n} submitted · ${Math.round(100 * ok / n)}% accuracy` : 'No dated answers yet'}</span></p>
           })}
-          <p className="pb-helper">Estimated answering time: {studyTime(s.seconds)}. Long gaps are excluded.</p>
+          <p className="pb-helper">Active answering time: {studyTime(s.seconds)}. Gaps over two minutes are excluded. Elapsed topic time is shown separately on results.</p>
         </section>
       </div>
       {revisit && <section className="pb-panel pb-flow"><h2>Worth another look: {revisit[0]}</h2><p>You answered {revisit[1].correct} of {revisit[1].total} questions correctly on your latest attempts in this topic.</p></section>}
@@ -291,16 +303,19 @@ export function StudyOverview({ name, guest, exam, catalog, catalogCount, meta, 
     <section className="pb-panel pb-overview">
       <div className="pb-section-title"><h2>Study snapshot</h2><button className="pb-link" onClick={() => onGo('Performance')}>View progress <ChevronRight aria-hidden="true" /></button></div>
       <dl className="pb-stats">
-        {([[BookOpen, s.unique.size.toLocaleString(), 'Questions answered'], [Target, s.accuracy === null ? '—' : `${s.accuracy}%`, 'Accuracy'],
+        {([[BookOpen, s.unique.size.toLocaleString(), 'Questions answered'], [Target, s.latestAccuracy === null ? '—' : `${s.latestAccuracy}%`, 'Latest accuracy'],
           [Activity, coverageLabel(s.unique.size, bankSize), 'Available bank covered'], [Flame, `${s.current} d`, 'Current streak'],
-          [ClipboardList, s.completed, 'Tests completed'], [Clock, studyTime(s.seconds), 'Est. answering time']] as const).map(([Icon, value, label]) =>
+          [ClipboardList, s.completed, 'Tests completed'], [Clock, studyTime(s.seconds), 'Active answering time']] as const).map(([Icon, value, label]) =>
           <div key={label}><dt><Icon aria-hidden="true" />{label}</dt><dd>{value}</dd></div>)}
       </dl>
     </section>
     <section className="pb-recommend"><span className="pb-icon-tile"><RotateCcw aria-hidden="true" /></span><div><p className="pb-eyebrow">Recommended for you</p><h2>{next[0]}</h2><p>{next[1]}</p></div><button className="pb-button-ghost" onClick={next[2]} aria-label={next[0]}>Open <ArrowRight aria-hidden="true" /></button></section>
     <div className="pb-section-title pb-subject-heading"><h2>Question banks</h2><span className="pb-helper">{limit == null ? `${bankSize.toLocaleString()} available` : `${limit} free demo questions per module`}</span></div>
+    <label className="pb-bank-search">Search banks
+      <input className="pb-input" value={bankQuery} onChange={(event) => setBankQuery(event.target.value)} placeholder="Gynaecology or Gynecology" />
+    </label>
     <div className="pb-subject-grid">
-      {subjects.map((name) => {
+      {subjects.filter((name) => bankMatches(name, bankQuery)).map((name) => {
         const rows = catalog.filter((q) => q.subject === name)
         const published = meta?.find((row) => row.subject === name)?.publishedCount ?? rows.length
         const done = rows.length
@@ -322,8 +337,15 @@ export function StudyOverview({ name, guest, exam, catalog, catalogCount, meta, 
   </>
 }
 
-export function Achievements({ progress }: { progress: Progress }) {
-  const earned = progress.achievements ?? {}
+export function Achievements({ progress, catalog = [] }: { progress: Progress; catalog?: CatalogItem[] }) {
+  const insights = studyInsights(progress, catalog)
+  const earned = { ...(progress.achievements ?? {}) }
+  for (const key of Object.keys(earned)) {
+    if (!key.startsWith('subject:') || !catalog.length) continue
+    const subject = key.slice(8)
+    const questions = catalog.filter((item) => item.subject === subject)
+    if (!questions.length || !questions.every((item) => insights.unique.has(item.id))) delete earned[key]
+  }
   const extra = Object.keys(earned).filter((k) => k.startsWith('subject:'))
   const exceptional = Object.keys(earned).filter((k) => k.startsWith('score:')).length
   return <><PageIntro label="Progress" title="Achievements" description="Small records of effort, consistency, and understanding." />
@@ -333,6 +355,12 @@ export function Achievements({ progress }: { progress: Progress }) {
       <p className="pb-helper">{milestones[key]?.[1] ?? 'Cover every published question in this subject.'}</p>
       <p className="pb-eyebrow">{earned[key] ? `Earned · ${studyDate(earned[key])}` : 'Upcoming'}</p>
     </section>)}</div></>
+}
+
+function bankMatches(name: string, query: string) {
+  const needle = query.trim().toLowerCase().replace(/gynecology/g, 'gynaecology')
+  if (!needle) return true
+  return name.toLowerCase().replace(/gynecology/g, 'gynaecology').includes(needle)
 }
 
 function studyTime(seconds: number) {

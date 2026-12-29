@@ -105,6 +105,20 @@ export function fresh(): Progress {
 
 type BankItem = { id: string; subject: string; topic: string; stem: string; choices: string[]; answer: number }
 
+function stemKey(stem: string) {
+  return stem.trim().toLowerCase().replace(/\s+/g, ' ')
+}
+
+function uniqueStemPool(pool: BankItem[]) {
+  const seen = new Set<string>()
+  return pool.filter((item) => {
+    const key = stemKey(item.stem)
+    if (!key || seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
 function shuffleItems<T>(items: T[]) {
   const pool = [...items]
   for (let i = pool.length - 1; i > 0; i--) {
@@ -194,6 +208,7 @@ export function change(
       pool = pool.filter((x) => past.get(x.id) === false && !skipped.has(x.id))
     if (b.pool === 'Skipped') pool = pool.filter((x) => skipped.has(x.id))
     if (b.pool === 'Attempted') pool = pool.filter((x) => past.has(x.id))
+    if (subjects.length !== 1) pool = uniqueStemPool(pool)
     check(pool.length, 'No questions match these filters')
     const cap = Math.max(1, Number(b.maxCount) || 200)
     const ids = pickStartIds(pool, b, cap)
@@ -251,7 +266,9 @@ export function change(
       const index = b.index as number
       check(a[index])
       if (b.remove) a.splice(index, 1)
-      else {
+      else if (typeof b.detail === 'string' && b.detail.trim()) {
+        a[index].detail = b.detail.trim().slice(0, 1000)
+      } else {
         a[index].done = !a[index].done
         a[index].completedAt = a[index].done ? Date.now() : undefined
       }

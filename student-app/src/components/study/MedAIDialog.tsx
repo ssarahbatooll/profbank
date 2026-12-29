@@ -9,6 +9,8 @@ import { Dialog } from '@/components/ui/Dialog'
 import type { MedaiTutorMode } from '@/server/medai/modes'
 import { MEDAI_MODE_LABELS } from '@/server/medai/modes'
 
+const BEFORE_MODES: MedaiTutorMode[] = ['read_stem', 'one_hint', 'simplify']
+const AFTER_MODES: MedaiTutorMode[] = ['why_choice', 'compare_conditions', 'roman_urdu', 'flashcard']
 const QUICK_MODES: MedaiTutorMode[] = [
   'explain_question',
   'explain_options',
@@ -37,6 +39,7 @@ export function MedAIDialog({
   context,
   stem,
   questionId,
+  answered = false,
   guest,
   remaining,
   entitled,
@@ -50,6 +53,7 @@ export function MedAIDialog({
   context?: string
   stem?: string
   questionId?: string
+  answered?: boolean
   guest: boolean
   remaining?: number
   entitled: boolean
@@ -213,21 +217,21 @@ export function MedAIDialog({
           {entitled && !chat.length && activeStem && (
             <>
               <div className="pb-medai-prompts">
-                {QUICK_MODES.map((mode) => (
+                {(answered ? AFTER_MODES : BEFORE_MODES).map((mode) => (
                   <button
                     type="button"
                     key={mode}
                     disabled={loading}
                     onClick={() => void runQuick(mode)}
                   >
-                    {mode === 'follow_up' ? 'Explain my incorrect answer' : MEDAI_MODE_LABELS[mode]}
+                    {MEDAI_MODE_LABELS[mode]}
                   </button>
                 ))}
               </div>
               <details className="pb-details">
                 <summary>More tutoring modes</summary>
                 <div className="pb-medai-prompts">
-                  {MORE_MODES.map((mode) => (
+                  {[...QUICK_MODES, ...MORE_MODES].filter((mode) => answered || !['explain_question', 'explain_options', 'follow_up'].includes(mode)).map((mode) => (
                     <button type="button" key={mode} disabled={loading} onClick={() => void runQuick(mode)}>
                       {MEDAI_MODE_LABELS[mode]}
                     </button>

@@ -26,6 +26,8 @@ import { mergeQuestions } from '@/lib/review-payload'
 import { nearbyIds, rememberQuestions } from '@/lib/question-cache'
 import type { ModuleState, PublicQuestion } from '@/lib/module-practice'
 import { firstUnansweredIndex } from '@/lib/results-insights'
+import { Dialog } from '@/components/ui/Dialog'
+import { latestByQuestion } from '@/lib/module-practice'
 import { clearStudyPlace, readStudyPlace, writeStudyPlace } from '@/lib/study-place'
 import {
   Achievements,
@@ -125,6 +127,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
   const placeRestored = useRef(false)
   const restoringPlace = useRef(false)
   const [placeReady, setPlaceReady] = useState(false)
+  const [pendingSwitch, setPendingSwitch] = useState<null | { kind: 'revision' | 'custom' | 'builder'; pool?: string; subject?: string }>(null)
 
   const request = useCallback(async (op: string, fields: Record<string, unknown> = {}, signal?: AbortSignal, retried = false): Promise<Result> => {
     const current = state.current
@@ -161,7 +164,11 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
         }
         throw new Error(payload.error || 'Connection interrupted — retrying may help.')
       }
-      if (response.status === 401) setNeedsSignIn(true)
+      if (response.status === 401 || response.status === 403) {
+        setNeedsSignIn(response.status === 401)
+        throw new Error(payload.error || 'This account cannot open that study data. Sign in again or ask the owner for access.')
+      }
+      if (response.status >= 500) throw new Error(payload.error || 'The study service could not load this request. Your place is unchanged. Try again.')
       throw new Error(payload.error || 'LockinDoc could not complete this request. Try again.')
     }
     if (payload.profileComplete === false) {
@@ -473,14 +480,43 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
     setError('')
     void loadSection(next)
   }
+  function revisionCount(pool: string, subject?: string) {
+    const current = state.current
+    if (!current) return 0
+    const latest = latestByQuestion(current.progress)
+    return current.catalog.filter((item) => {
+      if (subject && item.subject !== subject) return false
+      const status = latest.get(item.id)
+      if (pool === 'Incorrect') return status?.ok === false && !status.skipped
+      if (pool === 'Skipped') return !!status?.skipped
+      if (pool === 'Marked') return current.progress.flags.includes(item.id)
+      if (pool === 'Attempted') return latest.has(item.id)
+      if (pool === 'Unused' || pool === 'Unattempted') return !latest.has(item.id)
+      return true
+    }).length
+  }
   function practice(next: PracticeFilters = {}) {
     const unfinished = state.current?.progress.tests[0]
-    if (unfinished && !unfinished.done && !next.pool && !next.subject) {
+    if (next.pool) {
+      const count = revisionCount(next.pool, next.subject)
+      if (!count) {
+        setNotice(next.subject ? `No ${next.pool.toLowerCase()} questions in ${next.subject} yet.` : `No ${next.pool.toLowerCase()} questions yet.`)
+        go('Create test')
+        return
+      }
+      if (unfinished && !unfinished.done) {
+        setPendingSwitch({ kind: 'revision', pool: next.pool, subject: next.subject })
+        return
+      }
+      void startRevision(next.pool, next.subject)
+      return
+    }
+    if (unfinished && !unfinished.done && !next.subject) {
       go('Custom test')
       return
     }
-    if (next.pool) {
-      void startRevision(next.pool, next.subject)
+    if (unfinished && !unfinished.done && next.subject) {
+      setPendingSwitch({ kind: 'custom', subject: next.subject })
       return
     }
     setFilters(next)
@@ -489,11 +525,6 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
     go(next.subject ? 'Custom test' : 'Create test')
   }
   async function startRevision(pool: string, subject?: string) {
-    const unfinished = state.current?.progress.tests[0]
-    if (unfinished && !unfinished.done) {
-      go('Custom test')
-      return
-    }
     const started = await mutate('start', { pool, subject, count: 'all', timed: false }, undefined, () => {
       focusNext.current = true
       setReview(null)
@@ -501,6 +532,20 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
       go('Custom test')
     })
     if (!started) go('Create test')
+  }
+  async function saveAndSwitch() {
+    const pending = pendingSwitch
+    setPendingSwitch(null)
+    if (!pending) return
+    const finished = await mutate('finish', {})
+    if (!finished) return
+    if (pending.kind === 'revision' && pending.pool) {
+      await startRevision(pending.pool, pending.subject)
+      return
+    }
+    setFilters(pending.subject ? { subject: pending.subject } : {})
+    setFilterVersion((version) => version + 1)
+    go('Custom test')
   }
   async function prefetchModule(subject: string, ids: string[], index: number) {
     const missing = nearbyIds(ids, index).filter((id) => !questionCache.current.has(id))
@@ -580,7 +625,8 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
   }
   async function retryReview(id: string) {
     const result = await request('review', { id })
-    if (result.review) setReviewQuestion(result.review as Question)
+    const review = result.review as Question | undefined
+    if (review?.id === id) setReviewQuestion(review)
   }
   function openResults(started: number, celebrate: boolean) {
     setResults({ started, celebrate, loading: true })
@@ -798,7 +844,11 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
             paid={!!ent?.paid}
             demoLimit={ent?.questionLimit ?? 15}
             onModule={(subject, restart) => void openModule(subject, restart)}
-            onCustom={() => go('Custom test')}
+            onCustom={() => {
+              const unfinished = state.current?.progress.tests[0]
+              if (unfinished && !unfinished.done) setPendingSwitch({ kind: 'builder' })
+              else go('Custom test')
+            }}
             onRevision={(pool, subject) => practice({ pool, subject })}
           />
         )}
@@ -1001,14 +1051,15 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
           onAdd={(fields) => mutate(view === 'Planner' ? 'tasks' : 'cards', fields, view === 'Planner' ? 'Study task added.' : 'Flashcard created.')}
           onToggle={(index) => void mutate(view === 'Planner' ? 'tasks' : 'cards', { index },
             (view === 'Planner' ? p.tasks : p.cards)[index]?.done ? 'Reopened.' : view === 'Planner' ? 'Study task completed.' : 'Flashcard marked learned.')}
-          onRemove={(index) => void mutate(view === 'Planner' ? 'tasks' : 'cards', { index, remove: true }, 'Removed.')} />}
+          onRemove={(index) => void mutate(view === 'Planner' ? 'tasks' : 'cards', { index, remove: true }, 'Removed.')}
+          onReschedule={view === 'Planner' ? (index, detail) => void mutate('tasks', { index, detail }, 'Study task rescheduled.') : undefined} />}
         {view === 'Notebook' && <Notebook progress={p} question={question} busy={busy} onSave={(id, text) => hooks.onNote?.(id, text) ?? Promise.resolve(false)} onPractice={() => practice()} />}
-        {view === 'Bookmarks' && <Bookmarks flags={p.flags} question={question} busy={busy} onRemove={(id) => void hooks.onBookmark(id)} onPractice={() => practice({ pool: p.flags.length ? 'Marked' : 'All' })} />}
+        {view === 'Bookmarks' && <Bookmarks flags={p.flags} question={question} busy={busy} loading={sectionLoading} onRemove={(id) => void hooks.onBookmark(id)} onPractice={() => practice({ pool: p.flags.length ? 'Marked' : 'All' })} />}
         {view === 'Discussion' && <Community posts={posts} loading={sectionLoading} canPost={!guest} staff={data.role !== 'student'} communityAdmin={!!data.communityAdmin} busy={busy}
           onPost={(text, parent, imagePath) => mutate('post', { text, parent, imagePath }, 'Discussion posted.', (r) => setPosts(r.posts ?? []))}
           onPin={(id, pinned) => { void mutate(pinned ? 'pin' : 'unpin', { id }, pinned ? 'Thread pinned.' : 'Thread unpinned.', (r) => setPosts(r.posts ?? [])) }}
           onDelete={(id) => { if (window.confirm('Remove this discussion?')) void mutate('delete', { id }, 'Post removed.', (r) => setPosts(r.posts ?? [])) }} />}
-        {view === 'Achievements' && <Achievements progress={p} />}
+        {view === 'Achievements' && <Achievements progress={p} catalog={data.catalog} />}
         {view === 'Account' && (
           <>
             <PageIntro
@@ -1039,7 +1090,18 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
     </div>
     {report && <ReportQuestionDialog key={report} questionId={report} open onClose={() => setReport(null)}
       onSubmit={async (category, comment) => { await request('report', { id: report, category, comment }); setNotice('Report sent to the editors.') }} />}
-    {medaiOpen && <MedAIDialog key={chatQuestion?.id ?? 'general'} open plan={data.plan} context={chatQuestion ? `${chatQuestion.subject} · ${chatQuestion.topic}` : undefined} stem={chatQuestion?.stem} questionId={chatQuestion?.id} guest={guest}
+    {pendingSwitch && <Dialog titleId="pb-switch-title" onClose={() => setPendingSwitch(null)}>
+      <div className="pb-flow">
+        <h2 id="pb-switch-title">You have a test in progress</h2>
+        <p>Save it at question {(p.tests[0]?.answers.length ?? 0) + 1} and switch to the selected activity?</p>
+        <div className="pb-actions">
+          <button type="button" className="pb-button-primary" onClick={() => void saveAndSwitch()}>Save and switch</button>
+          <button type="button" className="pb-button-ghost" onClick={() => { setPendingSwitch(null); go('Custom test') }}>Resume current</button>
+          <button type="button" className="pb-button-ghost" onClick={() => setPendingSwitch(null)}>Cancel</button>
+        </div>
+      </div>
+    </Dialog>}
+    {medaiOpen && <MedAIDialog key={chatQuestion?.id ?? 'general'} open answered={chatQuestion ? latestByQuestion(p).has(chatQuestion.id) : false} plan={data.plan} context={chatQuestion ? `${chatQuestion.subject} · ${chatQuestion.topic}` : undefined} stem={chatQuestion?.stem} questionId={chatQuestion?.id} guest={guest}
       remaining={guest ? undefined : ent?.paid ? data.medaiMonthlyRemaining : ent?.medaiLiveRemaining}
       entitled={!guest && !!ent?.medaiEnabled && data.medaiMonthlyRemaining !== 0}
       onClose={() => setMedaiOpen(false)}

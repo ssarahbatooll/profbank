@@ -114,13 +114,16 @@ export function studyInsights(p: Progress, catalog: CatalogItem[], now = Date.no
     const rows = state.attempts.length
       ? state.attempts
       : Object.entries(state.latest ?? {}).map(([id, status]) => ({ id, ...status }))
-    for (const attempt of rows) {
+    let previous = 0
+    for (const attempt of [...rows].sort((a, b) => (a.at ?? 0) - (b.at ?? 0))) {
       if (attempt.pick >= 0) latest.set(attempt.id, attempt.ok)
       if (attempt.at && attempt.pick >= 0) {
         const d = day(attempt.at)
         d.questions.add(attempt.id)
         d.answered++
         d.correct += Number(attempt.ok)
+        if (previous && attempt.at >= previous) seconds += Math.min(120, (attempt.at - previous) / 1000)
+        previous = attempt.at
       }
     }
   }
@@ -140,10 +143,16 @@ export function studyInsights(p: Progress, catalog: CatalogItem[], now = Date.no
     last = d
   }
   const correct = attempts.filter((a) => a.ok).length
+  const latestValues = [...latest.values()]
+  const latestCorrect = latestValues.filter(Boolean).length
+  const latestAnswered = latestValues.length
   return {
     unique, covered, latest, seconds, days, today, qualifies, current, longest, correct,
     answered: attempts.length,
     accuracy: attempts.length ? Math.round((100 * correct) / attempts.length) : null,
+    latestCorrect,
+    latestAnswered,
+    latestAccuracy: latestAnswered ? Math.round((100 * latestCorrect) / latestAnswered) : null,
     coverage: catalog.length ? Math.round((100 * covered) / catalog.length) : null,
     completed: p.tests.filter((t) => t.done && t.answers.some((a) => a.pick >= 0)).length,
   }

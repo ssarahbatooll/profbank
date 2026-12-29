@@ -79,6 +79,7 @@ describe('Karachi study calendar', () => {
     expect(s.covered).toBe(2)
     expect(s.completed).toBe(1)
     expect(s.accuracy).toBe(50)
+    expect(s.latestAccuracy).toBe(50)
     expect(coverageLabel(6, 5680)).toBe('<1%')
     expect(coverageLabel(0, 5680)).toBe('0%')
   })

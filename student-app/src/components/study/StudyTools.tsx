@@ -2,19 +2,24 @@
 
 import { Bookmark, CalendarDays, Check, ChevronRight, CreditCard, ImagePlus, Layers, MessageSquare, NotebookPen, Pin, Plus, Trash2 } from 'lucide-react'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import Markdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 import type { Progress, StudyItem } from '@/lib/engine'
-import { studyDate } from '@/lib/study-insights'
+import { shiftDate, studyDate } from '@/lib/study-insights'
 import type { Question } from './Practice'
 import { EmptyState, PageIntro, StudySkeleton } from './StudyDesign'
 
-export function StudyList({ kind, items, exam, busy, onAdd, onToggle, onRemove }: {
+export function StudyList({ kind, items, exam, busy, onAdd, onToggle, onRemove, onReschedule }: {
   kind: 'tasks' | 'cards'; items: StudyItem[]; exam?: string; busy: boolean;
-  onAdd: (data: Record<string, unknown>) => Promise<boolean>; onToggle: (index: number) => void; onRemove: (index: number) => void;
+  onAdd: (data: Record<string, unknown>) => Promise<boolean>; onToggle: (index: number) => void; onRemove: (index: number) => void; onReschedule?: (index: number, detail: string) => void;
 }) {
   const cards = kind === 'cards'
   const [composer, setComposer] = useState(false)
+  const [revealed, setRevealed] = useState<number[]>([])
+  const [taskDate, setTaskDate] = useState('')
   const today = studyDate()
+  const tomorrow = shiftDate(today, 1)
   const indexed = items.map((item, index) => ({ item, index }))
   const groups = cards ? [['Ready to review', indexed.filter(({ item }) => !item.done)], ['Learned', indexed.filter(({ item }) => item.done)]] as const :
     [['Today', indexed.filter(({ item }) => !item.done && item.detail === today)], ['Upcoming', indexed.filter(({ item }) => !item.done && item.detail > today)],
@@ -24,15 +29,20 @@ export function StudyList({ kind, items, exam, busy, onAdd, onToggle, onRemove }
       {!composer ? <button className="pb-button-primary" onClick={() => setComposer(true)}><Plus aria-hidden="true" /> {cards ? 'New flashcard' : 'Add study task'}</button> :
         <form className="pb-flow" onSubmit={async (e) => { e.preventDefault(); const form = e.currentTarget; const data = new FormData(form); if (await onAdd({ text: data.get('title'), detail: data.get('detail') })) { form.reset(); setComposer(false) } }}>
           <label>{cards ? 'Question or cue' : 'Study task'}<input className="pb-input" name="title" required maxLength={cards ? 500 : 160} /></label>
-          <label>{cards ? 'Answer' : 'Study date'}{cards ? <textarea className="pb-textarea" name="detail" required maxLength={2000} /> : <input className="pb-input" name="detail" type="date" min={today} defaultValue={exam && exam >= today ? exam : today} required />}</label>
+          <label>{cards ? 'Answer' : 'Study date'}{cards ? <textarea className="pb-textarea" name="detail" required maxLength={2000} /> : <input className="pb-input" name="detail" type="date" min={today} value={taskDate || today} onChange={(event) => setTaskDate(event.target.value)} required />}</label>
+          {!cards && <div className="pb-actions"><button type="button" className="pb-button-ghost" onClick={() => setTaskDate(today)}>Today</button><button type="button" className="pb-button-ghost" onClick={() => setTaskDate(tomorrow)}>Tomorrow</button></div>}
           <div className="pb-actions"><button className="pb-button-primary" disabled={busy}>{busy ? 'Saving…' : cards ? 'Save flashcard' : 'Add to planner'}</button><button type="button" className="pb-button-ghost" onClick={() => setComposer(false)}>Cancel</button></div>
         </form>}
     </section>
     {!items.length ? <EmptyState icon={cards ? Layers : CalendarDays} title={cards ? 'Build your first flashcard' : 'Make room for focused study'} description={cards ? 'Turn a fact you want to remember into a question and answer.' : 'Add a topic and choose when you plan to study it.'} /> :
       <div className={cards ? 'pb-two-col' : 'pb-flow'}>{groups.map(([label, rows]) => rows.length > 0 && <section className="pb-flow pb-tool-group" key={label}><h2>{label} <span className="pb-helper">({rows.length})</span></h2>{rows.map(({ item, index }) => <article className="pb-panel pb-flow" key={index}>
         <div className="pb-tool-row"><h3>{item.text}</h3><button className="pb-icon-button" aria-label={`Remove ${item.text}`} disabled={busy} onClick={() => onRemove(index)}><Trash2 aria-hidden="true" /></button></div>
-        {cards ? <details><summary>Reveal answer</summary><p>{item.detail}</p></details> : <p className="pb-helper">{studyDate(Date.parse(item.detail + 'T12:00:00'))}{!item.done && item.detail < today ? ' · Due date passed' : ''}</p>}
-        <button className="pb-button-ghost" disabled={busy} onClick={() => onToggle(index)}>{item.done ? 'Mark as unfinished' : <><Check aria-hidden="true" /> {cards ? 'Mark learned' : 'Mark complete'}</>}</button>
+        {cards ? <details onToggle={(event) => { if ((event.currentTarget as HTMLDetailsElement).open) setRevealed((current) => current.includes(index) ? current : [...current, index]) }}><summary>Reveal answer</summary><p>{item.detail}</p></details> : <><p className="pb-helper">{studyDate(Date.parse(item.detail + 'T12:00:00'))}{!item.done && item.detail < today ? ' · Due date passed' : ''}</p>{!item.done && onReschedule && <label>Reschedule<input className="pb-input" type="date" min={today} value={item.detail} onChange={(event) => onReschedule(index, event.target.value)} /></label>}</>}
+        {cards && !item.done ? <div className="pb-actions">
+          <button className="pb-button-ghost" disabled={busy || !revealed.includes(index)} onClick={() => onToggle(index)}>Again</button>
+          <button className="pb-button-ghost" disabled={busy || !revealed.includes(index)} onClick={() => onToggle(index)}>Hard</button>
+          <button className="pb-button-ghost" disabled={busy || !revealed.includes(index)} onClick={() => onToggle(index)}><Check aria-hidden="true" /> Good</button>
+        </div> : <button className="pb-button-ghost" disabled={busy} onClick={() => onToggle(index)}>{item.done ? 'Mark as unfinished' : <><Check aria-hidden="true" /> Mark complete</>}</button>}
       </article>)}</section>)}</div>}
   </>
 }
@@ -48,23 +58,43 @@ export function Notebook({ progress, question, busy, onSave, onPractice }: {
       notes.map(([id, text]) => {
         const q = question(id)
         return <section className="pb-panel pb-flow" key={id}><p className="pb-eyebrow">{q?.subject ?? 'Saved question'}{q?.topic ? ` · ${q.topic}` : ''}</p><h2>{q?.stem ?? 'Question unavailable in the current bank'}</h2>
-          {editing === id ? <form className="pb-flow" onSubmit={async (e) => { e.preventDefault(); if (await onSave(id, String(new FormData(e.currentTarget).get('note')))) setEditing(null) }}><label>Your note<textarea className="pb-textarea" name="note" defaultValue={text} maxLength={4000} required /></label><div className="pb-actions"><button className="pb-button-primary" disabled={busy}>Save note</button><button className="pb-button-ghost" type="button" onClick={() => setEditing(null)}>Cancel</button></div></form> : <><p>{text}</p><button className="pb-button-ghost" onClick={() => setEditing(id)}>Edit note</button></>}
+          {editing === id ? <form className="pb-flow" onSubmit={async (e) => { e.preventDefault(); const data = new FormData(e.currentTarget); const next = String(data.get('note') || ''); const mode = String(data.get('mode') || 'replace'); if (await onSave(id, mode === 'append' ? `${text}\n\n${next}`.slice(0, 2000) : next)) setEditing(null) }}><label>Your note<textarea className="pb-textarea" name="note" defaultValue={text} maxLength={2000} required /></label><div className="pb-actions"><button className="pb-button-primary" name="mode" value="replace" disabled={busy}>Replace note</button><button className="pb-button-ghost" name="mode" value="append" disabled={busy}>Append to note</button><button className="pb-button-ghost" type="button" onClick={() => setEditing(null)}>Cancel</button></div></form> : <><div className="pb-note-preview"><Markdown remarkPlugins={[remarkGfm]}>{text}</Markdown></div><details><summary>Original note text</summary><p>{text}</p></details><button className="pb-button-ghost" onClick={() => setEditing(id)}>Edit note</button></>}
         </section>
       })}
   </>
 }
 
-export function Bookmarks({ flags, question, busy, onRemove, onPractice }: {
-  flags: string[]; question: (id: string) => Question | undefined; busy: boolean;
+export function Bookmarks({ flags, question, busy, loading, onRemove, onPractice }: {
+  flags: string[]; question: (id: string) => Question | undefined; busy: boolean; loading?: boolean;
   onRemove: (id: string) => void; onPractice: () => void;
 }) {
+  const [query, setQuery] = useState('')
+  const [subject, setSubject] = useState('All')
+  const [removed, setRemoved] = useState<string | null>(null)
+  useEffect(() => {
+    const saved = sessionStorage.getItem('pb-bookmark-scroll')
+    if (saved) window.scrollTo(0, Number(saved) || 0)
+    const remember = () => sessionStorage.setItem('pb-bookmark-scroll', String(window.scrollY))
+    window.addEventListener('scroll', remember, { passive: true })
+    return () => window.removeEventListener('scroll', remember)
+  }, [])
+  const subjects = ['All', ...new Set(flags.map((id) => question(id)?.subject).filter(Boolean) as string[])]
+  const visible = flags.filter((id) => {
+    const q = question(id)
+    if (subject !== 'All' && q?.subject !== subject) return false
+    const haystack = `${q?.stem ?? ''} ${q?.topic ?? ''} ${q?.subject ?? ''}`.toLowerCase()
+    return haystack.includes(query.trim().toLowerCase())
+  })
   return <><PageIntro label="Your library" title="Bookmarks" description="Keep questions you want to revisit. Removing a bookmark does not erase your practice history." />
-    {!flags.length ? <EmptyState icon={Bookmark} title="Save a question for later" description="Use the bookmark button while practicing to collect questions here."><button className="pb-button-primary" onClick={onPractice}>Start practicing</button></EmptyState> :
+    {loading ? <StudySkeleton /> : !flags.length ? <EmptyState icon={Bookmark} title="Save a question for later" description="Use the bookmark button while practicing to collect questions here."><button className="pb-button-primary" onClick={onPractice}>Start practicing</button></EmptyState> :
       <><button className="pb-button-primary" onClick={onPractice}>Practice bookmarks <ChevronRight aria-hidden="true" /></button>
-        {flags.map((id) => {
+        <label>Search bookmarks<input className="pb-input" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+        <label>Subject<select className="pb-select" value={subject} onChange={(event) => setSubject(event.target.value)}>{subjects.map((name) => <option key={name}>{name}</option>)}</select></label>
+        {removed && <p className="pb-callout">Bookmark removed. <button type="button" className="pb-button-ghost" onClick={() => { onRemove(removed); setRemoved(null) }}>Undo</button></p>}
+        {visible.map((id) => {
           const q = question(id)
           return <section className="pb-panel pb-flow" key={id}><p className="pb-eyebrow">{q?.subject ?? 'Unavailable in current bank'}</p><h2>{q?.topic ?? 'Saved question'}</h2>
-            {q && <><p>{q.stem}</p><button className="pb-button-ghost" onClick={() => onRemove(id)} disabled={busy}><Bookmark aria-hidden="true" /> Remove bookmark</button></>}</section>
+            {q ? <><p>{q.stem}</p><button className="pb-button-ghost" onClick={() => { onRemove(id); setRemoved(id) }} disabled={busy}><Bookmark aria-hidden="true" /> Remove bookmark</button></> : <p className="pb-helper">Loading this saved question…</p>}</section>
         })}
       </>}
   </>

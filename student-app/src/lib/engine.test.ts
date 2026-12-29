@@ -32,6 +32,7 @@ describe('custom tests', () => {
       ...sample[i % sample.length],
       id: `q-${i}`,
       subject: i < 45 ? 'Medicine I' : 'Surgery I',
+      stem: `Unique stem ${i}`,
     }))
     const p = change(fresh(), { op: 'start', subjects: ['Medicine I'], count: 45, maxCount: 200 }, bank)
     expect(p.tests[0].ids).toHaveLength(45)
@@ -44,6 +45,7 @@ describe('custom tests', () => {
       id: `q-${i}`,
       subject: i < 20 ? 'Medicine I' : 'Surgery I',
       topic: i < 20 ? 'Dermatology' : 'Breast',
+      stem: `Book stem ${i}`,
     }))
     const p = change(fresh(), {
       op: 'start',
@@ -64,12 +66,14 @@ describe('custom tests', () => {
         id: `p-${i}`,
         subject: 'Medicine I',
         topic: 'Obstructive Lung Diseases',
+        stem: `Pulmonology stem ${i}`,
       })),
       ...Array.from({ length: 10 }, (_, i) => ({
         ...sample[i % sample.length],
         id: `c-${i}`,
         subject: 'Medicine I',
         topic: 'Coronary Artery Diseases',
+        stem: `Cardiology stem ${i}`,
       })),
     ]
     const p = change(fresh(), {
@@ -83,6 +87,17 @@ describe('custom tests', () => {
     const picked = p.tests[0].ids.map((id) => bank.find((q) => q.id === id)!)
     expect(picked.filter((q) => q.topic === 'Obstructive Lung Diseases')).toHaveLength(2)
     expect(picked.filter((q) => q.topic === 'Coronary Artery Diseases')).toHaveLength(5)
+  })
+
+  it('keeps one copy of a repeated stem in a mixed test', () => {
+    const bank = [
+      { ...sample[0], id: 'm1', subject: 'Medicine I', stem: 'Shared mixed stem' },
+      { ...sample[0], id: 's1', subject: 'Surgery I', stem: 'Shared mixed stem' },
+      { ...sample[0], id: 's2', subject: 'Surgery I', stem: 'Unique surgery stem' },
+    ]
+    const p = change(fresh(), { op: 'start', subjects: ['Medicine I', 'Surgery I'], count: 3, maxCount: 200 }, bank)
+    const stems = p.tests[0].ids.map((id) => bank.find((q) => q.id === id)!.stem)
+    expect(new Set(stems).size).toBe(stems.length)
   })
 })
 

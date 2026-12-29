@@ -7,6 +7,7 @@ import type { ModuleState, PublicQuestion } from '@/lib/module-practice'
 import type { CatalogItem } from '@/lib/study-insights'
 import { hasSubtopics, mainTopicFor, questionSubtopic } from '@/lib/topic-groups'
 import { AnswerReview, QuestionNote, type Question } from './Practice'
+import { AnswerChoices, useStruckChoices } from './AnswerChoices'
 import { Highlightable } from './Highlightable'
 import { SubtopicSelect, TopicResetMenu } from './TopicPractice'
 import type { HighlightSpan } from '@/lib/engine'
@@ -85,7 +86,8 @@ export function QuestionWorkspace({
   const [ending, setEnding] = useState(false)
   const [pendingTopic, setPendingTopic] = useState(moduleTopic ?? '')
   const expired = timedRemaining === 0
-  const reviewing = Boolean(review && attempt && review.answer !== undefined)
+  const reviewing = Boolean(review && attempt && review.answer !== undefined && review.id === attempt.id)
+  const { struck, toggle: toggleStrike } = useStruckChoices(question?.id ?? review?.id)
   const q = (reviewing ? review : question) as Question | undefined
   const ids = useMemo(() => navIds ?? moduleState?.ids ?? [], [navIds, moduleState?.ids])
 
@@ -245,32 +247,20 @@ export function QuestionWorkspace({
           <>
             <p className="stem" id="pb-stem"><Highlightable id={q.id} field="stem" text={q.stem} highlights={progress.highlights} onSave={onHighlight} /></p>
             <form className="pb-flow" onSubmit={(e) => e.preventDefault()}>
-              <fieldset aria-describedby="pb-stem" disabled={busy || expired}>
-                <legend className="sr-only">Choose one answer</legend>
-                {q.choices.map((choice, i) => (
-                  <label
-                    key={i}
-                    className="pb-option pb-radio-option"
-                    onClick={() => {
-                      if (window.getSelection()?.toString()) return
-                      if (pick === i && !busy) onAnswer(i)
-                    }}
-                  >
-                    <input
-                      type="radio"
-                      name="answer"
-                      checked={i === pick}
-                      onChange={() => {
-                        if (window.getSelection()?.toString()) return
-                        setPick(i)
-                        if (!busy) onAnswer(i)
-                      }}
-                    />
-                    <b aria-hidden="true">{String.fromCharCode(65 + i)}</b>
-                    <Highlightable id={q.id} field={`choice-${i}`} text={choice} highlights={progress.highlights} onSave={onHighlight} />
-                  </label>
-                ))}
-              </fieldset>
+              <AnswerChoices
+                questionId={q.id}
+                choices={q.choices}
+                pick={pick}
+                struck={struck}
+                disabled={busy || expired}
+                highlights={progress.highlights}
+                onPick={(index) => {
+                  setPick(index)
+                  if (!busy) onAnswer(index)
+                }}
+                onToggleStrike={toggleStrike}
+                onHighlight={onHighlight}
+              />
               <div className="pb-actions">
                 <button type="button" className="pb-button-ghost" disabled={busy || expired} onClick={onSkip}>
                   Skip question
@@ -339,13 +329,18 @@ export function QuestionWorkspace({
           )}
         </div>
         {!reviewing && onNote && (
-          <QuestionNote
-            q={q}
-            hooks={{ busy, progress, onNote }}
-          />
+          <details className="pb-note-drawer">
+            <summary>Note</summary>
+            <QuestionNote
+              q={q}
+              hooks={{ busy, progress, onNote }}
+            />
+          </details>
         )}
       </article>
       {ids.length > 0 && (
+        <details className="pb-qnav-drawer">
+        <summary>Question navigator</summary>
         <nav className="pb-qnav" aria-label="Question navigator">
           <p className="pb-eyebrow">Navigator</p>
           <form
@@ -404,6 +399,7 @@ export function QuestionWorkspace({
             </div>
           )}
         </nav>
+        </details>
       )}
     </div>
   )

@@ -12,6 +12,10 @@ export type MedaiTutorMode =
   | 'viva'
   | 'test_understanding'
   | 'follow_up'
+  | 'read_stem'
+  | 'one_hint'
+  | 'why_choice'
+  | 'roman_urdu'
 
 export const MEDAI_MODE_LABELS: Record<MedaiTutorMode, string> = {
   explain_question: 'Explain this question',
@@ -25,6 +29,10 @@ export const MEDAI_MODE_LABELS: Record<MedaiTutorMode, string> = {
   viva: 'Viva mode',
   test_understanding: 'Test my understanding',
   follow_up: 'Follow-up',
+  read_stem: 'Help me read the stem',
+  one_hint: 'One hint',
+  why_choice: 'Why my choice?',
+  roman_urdu: 'Roman Urdu',
 }
 
 export function modeInstruction(mode: MedaiTutorMode): string {
@@ -49,6 +57,14 @@ export function modeInstruction(mode: MedaiTutorMode): string {
       return 'Ask ONE relevant viva-style question, then wait for the student reply in follow-up. Do not answer your own viva question yet.'
     case 'test_understanding':
       return 'Create a tiny comprehension check (2–3 short questions). Label as AI-generated practice, not official bank content.'
+    case 'read_stem':
+      return 'Help the student read the stem. Point to the words that matter. Do not name the correct option, its letter, or a paraphrase that reveals the answer.'
+    case 'one_hint':
+      return 'Give one short hint about the deciding clue. Do not reveal the keyed answer, its letter, or a telltale paraphrase.'
+    case 'why_choice':
+      return 'Explain why the student selected option was tempting and which clue changes the decision. Stay tied to the supplied question and official key.'
+    case 'roman_urdu':
+      return 'Explain the same teaching point in Roman Urdu. Keep clinical qualifiers, units, and negations accurate. Do not reveal an unanswered key.'
     default:
       return 'Answer the student follow-up directly. If a current MCQ is supplied, stay tied to it and prior turns. If no MCQ is supplied, teach from the related LockinDoc items and the student question.'
   }

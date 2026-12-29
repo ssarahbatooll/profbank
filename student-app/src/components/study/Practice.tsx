@@ -17,6 +17,7 @@ import {
 import { groupsForSubject, mainTopicFor, questionSubtopic } from '@/lib/topic-groups'
 import { EmptyState, PageIntro, ScoreRing } from './StudyDesign'
 import { Highlightable } from './Highlightable'
+import { AnswerChoices, useStruckChoices } from './AnswerChoices'
 import type { HighlightSpan } from '@/lib/engine'
 
 export type Question = CatalogItem & { stem: string; choices: string[]; answer?: number; why?: string; ref?: string }
@@ -234,6 +235,7 @@ export function LiveQuestion({ q, test, remaining, hooks, onAnswer, onFinish }: 
   const [pick, setPick] = useState<number | null>(null)
   const [ending, setEnding] = useState(false)
   const expired = remaining === 0
+  const { struck, toggle: toggleStrike } = useStruckChoices(q.id)
   return <article className="pb-panel pb-quiz pb-flow">
     <div className="pb-section-title">
       <p className="pb-eyebrow">{q.subject} / {mainTopicFor(q.subject, q.topic)}</p>
@@ -244,11 +246,17 @@ export function LiveQuestion({ q, test, remaining, hooks, onAnswer, onFinish }: 
     <progress aria-label="Test progress" value={test.answers.length} max={test.ids.length} />
     <p className="stem" id="pb-stem"><Highlightable id={q.id} field="stem" text={q.stem} highlights={hooks.progress.highlights} onSave={hooks.onHighlight} /></p>
     <form className="pb-flow" onSubmit={(e) => e.preventDefault()}>
-      <fieldset aria-describedby="pb-stem" disabled={hooks.busy || expired}><legend className="sr-only">Choose one answer</legend>
-        {q.choices.map((choice, i) => <label key={i} className="pb-option pb-radio-option" onClick={(event) => { if (window.getSelection()?.toString()) event.preventDefault() }}>
-          <input type="radio" name="answer" checked={i === pick} onChange={() => { if (window.getSelection()?.toString()) return; setPick(i); if (!hooks.busy && !expired) onAnswer(i) }} />
-          <b aria-hidden="true">{String.fromCharCode(65 + i)}</b><Highlightable id={q.id} field={`choice-${i}`} text={choice} highlights={hooks.progress.highlights} onSave={hooks.onHighlight} /></label>)}
-      </fieldset>
+      <AnswerChoices
+        questionId={q.id}
+        choices={q.choices}
+        pick={pick}
+        struck={struck}
+        disabled={hooks.busy || expired}
+        highlights={hooks.progress.highlights}
+        onPick={(index) => { setPick(index); if (!hooks.busy && !expired) onAnswer(index) }}
+        onToggleStrike={toggleStrike}
+        onHighlight={hooks.onHighlight}
+      />
       <div className="pb-actions">
         <button type="button" className="pb-button-ghost" disabled={hooks.busy || expired} onClick={() => onAnswer(-1)}>Skip question</button>
       </div>
@@ -311,7 +319,13 @@ export function AnswerReview({ q, answer, hooks, next, last, onRetry }: { q?: Qu
         </li>
       })}
     </ol>
-    <section className="pb-explain pb-flow">{next ? <h2>Explanation</h2> : <h3>Explanation</h3>}<p><Highlightable id={q.id} field="why" text={q.why || 'An explanation has not been published for this question.'} highlights={hooks.progress.highlights} onSave={hooks.onHighlight} /></p>{q.ref && <small>Reference: {q.ref}</small>}</section>
+    <section className="pb-explain pb-review-card">{next ? <h2>Explanation</h2> : <h3>Explanation</h3>}
+      <div><strong>Deciding clue</strong><p><Highlightable id={q.id} field="why" text={(q.why || 'An explanation has not been published for this question.').split(/(?<=\.)\s/)[0]} highlights={hooks.progress.highlights} onSave={hooks.onHighlight} /></p></div>
+      {answer.pick >= 0 && <div><strong>Your choice</strong><p>{q.choices[answer.pick]}</p></div>}
+      {!answer.ok && q.answer !== undefined && <div><strong>What would change it?</strong><p>The keyed option is {q.choices[q.answer]}. Compare that with the choice you made.</p></div>}
+      <details><summary>Other options and full explanation</summary><p><Highlightable id={q.id} field="why-full" text={q.why || 'An explanation has not been published for this question.'} highlights={hooks.progress.highlights} onSave={hooks.onHighlight} /></p></details>
+      <small>Source: {q.ref || 'Source not yet verified'}</small>
+    </section>
     {next && hooks.canMedai !== false && !answer.ok && answer.pick >= 0 && !hooks.progress.tests.flatMap((t) => t.answers).filter((a) => !a.ok && a.pick >= 0 && a !== answer).length &&
       <p className="pb-callout">Want to know which clue mattered most? Open Dr Cat for a question-specific explanation.</p>}
     <QuestionTools q={q} hooks={hooks} reviewed />
@@ -474,7 +488,9 @@ export function TestResults({ test, catalog, question, hooks, earned, onPractice
   const missed = [...new Set(test.answers.filter((a) => !a.ok && a.pick >= 0).map((a) => question(a.id)?.topic).filter(Boolean))].slice(0, 3)
   const lastAt = Math.max(test.completedAt ?? 0, ...test.answers.map((answer) => answer.at ?? 0), test.started)
   const duration = lastAt > test.started ? formatStudyDuration(lastAt - test.started) : null
-  const rows = test.answers.filter((a) => !filter || (!a.ok && a.pick >= 0))
+  const [visible, setVisible] = useState(20)
+  const matched = test.answers.filter((a) => !filter || (!a.ok && a.pick >= 0))
+  const rows = matched.slice(0, visible)
   const reviewIncorrect = () => {
     setFilter(true)
     window.requestAnimationFrame(() => document.getElementById('answer-review')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
@@ -486,7 +502,7 @@ export function TestResults({ test, catalog, question, hooks, earned, onPractice
         <div className="pb-ring-card"><ScoreRing label="Test accuracy" value={accuracy ?? Math.round(score)} tone={scoreTone(accuracy ?? Math.round(score))} /><div>
         <p className="pb-eyebrow"><Trophy size={17} aria-hidden="true" /> Round summary</p><h2>{headline}</h2>
         <p><strong>{correct} of {total} correct</strong> · {accuracy === null ? 'No answers submitted' : `${accuracy}% accuracy on answered questions`}</p>
-        <p className="pb-helper">{duration ? `Time on this round: ${duration}` : 'Review each explanation before you start the next round.'}</p>
+        <p className="pb-helper">{duration ? `Elapsed time on this round: ${duration}. Active answering time is capped at two minutes per question.` : 'Review each explanation before you start the next round.'}</p>
       </div></div>
       <ResultsBreakdown correct={correct} incorrect={incorrect} skipped={skipped} unanswered={unanswered} />
       <p>{outstanding ? 'You demonstrated an excellent understanding of this question set.' :
@@ -530,6 +546,7 @@ export function TestResults({ test, catalog, question, hooks, earned, onPractice
       return <AnswerReview key={`${a.id}-${i}`} q={reviewed} answer={a} hooks={hooks} onRetry={onRetry ? () => onRetry(a.id) : undefined} />
     }) :
       <p className="pb-callout">{filter ? 'No incorrect answers to review.' : 'No answers were submitted in this round.'}</p>}
+    {matched.length > rows.length && <button type="button" className="pb-button-ghost" onClick={() => setVisible((count) => count + 20)}>Show more reviews</button>}
   </>
 }
 
@@ -569,7 +586,9 @@ export function ModuleResults({
     if (!latest) return []
     return [{ id, pick: latest.pick, ok: latest.ok }]
   })
-  const rows = answers.filter((answer) => !filter || (!answer.ok && answer.pick >= 0))
+  const [visible, setVisible] = useState(20)
+  const matched = answers.filter((answer) => !filter || (!answer.ok && answer.pick >= 0))
+  const rows = matched.slice(0, visible)
   const missed = [...new Set(answers.filter((answer) => !answer.ok && answer.pick >= 0).map((answer) => question(answer.id)?.topic).filter(Boolean))].slice(0, 3)
   const timingAttempts = moduleState.attempts.length
     ? moduleState.attempts
@@ -590,7 +609,7 @@ export function ModuleResults({
         <p className="pb-eyebrow"><Trophy size={17} aria-hidden="true" /> Topic summary</p>
         <h2>{headline}</h2>
         <p><strong>{summary.correct} of {summary.total} correct</strong> · {summary.accuracy === null ? 'No answers submitted yet' : `${summary.accuracy}% accuracy on answered questions`}</p>
-        <p className="pb-helper">{summary.attempted} of {summary.total} attempted{duration ? ` · ${duration} on this topic` : ''}</p>
+        <p className="pb-helper">{summary.attempted} of {summary.total} attempted{duration ? ` · ${duration} elapsed on this topic` : ' · timing unknown'}</p>
       </div></div>
       <ResultsBreakdown correct={summary.correct} incorrect={summary.incorrect} skipped={summary.skipped} unanswered={summary.unanswered} />
       <p>{missed.length ? `A useful next step: revisit ${missed.join(', ')} in the answer review below.` : 'Use the answer review to consolidate your reasoning before your next topic.'}</p>
@@ -634,5 +653,6 @@ export function ModuleResults({
       return <AnswerReview key={`${answer.id}-${i}`} q={reviewed} answer={answer} hooks={hooks} onRetry={onRetry ? () => onRetry(answer.id) : undefined} />
     }) :
       <p className="pb-callout">{filter ? 'No incorrect answers to review.' : 'No answers were submitted in this topic.'}</p>}
+    {matched.length > rows.length && <button type="button" className="pb-button-ghost" onClick={() => setVisible((count) => count + 20)}>Show more reviews</button>}
   </>
 }
