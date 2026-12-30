@@ -17,6 +17,8 @@ import {
 import { groupsForSubject, mainTopicFor, questionSubtopic } from '@/lib/topic-groups'
 import { EmptyState, PageIntro, ScoreRing } from './StudyDesign'
 import { Highlightable } from './Highlightable'
+import { RichContent } from './RichContent'
+import { hasRichContent, plainInline } from '@/lib/rich-content'
 import { AnswerChoices, useStruckChoices } from './AnswerChoices'
 import type { HighlightSpan } from '@/lib/engine'
 
@@ -279,7 +281,7 @@ export function AnswerReview({ q, answer, hooks, next, last, onRetry }: { q?: Qu
             {q.choices.map((choice, i) => (
               <li key={i} className={`pb-option ${i === answer.pick ? 'bad' : ''}`}>
                 <b aria-hidden="true">{String.fromCharCode(65 + i)}</b>
-                <span>{choice}{i === answer.pick ? <small>Your answer</small> : null}</span>
+                <span>{plainInline(choice)}{i === answer.pick ? <small>Your answer</small> : null}</span>
               </li>
             ))}
           </ol>
@@ -320,10 +322,10 @@ export function AnswerReview({ q, answer, hooks, next, last, onRetry }: { q?: Qu
       })}
     </ol>
     <section className="pb-explain pb-review-card">{next ? <h2>Explanation</h2> : <h3>Explanation</h3>}
-      <div><strong>Deciding clue</strong><p><Highlightable id={q.id} field="why" text={(q.why || 'An explanation has not been published for this question.').split(/(?<=\.)\s/)[0]} highlights={hooks.progress.highlights} onSave={hooks.onHighlight} /></p></div>
-      {answer.pick >= 0 && <div><strong>Your choice</strong><p>{q.choices[answer.pick]}</p></div>}
-      {!answer.ok && q.answer !== undefined && <div><strong>What would change it?</strong><p>The keyed option is {q.choices[q.answer]}. Compare that with the choice you made.</p></div>}
-      <details><summary>Other options and full explanation</summary><p><Highlightable id={q.id} field="why-full" text={q.why || 'An explanation has not been published for this question.'} highlights={hooks.progress.highlights} onSave={hooks.onHighlight} /></p></details>
+      {q.why && hasRichContent(q.why) ? <RichContent source={q.why} renderText={(text, i) => <Highlightable id={q.id} field={`why-${i}`} text={text} highlights={hooks.progress.highlights} onSave={hooks.onHighlight} />} /> : <div><strong>Deciding clue</strong><p><Highlightable id={q.id} field="why" text={(q.why || 'An explanation has not been published for this question.').split(/(?<=\.)\s/)[0]} highlights={hooks.progress.highlights} onSave={hooks.onHighlight} /></p></div>}
+      {answer.pick >= 0 && <div><strong>Your choice</strong><p>{plainInline(q.choices[answer.pick] ?? '')}</p></div>}
+      {!answer.ok && q.answer !== undefined && <div><strong>What would change it?</strong><p>The keyed option is {plainInline(q.choices[q.answer] ?? '')}. Compare that with the choice you made.</p></div>}
+      {!(q.why && hasRichContent(q.why)) && <details><summary>Other options and full explanation</summary><p><Highlightable id={q.id} field="why-full" text={q.why || 'An explanation has not been published for this question.'} highlights={hooks.progress.highlights} onSave={hooks.onHighlight} /></p></details>}
       <small>Source: {q.ref || 'Source not yet verified'}</small>
     </section>
     {next && hooks.canMedai !== false && !answer.ok && answer.pick >= 0 && !hooks.progress.tests.flatMap((t) => t.answers).filter((a) => !a.ok && a.pick >= 0 && a !== answer).length &&

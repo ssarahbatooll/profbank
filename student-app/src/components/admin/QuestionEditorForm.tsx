@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 import { Save } from 'lucide-react'
+import { plainInline } from '@/lib/rich-content'
+import { RichFieldEditor } from './RichFieldEditor'
 
 type Item = {
   id: string
@@ -29,6 +31,8 @@ export function QuestionEditorForm({ item }: { item: Item }) {
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const options = choices.split('\n').map((c) => c.trim()).filter(Boolean)
+
+  const context = `Question: ${stem}\nChoices:\n${choices}\nCorrect choice: ${options[answer] ?? ''}`
 
   async function save(e: React.FormEvent) {
     e.preventDefault()
@@ -76,13 +80,13 @@ export function QuestionEditorForm({ item }: { item: Item }) {
       <p className="pb-eyebrow">
         {item.subject} · {item.topic} · {item.id}
       </p>
-      <label>Question stem<textarea className="pb-textarea" rows={4} value={stem} onChange={(e) => setStem(e.target.value)} required /></label>
-      <label>Choices (one per line)<textarea className="pb-textarea" rows={5} value={choices} onChange={(e) => setChoices(e.target.value)} required /></label>
+      <RichFieldEditor label="Question stem" field="stem" rows={4} value={stem} onChange={setStem} context={context} />
+      <RichFieldEditor label="Choices (one per line)" field="choices" rows={5} value={choices} onChange={setChoices} context={context} />
       <label>Correct option<select className="pb-select" value={answer < options.length ? String(answer) : ''} required onChange={(e) => setAnswer(Number(e.target.value))}>
         <option value="" disabled>Select the correct option</option>
-        {options.map((text, i) => <option value={i} key={i}>{String.fromCharCode(65 + i)}. {text}</option>)}
+        {options.map((text, i) => <option value={i} key={i}>{String.fromCharCode(65 + i)}. {plainInline(text)}</option>)}
       </select></label>
-      <label>Explanation<textarea className="pb-textarea" rows={3} value={why} onChange={(e) => setWhy(e.target.value)} required /></label>
+      <RichFieldEditor label="Explanation" field="why" rows={8} value={why} onChange={setWhy} context={context} />
       <label>Reference<input className="pb-input" value={ref} onChange={(e) => setRef(e.target.value)} required /></label>
       <label className="pb-label" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />

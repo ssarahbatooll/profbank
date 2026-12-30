@@ -339,8 +339,6 @@ export function QuestionWorkspace({
         )}
       </article>
       {ids.length > 0 && (
-        <details className="pb-qnav-drawer">
-        <summary>Question navigator</summary>
         <nav className="pb-qnav" aria-label="Question navigator">
           <p className="pb-eyebrow">Navigator</p>
           <form
@@ -399,7 +397,6 @@ export function QuestionWorkspace({
             </div>
           )}
         </nav>
-        </details>
       )}
     </div>
   )

@@ -1,3 +1,4 @@
+import { plainText } from './rich-content'
 import type { CatalogItem } from './study-insights'
 import { DAILY_QUESTIONS, studyInsights } from './study-insights'
 import type { Progress } from './engine'
@@ -108,7 +109,7 @@ export function drCatMistakeRecap(
   const who = name?.trim() ? `, ${name.trim()}` : ''
   const lines = picks.map((item, index) => {
     const topic = item.topic || 'this topic'
-    const clue = item.why?.split(/(?<=\.)\s/)[0]?.trim()
+    const clue = (item.why ? plainText(item.why) : undefined)?.split(/(?<=\.)\s/)[0]?.trim()
     return `${index + 1}. ${topic}${clue ? ` — ${clue}` : ' — review the explanation and the clue you skipped.'}`
   })
   return {

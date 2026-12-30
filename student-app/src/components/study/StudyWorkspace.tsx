@@ -26,6 +26,7 @@ import { mergeQuestions } from '@/lib/review-payload'
 import { nearbyIds, rememberQuestions } from '@/lib/question-cache'
 import type { ModuleState, PublicQuestion } from '@/lib/module-practice'
 import { firstUnansweredIndex } from '@/lib/results-insights'
+import { plainText } from '@/lib/rich-content'
 import { Dialog } from '@/components/ui/Dialog'
 import { latestByQuestion } from '@/lib/module-practice'
 import { clearStudyPlace, readStudyPlace, writeStudyPlace } from '@/lib/study-place'
@@ -1058,7 +1059,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
         {view === 'Discussion' && <Community posts={posts} loading={sectionLoading} canPost={!guest} staff={data.role !== 'student'} communityAdmin={!!data.communityAdmin} busy={busy}
           onPost={(text, parent, imagePath) => mutate('post', { text, parent, imagePath }, 'Discussion posted.', (r) => setPosts(r.posts ?? []))}
           onPin={(id, pinned) => { void mutate(pinned ? 'pin' : 'unpin', { id }, pinned ? 'Thread pinned.' : 'Thread unpinned.', (r) => setPosts(r.posts ?? [])) }}
-          onDelete={(id) => { if (window.confirm('Remove this discussion?')) void mutate('delete', { id }, 'Post removed.', (r) => setPosts(r.posts ?? [])) }} />}
+          onDelete={(id) => { if (window.confirm(posts.some((post) => post.parent === id) ? 'Delete this post and all replies to it?' : 'Delete this post?')) void mutate('delete', { id }, 'Post deleted.', (r) => setPosts(r.posts ?? [])) }} />}
         {view === 'Achievements' && <Achievements progress={p} catalog={data.catalog} />}
         {view === 'Account' && (
           <>
@@ -1101,7 +1102,7 @@ export function StudyWorkspace({ guest = false }: { guest?: boolean }) {
         </div>
       </div>
     </Dialog>}
-    {medaiOpen && <MedAIDialog key={chatQuestion?.id ?? 'general'} open answered={chatQuestion ? latestByQuestion(p).has(chatQuestion.id) : false} plan={data.plan} context={chatQuestion ? `${chatQuestion.subject} · ${chatQuestion.topic}` : undefined} stem={chatQuestion?.stem} questionId={chatQuestion?.id} guest={guest}
+    {medaiOpen && <MedAIDialog key={chatQuestion?.id ?? 'general'} open answered={chatQuestion ? latestByQuestion(p).has(chatQuestion.id) : false} plan={data.plan} context={chatQuestion ? `${chatQuestion.subject} · ${chatQuestion.topic}` : undefined} stem={chatQuestion ? plainText(chatQuestion.stem) : undefined} questionId={chatQuestion?.id} guest={guest}
       remaining={guest ? undefined : ent?.paid ? data.medaiMonthlyRemaining : ent?.medaiLiveRemaining}
       entitled={!guest && !!ent?.medaiEnabled && data.medaiMonthlyRemaining !== 0}
       onClose={() => setMedaiOpen(false)}

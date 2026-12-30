@@ -1,3 +1,4 @@
+import { COMMUNITY_POST_LIMIT } from '@/lib/rich-content'
 import { change, check, display, fresh, sample, type Progress } from '@/lib/engine'
 import { mainTopicFor, relatedProgressKeys } from '@/lib/topic-groups'
 import { mergeProgress } from '@/lib/merge-progress'
@@ -234,7 +235,7 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     if (b.op === 'post') {
       const text = typeof b.text === 'string' ? b.text.trim() : ''
       const imagePath = typeof b.imagePath === 'string' ? b.imagePath.trim() : ''
-      check(text.length <= 1200)
+      check(text.length <= COMMUNITY_POST_LIMIT, 'Keep your post under 20,000 characters.')
       if (imagePath) {
         check(communityAdmin, 'Only the community admin can add a picture.')
         const { isOwnedCommunityImagePath } = await import('./community-media')
@@ -250,8 +251,11 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
       })
     }
     if (b.op === 'delete') {
-      check(staff && /^[a-f0-9-]{36}$/.test(String(b.id)))
-      await db('posts?id=eq.' + b.id, null, 'DELETE')
+      check(/^[a-f0-9-]{36}$/.test(String(b.id)))
+      const rows = (await db('posts?id=eq.' + b.id + '&select=author&limit=1')) as { author: string | null }[]
+      check(rows[0], 'This post was already deleted.')
+      check(staff || rows[0].author === user.id, 'You can only delete your own posts.')
+      await db('posts?id=eq.' + b.id + (staff ? '' : '&author=eq.' + enc(user.id)), null, 'DELETE')
     }
     if (b.op === 'pin' || b.op === 'unpin') {
       check(communityAdmin, 'Only the community admin can pin a thread.')
@@ -265,7 +269,8 @@ export async function runStudy(b: StudyBody, auth: StudyAuth = {}) {
     const { markCommunityRead } = await import('./community-unread')
     await markCommunityRead(db, user.id).catch(() => null)
     return {
-      posts: await db('posts?select=id,username,body,parent,created,pinned,image_path&order=pinned.desc,created.desc&limit=100'),
+      posts: ((await db('posts?select=id,author,username,body,parent,created,pinned,image_path&order=pinned.desc,created.desc&limit=100')) as { author: string | null }[])
+        .map(({ author, ...post }) => ({ ...post, mine: author === user.id })),
       communityUnread: 0,
       communityAdmin,
     }

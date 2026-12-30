@@ -74,3 +74,17 @@ export async function downloadCommunityImage(path: string) {
     contentType: r.headers.get('content-type') || 'image/jpeg',
   }
 }
+
+export async function uploadExplanationImage(bytes: Buffer, contentType: string) {
+  await ensureCommunityBucket()
+  const ext = contentType === 'image/png' ? 'png' : contentType === 'image/webp' ? 'webp' : contentType === 'image/gif' ? 'gif' : 'jpg'
+  const name = `${Date.now()}-${crypto.randomUUID()}.${ext}`
+  const env = getEnv()
+  const uploaded = await fetch(`${env.SUPABASE_URL}/storage/v1/object/${COMMUNITY_BUCKET}/explanations/${name}`, {
+    method: 'POST',
+    headers: { ...storageHeaders(contentType), 'x-upsert': 'false' },
+    body: new Uint8Array(bytes),
+  })
+  if (!uploaded.ok) throw new Error('Could not save that picture.')
+  return name
+}

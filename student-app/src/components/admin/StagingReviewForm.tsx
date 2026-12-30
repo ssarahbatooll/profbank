@@ -1,6 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import { InlineText, RichContent } from '@/components/study/RichContent'
+import { RichFieldEditor } from './RichFieldEditor'
 import type { StagingProposal, StagingRecord } from '@/server/admin/staging-queue'
 
 type LiveItem = {
@@ -32,6 +34,8 @@ export function StagingReviewForm({
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
+
+  const context = `Question: ${stem}\nChoices:\n${choices}\nCorrect key: ${key}`
 
   async function send(op: string, extra: Record<string, unknown> = {}) {
     setErr('')
@@ -73,15 +77,15 @@ export function StagingReviewForm({
         <p className="pb-helper">
           {record.question_id} · live key {record.live_key || '—'} · source key {record.source_key || '—'}
         </p>
-        <p>{live?.stem ?? 'Live stem could not be loaded.'}</p>
+        <p>{live ? <InlineText text={live.stem} /> : 'Live stem could not be loaded.'}</p>
         <ol>
           {(live?.choices ?? []).map((choice, index) => (
             <li key={index}>
-              {String.fromCharCode(65 + index)}. {choice}
+              {String.fromCharCode(65 + index)}. <InlineText text={choice} />
             </li>
           ))}
         </ol>
-        <p className="pb-helper">Explanation: {live?.why || '—'}</p>
+        <div className="pb-helper">Explanation: {live?.why ? <RichContent source={live.why} /> : '—'}</div>
         <p className="pb-helper">Reference: {live?.ref || '—'}</p>
         <p className="pb-helper">
           Source: {record.source_pdf || '—'} p.{record.source_page || '—'}
@@ -96,22 +100,13 @@ export function StagingReviewForm({
           Saving a proposal does not publish it.
         </p>
         {proposal?.notes && <p className="pb-helper">{proposal.notes}</p>}
-        <label>
-          Proposed stem
-          <textarea className="pb-textarea" rows={4} value={stem} onChange={(e) => setStem(e.target.value)} />
-        </label>
-        <label>
-          Proposed choices (one per line)
-          <textarea className="pb-textarea" rows={5} value={choices} onChange={(e) => setChoices(e.target.value)} />
-        </label>
+        <RichFieldEditor required={false} label="Proposed stem" field="stem" rows={4} value={stem} onChange={setStem} context={context} />
+        <RichFieldEditor required={false} label="Proposed choices (one per line)" field="choices" rows={5} value={choices} onChange={setChoices} context={context} />
         <label>
           Proposed key (A–E, optional until clinically decided)
           <input className="pb-input" value={key} onChange={(e) => setKey(e.target.value)} />
         </label>
-        <label>
-          Proposed explanation
-          <textarea className="pb-textarea" rows={3} value={why} onChange={(e) => setWhy(e.target.value)} />
-        </label>
+        <RichFieldEditor required={false} label="Proposed explanation" field="why" rows={8} value={why} onChange={setWhy} context={context} />
         <label>
           Proposed reference
           <input className="pb-input" value={ref} onChange={(e) => setRef(e.target.value)} />

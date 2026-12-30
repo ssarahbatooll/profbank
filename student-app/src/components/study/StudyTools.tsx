@@ -8,6 +8,8 @@ import remarkGfm from 'remark-gfm'
 import type { Progress, StudyItem } from '@/lib/engine'
 import { shiftDate, studyDate } from '@/lib/study-insights'
 import type { Question } from './Practice'
+import { COMMUNITY_POST_LIMIT, plainInline } from '@/lib/rich-content'
+import { ZoomableImage } from './ZoomableImage'
 import { EmptyState, PageIntro, StudySkeleton } from './StudyDesign'
 
 export function StudyList({ kind, items, exam, busy, onAdd, onToggle, onRemove, onReschedule }: {
@@ -57,7 +59,7 @@ export function Notebook({ progress, question, busy, onSave, onPractice }: {
     {!notes.length ? <EmptyState icon={NotebookPen} title="Your notebook is ready" description="Open a question and save a note. It will stay here for your next revision."><button className="pb-button-primary" onClick={onPractice}>Start practicing</button></EmptyState> :
       notes.map(([id, text]) => {
         const q = question(id)
-        return <section className="pb-panel pb-flow" key={id}><p className="pb-eyebrow">{q?.subject ?? 'Saved question'}{q?.topic ? ` · ${q.topic}` : ''}</p><h2>{q?.stem ?? 'Question unavailable in the current bank'}</h2>
+        return <section className="pb-panel pb-flow" key={id}><p className="pb-eyebrow">{q?.subject ?? 'Saved question'}{q?.topic ? ` · ${q.topic}` : ''}</p><h2>{q ? plainInline(q.stem) : 'Question unavailable in the current bank'}</h2>
           {editing === id ? <form className="pb-flow" onSubmit={async (e) => { e.preventDefault(); const data = new FormData(e.currentTarget); const next = String(data.get('note') || ''); const mode = String(data.get('mode') || 'replace'); if (await onSave(id, mode === 'append' ? `${text}\n\n${next}`.slice(0, 2000) : next)) setEditing(null) }}><label>Your note<textarea className="pb-textarea" name="note" defaultValue={text} maxLength={2000} required /></label><div className="pb-actions"><button className="pb-button-primary" name="mode" value="replace" disabled={busy}>Replace note</button><button className="pb-button-ghost" name="mode" value="append" disabled={busy}>Append to note</button><button className="pb-button-ghost" type="button" onClick={() => setEditing(null)}>Cancel</button></div></form> : <><div className="pb-note-preview"><Markdown remarkPlugins={[remarkGfm]}>{text}</Markdown></div><details><summary>Original note text</summary><p>{text}</p></details><button className="pb-button-ghost" onClick={() => setEditing(id)}>Edit note</button></>}
         </section>
       })}
@@ -94,7 +96,7 @@ export function Bookmarks({ flags, question, busy, loading, onRemove, onPractice
         {visible.map((id) => {
           const q = question(id)
           return <section className="pb-panel pb-flow" key={id}><p className="pb-eyebrow">{q?.subject ?? 'Unavailable in current bank'}</p><h2>{q?.topic ?? 'Saved question'}</h2>
-            {q ? <><p>{q.stem}</p><button className="pb-button-ghost" onClick={() => { onRemove(id); setRemoved(id) }} disabled={busy}><Bookmark aria-hidden="true" /> Remove bookmark</button></> : <p className="pb-helper">Loading this saved question…</p>}</section>
+            {q ? <><p>{plainInline(q.stem)}</p><button className="pb-button-ghost" onClick={() => { onRemove(id); setRemoved(id) }} disabled={busy}><Bookmark aria-hidden="true" /> Remove bookmark</button></> : <p className="pb-helper">Loading this saved question…</p>}</section>
         })}
       </>}
   </>
@@ -108,11 +110,12 @@ export type ForumPost = {
   pinned?: boolean
   image_path?: string | null
   created?: string
+  mine?: boolean
 }
 
 function CommunityPicture({ post }: { post: ForumPost }) {
   if (!post.image_path) return null
-  return <img className="pb-community-image" src={`/api/community/image?id=${encodeURIComponent(post.id)}`} alt={`Picture posted by ${post.username}`} />
+  return <ZoomableImage className="pb-community-image" src={`/api/community/image?id=${encodeURIComponent(post.id)}`} alt={`Picture posted by ${post.username}`} />
 }
 
 export function Community({ posts, loading, canPost, staff, communityAdmin, busy, onPost, onDelete, onPin }: {
@@ -148,7 +151,7 @@ export function Community({ posts, loading, canPost, staff, communityAdmin, busy
       setPictureName('')
     }
   }}>
-    <label>{parent ? 'Reply' : 'Start a discussion'}<textarea className="pb-textarea" name="message" maxLength={1200} required={!communityAdmin} placeholder="Ask a study question. Keep patient details private." /></label>
+    <label>{parent ? 'Reply' : 'Start a discussion'}<textarea className="pb-textarea" name="message" maxLength={COMMUNITY_POST_LIMIT} required={!communityAdmin} placeholder="Ask a study question. Keep patient details private." /></label>
     {communityAdmin && <label className="pb-community-upload">{pictureName || 'Add a picture'}<input className="sr-only" type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif" onChange={(e) => setPictureName(e.currentTarget.files?.[0]?.name ?? '')} /><ImagePlus aria-hidden="true" /></label>}
     <button className="pb-button-primary" disabled={busy}>{busy ? 'Posting…' : parent ? 'Post reply' : 'Post discussion'}</button>
     {pictureError && <p className="pb-alert" role="alert">{pictureError}</p>}
@@ -160,12 +163,12 @@ export function Community({ posts, loading, canPost, staff, communityAdmin, busy
       threads.map((post) => <section className={`pb-panel pb-flow${post.pinned ? ' pb-community-pinned' : ''}`} key={post.id}>
         {post.pinned && <p className="pb-eyebrow"><Pin aria-hidden="true" /> Pinned</p>}
         <h2>{post.username}</h2>
-        {post.body && <p>{post.body}</p>}
+        {post.body && <p className="pb-community-body">{post.body}</p>}
         <CommunityPicture post={post} />
-        {posts.filter((x) => x.parent === post.id).map((x) => <div className="pb-thread" key={x.id}><strong>{x.username}</strong>{x.body && <p>{x.body}</p>}<CommunityPicture post={x} /></div>)}
+        {posts.filter((x) => x.parent === post.id).map((x) => <div className="pb-thread" key={x.id}><strong>{x.username}</strong>{x.body && <p className="pb-community-body">{x.body}</p>}<CommunityPicture post={x} />{(staff || x.mine) && <button type="button" className="pb-button-ghost" disabled={busy} onClick={() => onDelete(x.id)}><Trash2 aria-hidden="true" /> Delete reply</button>}</div>)}
         <div className="pb-actions">{canPost && <button className="pb-button-ghost" onClick={() => setReply(reply === post.id ? '' : post.id)}>Reply</button>}
           {communityAdmin && <button className="pb-button-ghost" disabled={busy} onClick={() => onPin(post.id, !post.pinned)}>{post.pinned ? 'Unpin thread' : 'Pin thread'}</button>}
-          {staff && <button className="pb-button-ghost" disabled={busy} onClick={() => onDelete(post.id)}>Remove post</button>}</div>
+          {(staff || post.mine) && <button className="pb-button-ghost" disabled={busy} onClick={() => onDelete(post.id)}><Trash2 aria-hidden="true" /> Delete post</button>}</div>
         {reply === post.id && composer(post.id)}
       </section>)}
   </>

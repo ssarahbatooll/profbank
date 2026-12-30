@@ -3,6 +3,7 @@
 import { Highlighter } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { HighlightSpan } from '@/lib/engine'
+import { inlineRuns } from '@/lib/rich-content'
 import { addSpan, clearField, renderHighlighted, spansFor } from '@/lib/highlights'
 
 export function Highlightable({
@@ -23,7 +24,16 @@ export function Highlightable({
   const root = useRef<HTMLSpanElement>(null)
   const [toolbar, setToolbar] = useState<{ x: number; y: number; start: number; end: number } | null>(null)
   const spans = spansFor(highlights, id, field)
-  const parts = renderHighlighted(text, spans)
+  const runs = inlineRuns(text)
+  let offset = 0
+  const parts = runs.flatMap((run) => {
+    const from = offset
+    offset += run.text.length
+    const local = spans
+      .filter((span) => span.end > from && span.start < offset)
+      .map((span) => ({ ...span, start: Math.max(0, span.start - from), end: span.end - from }))
+    return renderHighlighted(run.text, local).map((part) => ({ ...part, bold: run.bold }))
+  })
 
   useEffect(() => {
     function hide(event: MouseEvent) {
@@ -77,7 +87,8 @@ export function Highlightable({
       onTouchEnd={() => window.setTimeout(captureSelection, 0)}
     >
       {parts.map((part, index) =>
-        part.mark ? <mark key={index}>{part.text}</mark> : <span key={index}>{part.text}</span>,
+        part.mark ? <mark key={index}>{part.bold ? <strong className="pb-rich-bold">{part.text}</strong> : part.text}</mark>
+          : part.bold ? <strong key={index} className="pb-rich-bold">{part.text}</strong> : <span key={index}>{part.text}</span>,
       )}
       {toolbar && onSave && (
         <span className="pb-highlight-bar" style={{ left: toolbar.x, top: toolbar.y, position: 'fixed' }} role="toolbar" aria-label="Highlight selected text">
