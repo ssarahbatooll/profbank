@@ -44,7 +44,7 @@ export function RichFieldEditor({ label, field, value, onChange, context, rows, 
       const r = await fetch('/api/explanation-image', { method: 'POST', body: form })
       const d = (await r.json().catch(() => ({}))) as { name?: string; error?: string }
       if (!r.ok || !d.name) throw new Error(d.error || 'Could not save that picture.')
-      onChange(insertBlock(latest.current, at, imageMarkdown('', d.name)))
+      onChange(insertBlock(latest.current, at, imageMarkdown(field === 'stem' ? 'Question picture' : 'Explanation picture', d.name)))
       setPreview(true)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save that picture.')
@@ -67,15 +67,15 @@ export function RichFieldEditor({ label, field, value, onChange, context, rows, 
     } finally { setWorking('') }
   }
 
-  const show = (text: string) => field === 'why' ? <RichContent source={text} /> : <p className="pb-rich__text"><InlineText text={text} /></p>
+  const show = (text: string) => field === 'why' || field === 'stem' ? <RichContent source={text} /> : <p className="pb-rich__text"><InlineText text={text} /></p>
 
   return (
     <div className="pb-editor-field">
       <label htmlFor={id}>{label}</label>
       <div className="pb-actions" role="toolbar" aria-label={`${label} tools`}>
         <button type="button" className="pb-button-ghost" onMouseDown={(e) => e.preventDefault()} onClick={bold}><Bold aria-hidden="true" /> Bold</button>
-        {field === 'why' && <>
-          <button type="button" className="pb-button-ghost" onClick={() => setGrid([['Heading 1', 'Heading 2'], ['', ''], ['', '']])}><Table aria-hidden="true" /> Add table</button>
+        {field === 'why' && <button type="button" className="pb-button-ghost" onClick={() => setGrid([['Heading 1', 'Heading 2'], ['', ''], ['', '']])}><Table aria-hidden="true" /> Add table</button>}
+        {(field === 'why' || field === 'stem') && <>
           <button type="button" className="pb-button-ghost" disabled={!!working} onClick={() => picker.current?.click()}><ImagePlus aria-hidden="true" /> {working === 'image' ? 'Uploading…' : 'Add picture'}</button>
           <input ref={picker} type="file" hidden accept="image/jpeg,image/png,image/webp,image/gif" onChange={(e) => { const file = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (file) void upload(file) }} />
         </>}

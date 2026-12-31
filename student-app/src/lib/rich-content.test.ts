@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hasRichContent, imageMarkdown, inlineRuns, insertBlock, parseContent, plainText, tableMarkdown, toggleBold } from './rich-content'
+import { hasBlocks, hasRichContent, imageMarkdown, inlineRuns, insertBlock, parseContent, plainText, tableMarkdown, toggleBold } from './rich-content'
 
 const name = '1767000000000-123e4567-e89b-12d3-a456-426614174000.png'
 
@@ -29,6 +29,16 @@ describe('rich content', () => {
 
   it('ignores outside pictures', () => {
     expect(hasRichContent('![x](https://example.com/a.png)')).toBe(false)
+  })
+
+  it('keeps a picture on the question stem', () => {
+    const source = insertBlock('Look at this ECG.', 17, imageMarkdown('', name))
+    expect(hasBlocks(source)).toBe(true)
+    expect(parseContent(source)).toEqual([
+      { type: 'text', text: 'Look at this ECG.' },
+      { type: 'image', alt: 'Question picture', src: `/api/explanation-image?name=${name}` },
+    ])
+    expect(plainText(source)).toBe('Look at this ECG.')
   })
 
   it('toggles bold around a selection', () => {

@@ -20,9 +20,10 @@ describe('private access', () => {
     expect(isAllowedSignInEmail('someone@example.com')).toBe(false)
   })
 
-  it('treats only the admin email as staff', () => {
+  it('treats the admin emails as staff', () => {
     expect(isAdminEmail('arsalanrs005@gmail.com')).toBe(true)
-    expect(isAdminEmail('ssarahbatooll@gmail.com')).toBe(false)
+    expect(isAdminEmail('ssarahbatooll@gmail.com')).toBe(true)
+    expect(isAdminEmail('SSArahbatooll@gmail.com')).toBe(true)
     expect(isAdminEmail('arsalanr839@gmail.com')).toBe(false)
     expect(isAdminEmail('va500ke@gmail.com')).toBe(false)
   })

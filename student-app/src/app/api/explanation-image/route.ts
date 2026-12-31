@@ -23,7 +23,7 @@ export async function POST(req: Request) {
     if (!isSameOriginMutation(req)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     const ctx = await getAdminContext()
     if (!ctx || !hasPermission(ctx.user.role, 'academics.questions')) {
-      return NextResponse.json({ error: 'Only an admin can add explanation pictures.' }, { status: 403 })
+      return NextResponse.json({ error: 'Only an admin can add question pictures.' }, { status: 403 })
     }
     const file = (await req.formData()).get('image')
     if (!(file instanceof File)) return NextResponse.json({ error: 'Choose a picture to add.' }, { status: 400 })

@@ -8,7 +8,7 @@ import remarkGfm from 'remark-gfm'
 import type { Progress, StudyItem } from '@/lib/engine'
 import { shiftDate, studyDate } from '@/lib/study-insights'
 import type { Question } from './Practice'
-import { COMMUNITY_POST_LIMIT, plainInline } from '@/lib/rich-content'
+import { COMMUNITY_POST_LIMIT, plainInline, plainText } from '@/lib/rich-content'
 import { ZoomableImage } from './ZoomableImage'
 import { EmptyState, PageIntro, StudySkeleton } from './StudyDesign'
 
@@ -59,7 +59,7 @@ export function Notebook({ progress, question, busy, onSave, onPractice }: {
     {!notes.length ? <EmptyState icon={NotebookPen} title="Your notebook is ready" description="Open a question and save a note. It will stay here for your next revision."><button className="pb-button-primary" onClick={onPractice}>Start practicing</button></EmptyState> :
       notes.map(([id, text]) => {
         const q = question(id)
-        return <section className="pb-panel pb-flow" key={id}><p className="pb-eyebrow">{q?.subject ?? 'Saved question'}{q?.topic ? ` · ${q.topic}` : ''}</p><h2>{q ? plainInline(q.stem) : 'Question unavailable in the current bank'}</h2>
+        return <section className="pb-panel pb-flow" key={id}><p className="pb-eyebrow">{q?.subject ?? 'Saved question'}{q?.topic ? ` · ${q.topic}` : ''}</p><h2>{q ? plainText(q.stem) : 'Question unavailable in the current bank'}</h2>
           {editing === id ? <form className="pb-flow" onSubmit={async (e) => { e.preventDefault(); const data = new FormData(e.currentTarget); const next = String(data.get('note') || ''); const mode = String(data.get('mode') || 'replace'); if (await onSave(id, mode === 'append' ? `${text}\n\n${next}`.slice(0, 2000) : next)) setEditing(null) }}><label>Your note<textarea className="pb-textarea" name="note" defaultValue={text} maxLength={2000} required /></label><div className="pb-actions"><button className="pb-button-primary" name="mode" value="replace" disabled={busy}>Replace note</button><button className="pb-button-ghost" name="mode" value="append" disabled={busy}>Append to note</button><button className="pb-button-ghost" type="button" onClick={() => setEditing(null)}>Cancel</button></div></form> : <><div className="pb-note-preview"><Markdown remarkPlugins={[remarkGfm]}>{text}</Markdown></div><details><summary>Original note text</summary><p>{text}</p></details><button className="pb-button-ghost" onClick={() => setEditing(id)}>Edit note</button></>}
         </section>
       })}
@@ -96,7 +96,7 @@ export function Bookmarks({ flags, question, busy, loading, onRemove, onPractice
         {visible.map((id) => {
           const q = question(id)
           return <section className="pb-panel pb-flow" key={id}><p className="pb-eyebrow">{q?.subject ?? 'Unavailable in current bank'}</p><h2>{q?.topic ?? 'Saved question'}</h2>
-            {q ? <><p>{plainInline(q.stem)}</p><button className="pb-button-ghost" onClick={() => { onRemove(id); setRemoved(id) }} disabled={busy}><Bookmark aria-hidden="true" /> Remove bookmark</button></> : <p className="pb-helper">Loading this saved question…</p>}</section>
+            {q ? <><p>{plainText(q.stem)}</p><button className="pb-button-ghost" onClick={() => { onRemove(id); setRemoved(id) }} disabled={busy}><Bookmark aria-hidden="true" /> Remove bookmark</button></> : <p className="pb-helper">Loading this saved question…</p>}</section>
         })}
       </>}
   </>

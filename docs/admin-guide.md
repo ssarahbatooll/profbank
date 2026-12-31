@@ -1,6 +1,6 @@
 # Administrator guide
 
-The only admin email is `arsalanrs005@gmail.com`.
+The superadmin emails are `arsalanrs005@gmail.com` and `ssarahbatooll@gmail.com`.
 
 ## Sign in
 
@@ -8,7 +8,7 @@ Use the admin email or Student ID on `/admin/login`.
 
 ## Student management
 
-Open **Admin** in the study app (visible only for `arsalanrs005@gmail.com`):
+Open **Admin** in the study app (visible for the superadmin accounts):
 
 - Browse students (paginate with Previous / Next)
 - **Suspend** / **Enable** students (students only)

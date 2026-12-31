@@ -1,6 +1,6 @@
 'use client'
 
-import { plainInline } from '@/lib/rich-content'
+import { plainText } from '@/lib/rich-content'
 import { Send, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import Markdown from 'react-markdown'
@@ -60,7 +60,7 @@ export function MedAIChat({
           <summary>
             {question.subject} · {question.topic}
           </summary>
-          <p>{plainInline(question.stem)}</p>
+          <p>{plainText(question.stem)}</p>
         </details>
       )}
       {remaining !== undefined && (

@@ -32,6 +32,13 @@ export default async function AdminStagingReviewItemPage({
         {record.module} · {record.topic} · {record.priority.replaceAll('_', ' ')} · {record.review_state.replaceAll('_', ' ')} ·{' '}
         {record.clinical_status}
       </p>
+      {liveRows[0] && (
+        <p className="pb-helper">
+          <Link href={`/admin/questions/${encodeURIComponent(record.question_id)}`} className="pb-link">
+            Edit published question
+          </Link>
+        </p>
+      )}
       <StagingReviewForm record={record} proposal={proposal} live={liveRows[0] ?? null} />
     </>
   )

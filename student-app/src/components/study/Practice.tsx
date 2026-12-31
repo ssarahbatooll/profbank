@@ -17,6 +17,7 @@ import {
 import { groupsForSubject, mainTopicFor, questionSubtopic } from '@/lib/topic-groups'
 import { EmptyState, PageIntro, ScoreRing } from './StudyDesign'
 import { Highlightable } from './Highlightable'
+import { QuestionStem } from './QuestionStem'
 import { RichContent } from './RichContent'
 import { hasRichContent, plainInline } from '@/lib/rich-content'
 import { AnswerChoices, useStruckChoices } from './AnswerChoices'
@@ -246,7 +247,7 @@ export function LiveQuestion({ q, test, remaining, hooks, onAnswer, onFinish }: 
     <div className="pb-section-title"><h1>Question {test.answers.length + 1} of {test.ids.length}</h1>
       {remaining !== null && <span className="pb-badge" role="timer" aria-label="Time remaining"><Clock size={16} aria-hidden="true" />{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}</span>}</div>
     <progress aria-label="Test progress" value={test.answers.length} max={test.ids.length} />
-    <p className="stem" id="pb-stem"><Highlightable id={q.id} field="stem" text={q.stem} highlights={hooks.progress.highlights} onSave={hooks.onHighlight} /></p>
+    <QuestionStem id={q.id} text={q.stem} highlights={hooks.progress.highlights} onSave={hooks.onHighlight} />
     <form className="pb-flow" onSubmit={(e) => e.preventDefault()}>
       <AnswerChoices
         questionId={q.id}
@@ -275,7 +276,7 @@ export function AnswerReview({ q, answer, hooks, next, last, onRetry }: { q?: Qu
   if (!q || q.answer === undefined) {
     return (
       <article className="pb-panel pb-quiz pb-flow">
-        {q && <p className="stem"><Highlightable id={q.id} field="stem" text={q.stem} highlights={hooks.progress.highlights} onSave={hooks.onHighlight} /></p>}
+        {q && <QuestionStem id={q.id} text={q.stem} highlights={hooks.progress.highlights} onSave={hooks.onHighlight} />}
         {q && (
           <ol className="pb-review-options">
             {q.choices.map((choice, i) => (
@@ -312,7 +313,7 @@ export function AnswerReview({ q, answer, hooks, next, last, onRetry }: { q?: Qu
         <p>{drCatReaffirmation(answer.ok, answer.pick, q.id, hooks.name)}</p>
       </div>
     </div>
-    <p className="stem"><Highlightable id={q.id} field="stem" text={q.stem} highlights={hooks.progress.highlights} onSave={hooks.onHighlight} /></p>
+    <QuestionStem id={q.id} text={q.stem} highlights={hooks.progress.highlights} onSave={hooks.onHighlight} />
     <ol className="pb-review-options">
       {q.choices.map((choice, i) => {
         const correct = i === q.answer, selected = i === answer.pick
@@ -322,11 +323,10 @@ export function AnswerReview({ q, answer, hooks, next, last, onRetry }: { q?: Qu
       })}
     </ol>
     <section className="pb-explain pb-review-card">{next ? <h2>Explanation</h2> : <h3>Explanation</h3>}
-      {q.why && hasRichContent(q.why) ? <RichContent source={q.why} renderText={(text, i) => <Highlightable id={q.id} field={`why-${i}`} text={text} highlights={hooks.progress.highlights} onSave={hooks.onHighlight} />} /> : <div><strong>Deciding clue</strong><p><Highlightable id={q.id} field="why" text={(q.why || 'An explanation has not been published for this question.').split(/(?<=\.)\s/)[0]} highlights={hooks.progress.highlights} onSave={hooks.onHighlight} /></p></div>}
-      {answer.pick >= 0 && <div><strong>Your choice</strong><p>{plainInline(q.choices[answer.pick] ?? '')}</p></div>}
-      {!answer.ok && q.answer !== undefined && <div><strong>What would change it?</strong><p>The keyed option is {plainInline(q.choices[q.answer] ?? '')}. Compare that with the choice you made.</p></div>}
-      {!(q.why && hasRichContent(q.why)) && <details><summary>Other options and full explanation</summary><p><Highlightable id={q.id} field="why-full" text={q.why || 'An explanation has not been published for this question.'} highlights={hooks.progress.highlights} onSave={hooks.onHighlight} /></p></details>}
-      <small>Source: {q.ref || 'Source not yet verified'}</small>
+      {q.why && hasRichContent(q.why)
+        ? <RichContent source={q.why} renderText={(text, i) => <Highlightable id={q.id} field={`why-${i}`} text={text} highlights={hooks.progress.highlights} onSave={hooks.onHighlight} />} />
+        : <p><Highlightable id={q.id} field="why" text={q.why || 'An explanation has not been published for this question.'} highlights={hooks.progress.highlights} onSave={hooks.onHighlight} /></p>}
+      {q.ref && <small>Reference: {q.ref}</small>}
     </section>
     {next && hooks.canMedai !== false && !answer.ok && answer.pick >= 0 && !hooks.progress.tests.flatMap((t) => t.answers).filter((a) => !a.ok && a.pick >= 0 && a !== answer).length &&
       <p className="pb-callout">Want to know which clue mattered most? Open Dr Cat for a question-specific explanation.</p>}

@@ -8,7 +8,7 @@ import type { CatalogItem } from '@/lib/study-insights'
 import { hasSubtopics, mainTopicFor, questionSubtopic } from '@/lib/topic-groups'
 import { AnswerReview, QuestionNote, type Question } from './Practice'
 import { AnswerChoices, useStruckChoices } from './AnswerChoices'
-import { Highlightable } from './Highlightable'
+import { QuestionStem } from './QuestionStem'
 import { SubtopicSelect, TopicResetMenu } from './TopicPractice'
 import type { HighlightSpan } from '@/lib/engine'
 
@@ -245,7 +245,7 @@ export function QuestionWorkspace({
           />
         ) : (
           <>
-            <p className="stem" id="pb-stem"><Highlightable id={q.id} field="stem" text={q.stem} highlights={progress.highlights} onSave={onHighlight} /></p>
+            <QuestionStem id={q.id} text={q.stem} highlights={progress.highlights} onSave={onHighlight} />
             <form className="pb-flow" onSubmit={(e) => e.preventDefault()}>
               <AnswerChoices
                 questionId={q.id}

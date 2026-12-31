@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { QuestionEditorForm } from '@/components/admin/QuestionEditorForm'
 import { requireAdmin } from '@/server/admin/context'
 import { adminRest } from '@/server/admin/rest'
@@ -38,10 +39,13 @@ export default async function AdminQuestionEditorPage({
 
   return (
     <>
+      <p className="pb-helper">
+        <Link href="/admin/questions" className="pb-link">Question bank</Link>
+      </p>
       <h1 className="pb-page-title">Edit question</h1>
       <p className="pb-helper">
-        Master CSV in <code>editorial/private/</code> is never edited. Changes apply to{' '}
-        <code>pb_items</code> only, with revision history.
+        Edit the stem, choices, answer, and explanation. You can add pictures to the question and the explanation.
+        Master CSV in <code>editorial/private/</code> is never edited. Changes apply to published questions only, with revision history.
       </p>
       <QuestionEditorForm item={q} />
       {revisions.length > 0 && (

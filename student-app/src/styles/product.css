@@ -186,6 +186,8 @@ progress::-moz-progress-bar { background: var(--pb-primary); border-radius: 20px
 .pb-quiz { scroll-margin-top: 16px; }
 .pb-quiz h1 { font-family: var(--pb-font-heading); font-size: clamp(1.35rem, 2.6vw, 1.95rem); line-height: 1.2; }
 .pb-quiz .stem { max-width: none; font-size: clamp(1.03rem, 1.65vw, 1.18rem); line-height: 1.68; white-space: pre-line; margin-block: 16px 18px; }
+.pb-quiz .stem .pb-rich { margin: 0; }
+.pb-quiz .stem .pb-rich__text { font-size: inherit; line-height: inherit; }
 .pb-mode-grid { margin-top: 8px; }
 .pb-mode-option { display: flex; align-items: start; gap: 9px; border: 1px solid var(--pb-border); padding: 12px; border-radius: 9px; }
 .pb-mode-option small { display: block; color: var(--pb-text-muted); font-weight: 400; }

@@ -1,23 +1,27 @@
 import Link from 'next/link'
 import { requireAdmin } from '@/server/admin/context'
 import { adminRest } from '@/server/admin/rest'
+import { PUBLISHED_MODULES, searchPublishedQuestions } from '@/server/admin/published-questions'
 import { filterStagingQueue, loadStagingQueue, stagingCounts } from '@/server/admin/staging-queue'
+import { plainText } from '@/lib/rich-content'
 
-const MODULES = ['Medicine I', 'Medicine II', 'Surgery I', 'Surgery II', 'Obstetrics', 'Gynaecology', 'Paediatrics']
+const MODULES = PUBLISHED_MODULES
 
 export default async function AdminQuestionsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; module?: string; priority?: string; state?: string; page?: string }>
+  searchParams: Promise<{ q?: string; module?: string; priority?: string; state?: string; page?: string; find?: string; subject?: string; p?: string }>
 }) {
   await requireAdmin('academics.questions')
   const sp = await searchParams
   const page = Math.max(1, Number(sp.page ?? 1) || 1)
   const size = 40
-  const [queue, counts, live] = await Promise.all([
+  const publishedPage = Math.max(1, Number(sp.p ?? 1) || 1)
+  const [queue, counts, live, published] = await Promise.all([
     loadStagingQueue(),
     stagingCounts(),
     adminRest<{ id: string; active: boolean }[]>('pb_items?select=id,active&limit=1').catch(() => []),
+    searchPublishedQuestions({ q: sp.find, subject: sp.subject, page: publishedPage }).catch(() => ({ rows: [], page: 1, pages: 1, total: 0 })),
   ])
   const filtered = filterStagingQueue(queue, {
     q: sp.q,
@@ -27,16 +31,95 @@ export default async function AdminQuestionsPage({
   })
   const slice = filtered.slice((page - 1) * size, page * size)
   const pages = Math.max(1, Math.ceil(filtered.length / size))
+  const publishedQuery = (next: number) => {
+    const params = new URLSearchParams()
+    if (sp.find) params.set('find', sp.find)
+    if (sp.subject) params.set('subject', sp.subject)
+    if (next > 1) params.set('p', String(next))
+    const text = params.toString()
+    return text ? `/admin/questions?${text}` : '/admin/questions'
+  }
 
   return (
     <>
-      <h1 className="pb-page-title">Question bank manager</h1>
+      <h1 className="pb-page-title">Question bank</h1>
       <p className="pb-helper">
-        Staging review only. Live published items stay unchanged until a clinician approves a version
-        and the owner authorises production release. Source <code>needs_review</code> is not clinical approval.
+        Search a published question, then edit the stem, choices, answer, explanation, and pictures.
+        Staging review below does not change live questions until a clinician approves a version.
       </p>
       <section className="pb-panel">
-        <h2 className="pb-auth-title">Queue counts</h2>
+        <h2 className="pb-auth-title">Edit published questions</h2>
+        <form className="pb-flow" method="get">
+          <label>
+            Search ID, topic, or question text
+            <input className="pb-input" name="find" defaultValue={sp.find ?? ''} />
+          </label>
+          <label>
+            Module
+            <select className="pb-select" name="subject" defaultValue={sp.subject ?? ''}>
+              <option value="">All modules</option>
+              {MODULES.map((module) => (
+                <option key={module} value={module}>
+                  {module}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button className="pb-button-primary" type="submit">
+            Search
+          </button>
+        </form>
+        {!live.length && <p className="pb-helper">Live bank lookup is unavailable in this environment.</p>}
+        <table className="pb-admin-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Module</th>
+              <th>Topic</th>
+              <th>Question</th>
+              <th>Status</th>
+              <th>Edit</th>
+            </tr>
+          </thead>
+          <tbody>
+            {published.rows.map((row) => (
+              <tr key={row.id}>
+                <td>{row.id}</td>
+                <td>{row.subject}</td>
+                <td>{row.topic}</td>
+                <td className="pb-helper" style={{ maxWidth: 360 }}>
+                  {plainText(row.stem).slice(0, 140)}
+                  {plainText(row.stem).length > 140 ? '…' : ''}
+                </td>
+                <td>{row.active ? 'Published' : 'Unpublished'}</td>
+                <td>
+                  <Link href={`/admin/questions/${encodeURIComponent(row.id)}`} className="pb-link">
+                    Edit
+                  </Link>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!published.rows.length && <p className="pb-helper">No matching published questions.</p>}
+        <p className="pb-helper">
+          Page {published.page} of {published.pages} · {published.total} matches
+          {published.page > 1 && (
+            <>
+              {' '}
+              · <Link href={publishedQuery(published.page - 1)}>Previous</Link>
+            </>
+          )}
+          {published.page < published.pages && (
+            <>
+              {' '}
+              · <Link href={publishedQuery(published.page + 1)}>Next</Link>
+            </>
+          )}
+        </p>
+      </section>
+      <section className="pb-panel">
+        <h2 className="pb-auth-title">Staging review</h2>
         <p className="pb-helper">
           {counts.total} published items in staging · P0 {counts.byPriority.P0_HOLD_CANDIDATE ?? 0} · P1{' '}
           {counts.byPriority.P1_PRIORITY_REVIEW ?? 0} · P2 {counts.byPriority.P2_STANDARD_REVIEW ?? 0} ·
@@ -47,10 +130,9 @@ export default async function AdminQuestionsPage({
             Run <code>python3 student-app/scripts/import-audit-staging.py</code> to load the audit queue.
           </p>
         )}
-        {!live.length && <p className="pb-helper">Live bank lookup is unavailable in this environment.</p>}
-      </section>
-      <section className="pb-panel">
         <form className="pb-flow" method="get">
+          {sp.find && <input type="hidden" name="find" value={sp.find} />}
+          {sp.subject && <input type="hidden" name="subject" value={sp.subject} />}
           <label>
             Search ID, topic or flag
             <input className="pb-input" name="q" defaultValue={sp.q ?? ''} />
@@ -91,8 +173,6 @@ export default async function AdminQuestionsPage({
             Filter
           </button>
         </form>
-      </section>
-      <section className="pb-panel">
         <table className="pb-admin-table">
           <thead>
             <tr>

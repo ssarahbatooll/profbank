@@ -77,7 +77,7 @@ export function StagingReviewForm({
         <p className="pb-helper">
           {record.question_id} · live key {record.live_key || '—'} · source key {record.source_key || '—'}
         </p>
-        <p>{live ? <InlineText text={live.stem} /> : 'Live stem could not be loaded.'}</p>
+        {live ? <RichContent source={live.stem} /> : <p>Live stem could not be loaded.</p>}
         <ol>
           {(live?.choices ?? []).map((choice, index) => (
             <li key={index}>

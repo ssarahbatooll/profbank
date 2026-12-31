@@ -77,6 +77,10 @@ export function plainText(source: string) {
   return parseContent(source).flatMap((block) => (block.type === 'text' ? [plainInline(block.text)] : [])).join('\n\n')
 }
 
+export function hasBlocks(source: string) {
+  return parseContent(source).some((block) => block.type !== 'text')
+}
+
 export function tableMarkdown(grid: string[][]) {
   const line = (row: string[]) => `| ${row.map((cell) => cell.replace(/\s*\n\s*/g, ' ').replace(/\|/g, '\\|').trim()).join(' | ')} |`
   const [header, ...rows] = grid
@@ -84,7 +88,7 @@ export function tableMarkdown(grid: string[][]) {
 }
 
 export function imageMarkdown(alt: string, name: string) {
-  return `![${alt.replace(/[[\]\n]/g, ' ').trim() || 'Explanation picture'}](${EXPLANATION_IMAGE_PREFIX}${name})`
+  return `![${alt.replace(/[[\]\n]/g, ' ').trim() || 'Question picture'}](${EXPLANATION_IMAGE_PREFIX}${name})`
 }
 
 export function toggleBold(value: string, start: number, end: number) {

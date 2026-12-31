@@ -55,8 +55,8 @@ Never commit `.env.local` or expose the service role in the browser.
 ## 4. Admin role (after Arsalan registers)
 
 ```sql
-update public.pb_users set role = 'superadmin' where email = 'arsalanrs005@gmail.com';
-update public.pb_users set role = 'student' where email <> 'arsalanrs005@gmail.com' and role in ('admin', 'superadmin');
+update public.pb_users set role = 'superadmin' where email in ('arsalanrs005@gmail.com', 'ssarahbatooll@gmail.com');
+update public.pb_users set role = 'student' where email not in ('arsalanrs005@gmail.com', 'ssarahbatooll@gmail.com') and role in ('admin', 'superadmin');
 ```
 
 ## 5. Verify

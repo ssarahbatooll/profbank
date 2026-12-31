@@ -1,6 +1,6 @@
 # Admin daily operating guide
 
-The only admin email is `arsalanrs005@gmail.com`.
+The superadmin emails are `arsalanrs005@gmail.com` and `ssarahbatooll@gmail.com`.
 
 ## Sign in
 

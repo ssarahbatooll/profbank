@@ -15,6 +15,7 @@ const DEFAULT_ALLOWED = [
   'taimoorfaheem@gmail.com',
 ]
 export const ADMIN_EMAIL = 'arsalanrs005@gmail.com'
+export const ADMIN_EMAILS = [ADMIN_EMAIL, 'ssarahbatooll@gmail.com']
 export const COMMUNITY_ADMIN_EMAIL = 'ssarahbatooll@gmail.com'
 
 export const SIGNUP_CLOSED_MESSAGE = 'Registration is closed.'
@@ -38,7 +39,7 @@ export function isCommunityAdminEmail(email: string | null | undefined): boolean
 export function isAdminEmail(email: string | null | undefined): boolean {
   const value = String(email ?? '').trim().toLowerCase()
   if (!value) return false
-  if (value === ADMIN_EMAIL) return true
+  if (ADMIN_EMAILS.includes(value)) return true
   if (
     (process.env.NODE_ENV === 'test' || process.env.PB_E2E_ISOLATED === '1') &&
     value.endsWith('@example.test')
