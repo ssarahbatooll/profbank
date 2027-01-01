@@ -8,6 +8,7 @@ import {
   setDemoPoolSlot,
   setMedaiPaused,
   setStudentBlocked,
+  createPublishedItem,
   updatePublishedItem,
   updateQuestionReportStatus,
   verifyPaymentOrder,
@@ -229,6 +230,31 @@ export async function POST(req: Request) {
               ? 'Clinical approval recorded in staging. Production publish still needs owner approval.'
               : 'Staging state updated. Live questions were not changed.',
         })
+      }
+
+      case 'create_question': {
+        if (ctx.user.role !== 'superadmin') throw new AppError('Forbidden')
+        const patch = body.patch as Record<string, unknown>
+        const itemId = await createPublishedItem(
+          ctx,
+          {
+            subject: String(body.subject ?? ''),
+            mainTopic: String(body.mainTopic ?? ''),
+            subtopic: String(body.subtopic ?? ''),
+            itemId: body.itemId ? String(body.itemId) : undefined,
+            patch: {
+              stem: String(patch.stem ?? ''),
+              choices: patch.choices as string[],
+              answer: patch.answer as number,
+              why: String(patch.why ?? ''),
+              ref: String(patch.ref ?? ''),
+              active: patch.active !== false,
+              demo: !!patch.demo,
+            },
+          },
+          String(body.reason ?? ''),
+        )
+        return NextResponse.json({ ok: true, itemId })
       }
 
       case 'update_question': {

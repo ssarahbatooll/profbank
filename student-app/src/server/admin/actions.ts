@@ -1,3 +1,5 @@
+import { pickNextNumericQuestionId, QUESTION_ID_PREFIX } from '@/lib/admin-question-id'
+import { bankTopicForSelection, selectionValid } from '@/lib/admin-topics'
 import { requireAnswerIndex } from '@/lib/answer-key'
 import { sourceToItemFields } from '@/lib/source-parse'
 import { writeAudit } from './audit'
@@ -111,6 +113,78 @@ export type ItemPatch = {
   ref: string
   active: boolean
   demo: boolean
+}
+
+function requireSuperadmin(ctx: AdminContext) {
+  if (ctx.user.role !== 'superadmin') throw new Error('Only a superadmin can add questions.')
+}
+
+async function allocateQuestionId(subject: string): Promise<string> {
+  const prefix = QUESTION_ID_PREFIX[subject]
+  if (!prefix) throw new Error('Choose a supported module.')
+  const rows = await adminRest<{ id: string }[]>(
+    `pb_items?select=id&id=like.${encodeURIComponent(`${prefix}-*`)}&order=id.desc&limit=400`,
+  )
+  return pickNextNumericQuestionId(prefix, rows.map((row) => row.id))
+}
+
+export async function createPublishedItem(
+  ctx: AdminContext,
+  input: {
+    subject: string
+    mainTopic: string
+    subtopic: string
+    patch: ItemPatch
+    itemId?: string
+  },
+  reason: string,
+) {
+  requireSuperadmin(ctx)
+  if (!selectionValid(input.subject, input.mainTopic, input.subtopic)) {
+    throw new Error('Choose a module, topic, and subtopic.')
+  }
+  const patch = { ...input.patch }
+  if (patch.choices.length < 3 || patch.choices.length > 5) throw new Error('Need 3–5 choices')
+  patch.answer = requireAnswerIndex(patch.answer, patch.choices)
+  if (!patch.stem.trim()) throw new Error('Write a question stem.')
+  if (!patch.why.trim()) throw new Error('Add an explanation.')
+  if (!patch.ref.trim()) patch.ref = 'Pending clinical review'
+
+  const topic = bankTopicForSelection(input.subject, input.mainTopic, input.subtopic)
+  let id = (input.itemId ?? '').trim()
+  if (id) {
+    const taken = await adminRest<{ id: string }[]>(`pb_items?id=eq.${encodeURIComponent(id)}&select=id&limit=1`)
+    if (taken[0]) throw new Error('That question id is already in use.')
+  } else {
+    id = await allocateQuestionId(input.subject)
+  }
+
+  await adminRest('pb_items', {
+    method: 'POST',
+    body: {
+      id,
+      subject: input.subject,
+      topic,
+      stem: patch.stem.trim(),
+      choices: patch.choices.map((choice) => choice.trim()),
+      answer: patch.answer,
+      why: patch.why.trim(),
+      ref: patch.ref.trim(),
+      active: patch.active,
+      demo: patch.demo,
+      updated_at: new Date().toISOString(),
+    },
+    prefer: 'return=minimal',
+  })
+
+  await writeAudit(ctx, {
+    action: 'question.create',
+    target_type: 'question',
+    target_id: id,
+    new_value: { subject: input.subject, topic, ...patch },
+    reason,
+  })
+  return id
 }
 
 export async function updatePublishedItem(

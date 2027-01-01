@@ -45,6 +45,7 @@ export default async function AdminQuestionsPage({
       <h1 className="pb-page-title">Question bank</h1>
       <p className="pb-helper">
         Search a published question, then edit the stem, choices, answer, explanation, and pictures.
+        Superadmins can <Link href="/admin/questions/new" className="pb-link">add a new question</Link> by module, topic, and subtopic.
         Staging review below does not change live questions until a clinician approves a version.
       </p>
       <section className="pb-panel">

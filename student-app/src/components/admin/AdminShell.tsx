@@ -23,7 +23,7 @@ export function AdminShell({
             Administration
           </p>
         </div>
-        <AdminSidebar permissions={perms} />
+        <AdminSidebar permissions={perms} role={user.role} />
         <div className="pb-admin-side__foot">
           <AdminOpenStudyButton />
           <AdminSignOutButton />

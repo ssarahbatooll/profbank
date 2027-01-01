@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 import { Activity, Archive, BookOpen, ChartNoAxesCombined, ClipboardCheck, CreditCard, FlaskConical, Flag, HeartPulse, LayoutDashboard, LifeBuoy, ListFilter, Megaphone, MessagesSquare, ReceiptText, Settings, ShieldCheck, Sparkles, Tags, Upload, UsersRound, Menu, X } from 'lucide-react'
 import type { Permission } from '@/server/admin/permissions'
 
-type NavItem = { href: string; label: string; permission?: Permission }
+type NavItem = { href: string; label: string; permission?: Permission; superadminOnly?: boolean }
 
 const SECTIONS: { title: string; items: NavItem[] }[] = [
   {
@@ -26,6 +26,7 @@ const SECTIONS: { title: string; items: NavItem[] }[] = [
     title: 'Academics',
     items: [
       { href: '/admin/questions', label: 'Question Bank', permission: 'academics.questions' },
+      { href: '/admin/questions/new', label: 'Add Question', permission: 'academics.questions', superadminOnly: true },
       { href: '/admin/questions/source', label: 'Source archive', permission: 'academics.questions' },
       { href: '/admin/questions/review', label: 'Question Review', permission: 'academics.questions' },
       { href: '/admin/reports', label: 'Reported Questions', permission: 'academics.questions' },
@@ -57,8 +58,9 @@ const SECTIONS: { title: string; items: NavItem[] }[] = [
   },
 ]
 
-export function AdminSidebar({ permissions }: { permissions: Permission[] }) {
+export function AdminSidebar({ permissions, role }: { permissions: Permission[]; role: string }) {
   const allowed = new Set(permissions)
+  const show = (item: NavItem) => (!item.permission || allowed.has(item.permission)) && (!item.superadminOnly || role === 'superadmin')
   const path = usePathname()
   const [open, setOpen] = useState(false)
   const [ready, setReady] = useState(false)
@@ -69,7 +71,7 @@ export function AdminSidebar({ permissions }: { permissions: Permission[] }) {
     subscriptions: CreditCard, payments: ReceiptText, pricing: Tags, medai: Sparkles, community: MessagesSquare,
     announcements: Megaphone, support: LifeBuoy, team: ShieldCheck, 'audit-logs': Activity, 'system-health': HeartPulse, settings: Settings,
   }
-  const items = SECTIONS.flatMap((section) => section.items).filter((item) => !item.permission || allowed.has(item.permission))
+  const items = SECTIONS.flatMap((section) => section.items).filter(show)
   const current = [...items].sort((a, b) => b.href.length - a.href.length).find((item) => path === item.href || path.startsWith(`${item.href}/`))?.href
   return (
     <>
@@ -78,7 +80,7 @@ export function AdminSidebar({ permissions }: { permissions: Permission[] }) {
     </button>
     <nav className="pb-admin-nav" id="admin-navigation" data-open={open} aria-label="Admin navigation">
       {SECTIONS.map((section) => {
-        const items = section.items.filter((i) => !i.permission || allowed.has(i.permission))
+        const items = section.items.filter(show)
         if (!items.length) return null
         return (
           <div key={section.title} className="pb-admin-nav__section">

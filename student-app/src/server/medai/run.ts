@@ -256,3 +256,57 @@ export async function improveWording(userId: string, field: string, text: string
   check(reply && j.status === 'completed', 'The suggestion was incomplete. Try again.')
   return reply
 }
+
+export type AdminQuestionDraftInput = {
+  subject: string
+  topic: string
+  brief?: string
+  stem?: string
+  choices?: string[]
+  answer?: number
+  mode?: 'full' | 'explanation'
+}
+
+/** Draft or extend an admin MCQ. Nothing is saved here. */
+export async function draftAdminQuestion(userId: string, input: AdminQuestionDraftInput) {
+  check(medaiEnabledInEnv(), 'Dr Cat drafting is not enabled on this environment.')
+  const settings = await loadMedaiSettings()
+  check(settings.enabled !== false && !settings.paused, 'Dr Cat drafting is paused.')
+  const ticket = await reserveTicket(userId)
+  check(ticket, 'Rate or AI budget limit reached.')
+  const mode = input.mode === 'explanation' ? 'explanation' : 'full'
+  const env = getEnv()
+  const payload = {
+    subject: input.subject,
+    topic: input.topic,
+    brief: (input.brief ?? '').slice(0, 1200),
+    stem: (input.stem ?? '').slice(0, 4000),
+    choices: input.choices?.slice(0, 5) ?? [],
+    answer: typeof input.answer === 'number' ? input.answer : undefined,
+    mode,
+  }
+  const r = await fetch('https://api.openai.com/v1/responses', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + env.OPENAI_API_KEY!, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: env.OPENAI_MODEL || 'gpt-6-luna',
+      store: false,
+      max_output_tokens: 4500,
+      instructions: [
+        'You write single-best-answer MCQs for final-year MBBS students in Pakistan.',
+        'Stay clinically accurate, exam-style, and free of patient-identifying details.',
+        mode === 'full'
+          ? 'Draft a new question for the module and topic. Return JSON only with keys stem, choices (array of 4 or 5 strings without A/B letters), answer (0-based index), why (concise teaching explanation), ref (textbook-style reference or "Pending clinical review").'
+          : 'Write only the explanation and reference for the supplied stem and choices. Return JSON only with keys why and ref.',
+        'No markdown fences. No extra commentary.',
+      ].join(' '),
+      input: JSON.stringify(payload),
+    }),
+  })
+  check(r.ok, 'Dr Cat drafting is unavailable. Try again.')
+  const j = (await r.json()) as { status?: string; usage?: { input_tokens?: number; output_tokens?: number }; output?: { content?: { text?: string }[] }[] }
+  if (j.usage) await patchUsageMicro(ticket, Math.ceil((j.usage.input_tokens ?? 0) * 0.1 + (j.usage.output_tokens ?? 0) * 0.5))
+  const reply = j.output?.flatMap((x) => x.content ?? []).map((x) => x.text).filter(Boolean).join('\n').trim()
+  check(reply && j.status === 'completed', 'The draft was incomplete. Try again.')
+  return reply
+}
